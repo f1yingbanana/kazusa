@@ -1,24 +1,15 @@
 "use client";
 
-import type { MemoryRunsResponse } from "@kazusa/client";
 import { buildIndex, ShelfTiles } from "@kazusa/pages";
 import { ChevronRightIcon, TriangleAlertIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useMemo } from "react";
 import { useTranslations } from "use-intl";
 import { useCharacters } from "@/hooks/use-characters";
-import {
-  useMemoryRuns,
-  usePageName,
-  useWikiLint,
-  useWikiList,
-} from "@/hooks/use-wiki";
-import { useFormatters } from "@/lib/i18n/format";
+import { usePageName, useWikiLint, useWikiList } from "@/hooks/use-wiki";
 import { useSources } from "@/lib/source/provider";
-import { changedOnly, diffLines } from "@/lib/wiki/diff";
 import { shortName } from "@/lib/format";
 import { cx } from "@/ui/cx";
-import { Fold, Folds } from "@/ui/fold";
 import { Note } from "@/ui/note";
 import { CharacterAvatar } from "../characters/character-avatar";
 import { failureText } from "./failure";
@@ -31,8 +22,7 @@ import { WorldPage } from "./world-page";
 
 /**
  * The Wiki's stage: a page, as the world has it or beside one character's notes
- * on it; the list of problems; what each night changed in a character's wiki;
- * or, with nothing open, the wiki's front page.
+ * on it; the list of problems; or, with nothing open, the wiki's front page.
  */
 export function WikiStage() {
   const t = useTranslations("wiki");
@@ -44,7 +34,6 @@ export function WikiStage() {
   if (resolved.wiki !== "live")
     return <Note inset="panel">{t("stage.unreachable")}</Note>;
   if (tab === "lint") return <Problems />;
-  if (tab === "nights" && agent) return <Nights key={agent} agent={agent} />;
   if (page && agent)
     return <TheirPage key={`${agent}:${page}`} id={page} agent={agent} />;
   if (page) return <WorldPage key={page} id={page} />;
@@ -284,104 +273,6 @@ function Problems() {
           </section>
         );
       })}
-    </Sheet>
-  );
-}
-
-type Run = MemoryRunsResponse["runs"][number];
-
-/** One file of one night: only the lines that changed, added and taken out. */
-function FileChange({ file }: { file: Run["files"][number] }) {
-  const lines = changedOnly(diffLines(file.before ?? "", file.after ?? ""));
-  const added = lines.filter((line) => line.kind === "added").length;
-  const removed = lines.filter((line) => line.kind === "removed").length;
-  return (
-    <Fold
-      value={file.path}
-      title={file.path.replace(/^wiki\//, "").replace(/\.md$/, "")}
-      summary={
-        <span className="tabular-nums">
-          <span className="text-ui-ok">{`+${added}`}</span>{" "}
-          <span className="text-ui-danger">{`−${removed}`}</span>
-        </span>
-      }
-    >
-      <pre className="overflow-x-auto rounded-[0.875rem] bg-ui-ground p-3 font-[ui-monospace,monospace] text-xs leading-relaxed whitespace-pre-wrap">
-        {lines.map((line, index) => (
-          <div
-            key={index}
-            className={cx(
-              "-mx-1.5 rounded-[0.375rem] px-1.5",
-              line.kind === "added" &&
-                "bg-[color-mix(in_oklch,var(--ui-ok)_14%,transparent)]",
-              line.kind === "removed" &&
-                "text-ui-soft line-through decoration-ui-danger/60",
-            )}
-          >
-            {line.kind === "added"
-              ? "+ "
-              : line.kind === "removed"
-                ? "− "
-                : "  "}
-            {line.text}
-          </div>
-        ))}
-      </pre>
-    </Fold>
-  );
-}
-
-/** Each night's sleep in a character's wiki, newest first, file by file. */
-function Nights({ agent }: { agent: string }) {
-  const t = useTranslations("wiki");
-  const format = useFormatters();
-  const runs = useMemoryRuns(agent);
-  const { byId } = useCharacters();
-  const called = shortName(byId.get(agent) ?? agent);
-  return (
-    <Sheet label={t("stage.nights.sheetLabel", { name: called })}>
-      <PageHead
-        eyebrow={
-          <span className="text-[0.8125rem] font-bold text-ui-accent-ink">
-            {t("actions.ownerWiki", { owner: called })}
-          </span>
-        }
-        title={t("stage.nights.title")}
-        under={
-          <p className="max-w-prose text-[0.9375rem] text-ui-soft">
-            {t("stage.nights.description")}
-          </p>
-        }
-      />
-      {runs.isLoading ? null : runs.error && !runs.data ? (
-        <Note>{failureText(runs.error)}</Note>
-      ) : !runs.data?.runs.length ? (
-        <Note>{t("stage.nights.empty", { name: called })}</Note>
-      ) : (
-        runs.data.runs.map((run, at) => {
-          const atLabel = format.time(run.at);
-          return (
-            <section
-              key={run.id}
-              aria-label={atLabel}
-              style={{ animationDelay: `${Math.min(at, 6) * 50}ms` }}
-              className="flex flex-col gap-2 motion-safe:animate-ui-rise"
-            >
-              <h2 className="flex items-baseline gap-2 text-[0.9375rem] font-extrabold">
-                {atLabel}
-                <span className="text-xs font-bold text-ui-soft">
-                  {t("stage.nights.fileCount", { count: run.files.length })}
-                </span>
-              </h2>
-              <Folds>
-                {run.files.map((file) => (
-                  <FileChange key={file.path} file={file} />
-                ))}
-              </Folds>
-            </section>
-          );
-        })
-      )}
     </Sheet>
   );
 }

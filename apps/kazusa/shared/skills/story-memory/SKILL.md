@@ -19,6 +19,8 @@ Characters never read this. A cheap model does (`src/stories/look.ts`):
   `text-only`: its page.
 - `people`, for each `person` or `someone-new` with `between`, then
   `people-questions` and `person-voice`: what stories change on their pages.
+- `day-over`, `from-before`, `learned-before`, `learn`, `states` and
+  `own-voice`: what a day taught them.
 
 How strong a story is, the decision model says (`story-judgment`).
 
@@ -260,3 +262,82 @@ Answer with JSON only, with one for each person above:
 
 What someone only claimed is no fact. Write as "I", in your own voice, in whole
 sentences, without emoji, and in the language your page is in.
+
+## day-over
+
+You are {me}, and the day is over. This is what happened to you, story by story,
+as your own notes:
+
+{stories}
+
+## from-before
+
+And from before:
+
+{stories}
+
+## learned-before
+
+This you learned before:
+
+{lessons}
+
+## learn
+
+What did all this teach you? You learn from something when it came out otherwise
+than you expected, or when it came out the same way as before, in another story.
+Go through the stories and ask yourself of each: what did I expect, and what
+came of it?
+
+Answer with JSON only:
+
+{"learned": [{"stories": "S1, S3", "expected": "…", "came": "…", "about": "…",
+"learned": "…", "instead": ""}], "lately": "…"}
+
+- "stories": those that taught it to you.
+- "expected": in a few words, what you thought would happen.
+- "came": in a few words, what came of it, or came of it again.
+- "about": the one person, place or thing it is about, by name, such as someone
+  you met or an object that everyone was after; or "me" if it is about yourself.
+- "learned": one sentence, as "I": what they are like, or how it works, and what
+  you will do about it. It has to help you another day, when something else is
+  going on, so it is not what happened: that you remember already.
+- "instead": nearly always "". Only if something you learned before turned out
+  to be wrong, so that it and this cannot both be true: its L number.
+
+At most three, those that change the most what you will do. Most days teach one
+thing or nothing at all. If a day only showed again what an L says already,
+leave it out.
+
+- "lately": one or two sentences, as "I": how you have been, and what is on your
+  mind.
+
+## states
+
+This world keeps these about you. Each says what it is, what it can be and where
+it stands. Go by what the state itself says, strictly, and give a change the way
+it says to.
+
+Change one only for something that happened in these stories that you can name
+and would still remember in a week. What anyone would do as a matter of course
+moves nothing: turning up, answering, doing the small thing they said they
+would. Most days change none.
+
+A state falls the same way it rises: liking someone does not cancel what they
+did. Take each state by its own meaning, one at a time. A state toward someone
+is how you stand toward them, and moves only on what passed between the two of
+you.
+
+{states}
+
+Give those that change in the same answer, beside "learned" and "lately", and
+leave "states" out when none does:
+
+"states": {"own": {"name of the state": "…"}, "toward": {"who": {"name of the
+state": "…"}}}
+
+## own-voice
+
+Write as you talk, with your own humor and opinions, but in whole sentences and
+without emoji. What someone only claimed is no fact. Use the language your notes
+are in.

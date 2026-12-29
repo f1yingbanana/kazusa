@@ -451,8 +451,8 @@ per-character swimlanes**.
 - **Presets:** Activity is the default: all events except clock changes,
   encounters and interrupted activities. It includes ignored/deferred messages
   so a missing reply can be understood without changing filters. Highlights
-  shows activity starts, delays and sleep/dreams. Everything includes every
-  kind.
+  shows activity starts and delays, and the nights of older worlds. Everything
+  includes every kind.
 - **Data:** `useSWRInfinite` over `GET /kazusa/timeline?before=` (scrolling
   back), plus live `journal` events appended at the tail. Filters map 1:1 to
   query params (`actors`, `kinds`, `chats`). The server filters; the client

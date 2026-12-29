@@ -74,6 +74,13 @@ export interface Fresh {
   readonly since: number;
 }
 
+/** A note of a day not gone over yet, all or in part. */
+export interface Unsettled extends Note {
+  readonly story: number;
+  /** The people in it were gone over. */
+  readonly metPeople: boolean;
+}
+
 /**
  * Stories, the notes they are made of, and the lines not looked at yet. Each
  * write leaves what is done and what is to do next, so work cut off anywhere
@@ -152,14 +159,12 @@ export interface StoryStore {
   ): void;
   /** What is told is on this page. */
   paged(story: number, page: string): void;
-  /** Notes in stories, from before `before`, not gone over for people yet. */
-  unsettled(
-    agentId: string,
-    before: number,
-  ): (Note & { readonly story: number })[];
+  /** Notes in stories, from before `before`, not gone over with a day yet. */
+  unsettled(agentId: string, before: number): Unsettled[];
   /** Who has such notes. */
   unsettledOf(before: number): string[];
-  settled(notes: readonly number[]): void;
+  /** They were gone over for `people`, or for all (`day`). */
+  settled(notes: readonly number[], how: "people" | "day"): void;
   /**
    * Lets go of the words of blocks that nothing will be told from: those of no
    * note, or only of notes told already, or from before `before`.
@@ -224,6 +229,7 @@ CREATE TABLE IF NOT EXISTS notes (
   what TEXT NOT NULL,
   story INTEGER,
   told INTEGER NOT NULL DEFAULT 0,
+  -- 1: gone over for the people in it; 2: for what it taught too.
   settled INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 CREATE INDEX IF NOT EXISTS notes_by_story ON notes (story, n)
@@ -231,7 +237,7 @@ CREATE INDEX IF NOT EXISTS notes_by_story ON notes (story, n)
 CREATE INDEX IF NOT EXISTS notes_loose ON notes (agent_id, n)
   WHERE story IS NULL;
 CREATE INDEX IF NOT EXISTS notes_unsettled ON notes (agent_id, n)
-  WHERE settled = 0 AND story IS NOT NULL;
+  WHERE settled < 2 AND story IS NOT NULL;
 CREATE TABLE IF NOT EXISTS note_blocks (
   note INTEGER NOT NULL,
   block INTEGER NOT NULL,
@@ -316,7 +322,7 @@ const PAUSED = `(last_at <= :quiet OR
 /** What a line's JSON keeps; the columns hold the rest. */
 type LineBody = Omit<Line, "sequence" | "at">;
 /** What a block's does. */
-type Company = Pick<Block, "cast" | "placeId">;
+type Company = Pick<Block, "cast" | "placeId" | "said">;
 
 function createStore(file: string): StoryStore {
   const db = new DatabaseSync(file);
@@ -453,14 +459,14 @@ function createStore(file: string): StoryStore {
   );
   const tellNote = db.prepare("UPDATE notes SET told = 1 WHERE n = ?");
   const unsettled = db.prepare(
-    `SELECT * FROM notes WHERE agent_id = ? AND settled = 0
+    `SELECT * FROM notes WHERE agent_id = ? AND settled < 2
        AND story IS NOT NULL AND at < ? ORDER BY n`,
   );
   const unsettledOf = db.prepare(
     `SELECT DISTINCT agent_id AS agentId FROM notes
-     WHERE settled = 0 AND story IS NOT NULL AND at < ?`,
+     WHERE settled < 2 AND story IS NOT NULL AND at < ?`,
   );
-  const settle = db.prepare("UPDATE notes SET settled = 1 WHERE n = ?");
+  const settle = db.prepare("UPDATE notes SET settled = ? WHERE n = ?");
   const letGo = db.prepare(
     `UPDATE blocks SET text = NULL WHERE agent_id = :agent AND text IS NOT NULL
        AND (at < :before OR NOT EXISTS (
@@ -553,7 +559,7 @@ function createStore(file: string): StoryStore {
     looked(agentId, { read, blocks, notes, before, stories, stay }) {
       transaction(() => {
         const used = new Set(notes.flatMap((note) => note.blocks));
-        const kept = blocks.map(({ at, own, cast, placeId, text }, i) =>
+        const kept = blocks.map(({ at, own, cast, placeId, said, text }, i) =>
           used.has(i)
             ? addBlock.run(
                 agentId,
@@ -562,6 +568,7 @@ function createStore(file: string): StoryStore {
                 JSON.stringify({
                   cast,
                   ...(placeId ? { placeId } : {}),
+                  said,
                 } satisfies Company),
                 text,
               ).lastInsertRowid
@@ -654,15 +661,20 @@ function createStore(file: string): StoryStore {
       (
         unsettled.all(agentId, before) as unknown as (NoteRow & {
           readonly story: number;
+          readonly settled: number;
         })[]
-      ).map((row) => ({ ...noteOf(row), story: row.story })),
+      ).map((row) => ({
+        ...noteOf(row),
+        story: row.story,
+        metPeople: row.settled > 0,
+      })),
     unsettledOf: (before) =>
       (unsettledOf.all(before) as { agentId: string }[]).map(
         ({ agentId }) => agentId,
       ),
-    settled(notes) {
+    settled(notes, how) {
       transaction(() => {
-        for (const n of notes) settle.run(n);
+        for (const n of notes) settle.run(how === "day" ? 2 : 1, n);
       });
     },
     letGo(agentId, before) {

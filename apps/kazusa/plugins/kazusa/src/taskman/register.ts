@@ -372,12 +372,11 @@ export function registerTaskman(
           }),
         });
       }
-      const aside = result.success ? result.aside : undefined;
       return {
         content: [
           {
             type: "text",
-            text: aside ? `${result.message}\n\n${aside}` : result.message,
+            text: result.message,
           },
         ],
         details: result,

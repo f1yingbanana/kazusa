@@ -1,4 +1,4 @@
-# Memory, Knowledge & Sleep
+# Memory & Knowledge
 
 Designed in the order set by the kazusa skill: simulation, then player, then
 prompt. §4–§6 are written for the people who use it (content creator, ARONA, the
@@ -6,8 +6,8 @@ character); §7 is the engine.
 
 Goal: a character knows what someone in their position would know, recognizes
 people and places without being asked, can try to remember or look something up,
-holds beliefs that may be wrong and says where they came from, and sorts the day
-out in their sleep. The world's author edits Markdown and nothing else.
+holds beliefs that may be wrong and says where they came from, and learns from
+what happens to them. The world's author edits Markdown and nothing else.
 
 A character's World Wiki page is who they are, read whole on their turns; their
 inner voice is a section `Known by:` them, the only `Known by:` there is. Who
@@ -19,9 +19,11 @@ others know goes in each of their own wikis.
 ## 0. Principles applied
 
 - **One memory: the wiki.** A character's memory is their personal wiki plus
-  `MEMORY.md`. Days are wiki pages too. There is no second memory system
-  (memory-core, `memory/` diaries, vector store as truth). Stories (§7.8) are
-  wiki pages too, kept so far only for the characters a world names.
+  `MEMORY.md`. What happened to them is wiki pages too: stories (§7.8). There is
+  no second memory system (memory-core, `memory/` diaries, vector store as
+  truth).
+- **What they remember was said.** Every page made of what happened lists the
+  lines of chat it came from (§7.8), and recalling a story brings some back.
 - **Markdown is the only source of truth.** The search index is a cache in
   `.state/`, rebuilt from file hashes. Deleting it is always safe.
 - **Knowledge is graded, not binary.** What a character knows about a world page
@@ -41,30 +43,27 @@ others know goes in each of their own wikis.
 
 ## 1. Simulation: how a person knows and remembers
 
-| What a real person does                                                          | Kazusa                                                                                                                                    |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Knows their own club and dorm inside out, their school well, rivals by name only | **Depth** from the groups a page names, how well each knows it, and home (§3.3).                                                          |
-| Recognizes a face or a place instantly, with feelings attached                   | **Prefetch**: retrieval before every brain turn, no tool call (§7.2).                                                                     |
-| Sees what is actually there, and notices when it changed                         | **Contact**: the world page of what they stand in or face, and its dated changes since they last saw it (§7.3).                           |
-| Has something on the tip of the tongue                                           | `recall`.                                                                                                                                 |
-| Believes gossip, misreads people, holds theories                                 | Notes with a source (`told by natsu-yutori`) and a certainty word. Canon never corrects them silently.                                    |
-| Guesses what others think of them, and is often wrong                            | **What they think of me** on every people page: a guess with a certainty word, never a mirror of their own view (§3.5).                   |
-| Writes down what would hurt to forget: a promise, someone new, a change of heart | `remember`, in the moment; small talk is left to sleep.                                                                                   |
-| Sleeps on it: keeps the gist, revises opinions, dreams                           | **Sleep consolidation**: the turn that goes to bed goes over the day: rewrites views, adds notes, writes the day page and a dream (§7.5). |
-| Remembers the big days, and what they keep telling                               | **Stories**: pages of what happened to them, that come to mind by how strong they were and how often they were recalled (§7.8).           |
-| Sees people anew by what they went through with them                             | Stories change how things stand on people's pages once the day is over (§7.8).                                                            |
-| Forgets details, keeps a general sense                                           | Notes per page are capped; sleep folds the oldest into the page's current view.                                                           |
-| Always has family, friends and home in mind; a café seen once fades              | **People you know** and **Places you know**, ranked by familiarity: recency and frequency over sim time (§7.7).                           |
-| Woken at 3 am, sleeps badly                                                      | What they had gone over by then is kept; back in bed the same night, the day is not gone over again (§7.5).                               |
-
-Naps shorter than `memory.sleep.minMinutes` (default 180) don't consolidate.
+| What a real person does                                                          | Kazusa                                                                                                                          |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Knows their own club and dorm inside out, their school well, rivals by name only | **Depth** from the groups a page names, how well each knows it, and home (§3.3).                                                |
+| Recognizes a face or a place instantly, with feelings attached                   | **Prefetch**: retrieval before every brain turn, no tool call (§7.2).                                                           |
+| Sees what is actually there, and notices when it changed                         | **Contact**: the world page of what they stand in or face, and its dated changes since they last saw it (§7.3).                 |
+| Has something on the tip of the tongue                                           | `recall`.                                                                                                                       |
+| Believes gossip, misreads people, holds theories                                 | Notes with a source (`told by natsu-yutori`) and a certainty word. Canon never corrects them silently.                          |
+| Guesses what others think of them, and is often wrong                            | **What they think of me** on every people page: a guess with a certainty word, never a mirror of their own view (§3.5).         |
+| Writes down what would hurt to forget: a promise, someone new, a change of heart | `remember`, in the moment; the rest is left to their stories.                                                                   |
+| Learns from experience, and does better the next time                            | **Lessons**: what a day taught them, on the page of whom or what it is about, linked to the stories that taught it (§7.8).      |
+| Remembers the big days, and what they keep telling                               | **Stories**: pages of what happened to them, that come to mind by how strong they were and how often they were recalled (§7.8). |
+| Sees people anew by what they went through with them                             | Stories change how things stand on people's pages once the day is over (§7.8).                                                  |
+| Forgets details, keeps a general sense                                           | Only the big stories are told in full, and the older one is the less easily it comes to mind (§7.8).                            |
+| Always has family, friends and home in mind; a café seen once fades              | **People you know** and **Places you know**, ranked by familiarity: recency and frequency over sim time (§7.7).                 |
 
 ## 2. Player: what is fun, and where it surfaces
 
 - **Callbacks.** A character brings up something Sensei said days ago: their
   page on `sensei` is a seed in every direct chat with Sensei, played or not.
 - **Opinions that drift.** After a fight, Kazusa's view of Yoshimi changes; the
-  client shows each character's page on a peer with a per-sleep diff.
+  client shows each character's page on a peer.
 - **Gossip with provenance.** "Natsu told me the patisserie is closing (I think
   so)" next to the world page that says otherwise: dramatic irony.
 - **Misreadings.** Kazusa thinks Yoshimi finds her cold; Yoshimi's page says she
@@ -72,10 +71,10 @@ Naps shorter than `memory.sleep.minMinutes` (default 180) don't consolidate.
   player sees misunderstandings coming before the characters do.
 - **Discovery.** Walking into Angel 24 after the fire: "The shutters are down.
   It was open when you were last here."
-- **The diary.** Day pages are the character's own gist of the day, the most
-  readable thing we produce. A Diary tab per character.
-- **The morning after.** A dream row on the timeline, a calmer tone, a decision
-  reconsidered.
+- **Their stories.** What happened to them in their own words, the most readable
+  thing we produce, each linked to what it came out of and led to.
+- **Learning the hard way.** Cheated twice, she watches the third time, and her
+  page on the cheat says which stories taught her.
 - **Never fun.** "According to my notes…". The conventions skill forbids citing
   notes as notes.
 
@@ -92,13 +91,13 @@ shared/wiki/                          WORLD WIKI (canon; author and ARONA write)
 workspaces/<agent_id>/                PERSONAL (the character's mind)
 ├── (who they are: their World Wiki page; SOUL.md and IDENTITY.md are not read)
 ├── MEMORY.md                         always loaded: who I am lately, goals, plans
-├── .start/                           both as before their first night, for publishing
+├── .start/                           both as before their first story, for publishing
 └── wiki/
     ├── characters/<id>.md            people (same id as the world page; a visitor's is
     │                                 their id without `guest:`, kept in `peer_id`)
     ├── concepts/<id>.md              places and views on world concepts, or their own
     ├── stories/<date>-<about>-<n>.md what happened to them, one page each (§7.8)
-    └── days/<YYYY-MM-DD>.md          one per sim day, written in sleep
+    └── days/<YYYY-MM-DD>.md          older worlds only: a day's gist, still read
 
 .state/kazusa/memory-vectors.sqlite   embeddings (cache, rebuildable)
 ```
@@ -216,9 +215,11 @@ My go-to for strawberry milk after club. Lately I'm not sure it'll last.
   an `## Open threads` list (promises, unfinished business) and
   `## What they think of me` (§3.5). No `familiarity`/`affinity`/`trust`
   numbers.
-- **Day pages** (`days/<date>.md`): `summary` (one line), `touched: [ids]`
-  (people, places and concepts of the day, which become graph edges), the gist
-  as the lead, optional `## Dream`.
+- **What stories write** (§7.8): `## Lately` and `## What I learned` on the
+  pages of people, places and things, and `said: [<chat>#<first>-<last>]` on
+  every page they touch: the lines of chat it comes from.
+- **Day pages** (`days/<date>.md`) are from before stories. They are still read,
+  and nothing writes them.
 - **`MEMORY.md`**: `## Lately` (who I am these days), `## Long-Term Goals`,
   `## Plans recorded for <date>` (promises). No machine state (location,
   hunger).
@@ -277,9 +278,9 @@ so)
   said and did, how they reacted, what others said about them), not from the
   character's own feelings. Without this, models default to assuming mutual
   warmth, and every character ends up polite and alike.
-- **Who writes it**: seeding (ARONA, deliberately not mirroring the lead), sleep
-  (revised from the day's evidence), and the author. `remember` can add a note
-  about it in the moment ("she flinched when I raised my voice").
+- **Who writes it**: seeding (ARONA, deliberately not mirroring the lead),
+  stories (revised from what happened, §7.8), and the author. `remember` can add
+  a note about it in the moment ("she flinched when I raised my voice").
 - **Where it shows**: one clause after the person's line in **On your mind**
   ("…you think she finds you cold"). This is the character's guess.
   `roleplay-conventions` tells them to keep their guesses tentative.
@@ -323,7 +324,7 @@ by being there or being told.
 also have always believed it, edit their notes or ask ARONA to sweep (§5).
 
 **Retcon what a character believes.** Edit their page: lead, notes or open
-threads. Your edit wins over any concurrent write, and sleep builds on it.
+threads. Your edit wins over any concurrent write, and stories build on it.
 
 **Plant a common misconception.** Say it in the summary, which everyone who has
 heard of it reads (the lead reaches only those who know it), and keep the truth
@@ -349,8 +350,6 @@ tools of her own, allowlisted for her only:
 | --------------------------------- | -------------------------------------------------------- |
 | `wiki_lint`                       | Lint both wikis, or one character's.                     |
 | `knowledge_explain(agent, page?)` | Depth and the rule that gave it, or the whole footprint. |
-| `memory_consolidate(agent)`       | Have them go over the day now, in a turn of their own.   |
-| `memory_restore(agent, run)`      | Restore the preimages of one night's sleep.              |
 
 **Seed a new character**
 
@@ -362,7 +361,7 @@ tools of her own, allowlisted for her only:
    - people they have a relationship with (lead in first person, `relation`,
      open threads, and a `What they think of me` guess that does not simply
      mirror the lead). Relationships live only here, never in `IDENTITY.md` or
-     `SOUL.md`: a page is what brings a person to mind and what sleep and
+     `SOUL.md`: a page is what brings a person to mind and what stories and
      `remember` keep current;
    - strong opinions on concepts ("the rivalry is stupid, but Hina scares me");
    - misconceptions (`think so`, `suspect`) and secrets they hold.
@@ -388,9 +387,6 @@ tools of her own, allowlisted for her only:
 
 **Sweep after a retcon.** Find personal pages and notes about a page id
 (`wiki_lint` reports them) and edit the ones Sensei names.
-
-**Repair a bad night.** `memory_restore(agent, run)` with the run id from the
-`memory.consolidated` journal event.
 
 Rules: requests come from Sensei only; a character's dialogue never authorizes a
 wiki edit.
@@ -617,17 +613,16 @@ is focused local evidence, not proof of a new live brain's behavior.
   appends a `(seen it, sure)` note, with the stub.
 - **People seen**: the lead of their world card, whatever their depth.
 - **Hearsay** needs no mechanism: chats and huddles are in the ledgers with
-  attributed senders, and sleep turns them into `told by` notes.
+  attributed senders, and stories are made of what was said there.
 
 ### 7.4 Writes
 
-| Writer                    | What                                      |
-| ------------------------- | ----------------------------------------- |
-| Stories (code)            | story pages; how things stand on people's |
-| Location / contact (code) | stubs, `seen`, `seen it` notes            |
-| `remember` (character)    | one note, or a `MEMORY.md` plan           |
-| Sleep apply (code)        | the validated pass output                 |
-| Author, ARONA             | anything                                  |
+| Writer                    | What                                                       |
+| ------------------------- | ---------------------------------------------------------- |
+| Stories (code)            | story pages; how things stand on people's; lessons; Lately |
+| Location / contact (code) | stubs, `seen`, `seen it` notes                             |
+| `remember` (character)    | one note, or a `MEMORY.md` plan                            |
+| Author, ARONA             | anything                                                   |
 
 Every code write is an **operation** (append note, replace lead, replace open
 threads, set field), not a file rewrite: read, apply, and if the file's hash
@@ -635,104 +630,22 @@ changed since the read, re-read and re-apply; then tmp + rename. Operations
 never touch text they don't own, so a human edit made at the same moment
 survives.
 
-### 7.5 Sleep consolidation
+### 7.5 A name nothing answers to
 
-A character goes over the day in the turn that puts them to bed
-(`memory/sleep.ts`). There is no pass of its own: no extra model call, no
-session, nothing to schedule, interrupt or resume.
-
-- **Trigger**: a Taskman extension. A `start_task` whose category is in
-  `memory.sleep.categories` (default `["sleeping"]`), planned for at least
-  `memory.sleep.minMinutes` (180), and at least `memory.sleep.everyMinutes`
-  (720) of sim time after the last night that kept anything, opens a **night**.
-  `memory.sleep.enabled` is on by default. Taskman stays ignorant of what sleep
-  means.
-- **What going to bed says**: `start_task`'s result carries an `aside`
-  (`PreparedTaskCommit.aside`: said with the result and never written to their
-  records), worded by `shared/skills/sleep-consolidation/SKILL.md`: how to go
-  over the day (`night`); the states a night reviews (`states`, from
-  `stats.review`, for up to 12 people of the day); their own pages, whole, on
-  what the day touched, latest first (`pages`; "touched" is familiarity's uses
-  since the last night); and notes past the cap on those pages (`fading`). Pages
-  and fading notes share one budget of 24,000 characters, or less when the rest
-  of what is said leaves less of the 32,000 a turn can be handed
-  (`OFFER_CHARS`): a page goes in whole or not at all, and nothing shown is cut
-  on the way. Going back to bed in the same run says none of this again: the
-  night they are going over stands.
-- **The run goes over it** with two tools. `remember` adds notes as at any other
-  time. `reflect` (`REFLECT`, flat on purpose) takes `about` and what changed:
-  - a person, place or thing: `add` or `replace` + `with` (below), `summary`,
-    `relation`, `openThreads`, `theyThinkOfMe`, and `states` toward a person;
-  - `me`: `view` (Lately), `goals`, and their own `states`;
-  - `today` (or the night's date): `view`, `summary`, `dream`. This writes the
-    day page (`wiki/days/<date>.md`; the date is the day they were up for, so
-    bed after midnight still writes yesterday). It ends nothing.
-
-  **A view is edited, never rewritten**, as human memory reconsolidates: notes
-  (`remember`) are the episodes, the view is what they know of someone
-  (`withViewEdit`). `add` is lasting knowledge ("as you'd still put it next
-  week": a side of them, a habit, how they are with you) and joins the view as
-  its own paragraph, unless the view says it already; the day itself goes to
-  `remember`. `replace` quotes words of the view that stopped being true and
-  `with` says what they are now (empty lets them go): only those words are
-  spliced, found whatever their case, punctuation or line breaks. A `replace`
-  not in the view changes nothing of it and says where it is instead (an open
-  thread, a note: `reflect-replace-thread`, `-note`, `-missing`); one without
-  `with` asks for it (`reflect-replace-with`); an `add` beside either still
-  joins. A whole `view` of anyone or anything but `me` and `today` is kept as it
-  was (`reflect-view-kept`). Before a line is rewritten, a page they were not
-  shown tonight is shown first and nothing changes (`reflect-unread`). The run
-  gets more calls and time once (`roomForSleep`). On Gemma 4, rewriting whole
-  views cut 140 of 169 to under half their length in one night (2026-12-03);
-  views now grow by about 11 words per touched page a night, so they will need
-  condensing someday.
-
-- **A name nothing answers to** (`knownOrNew`, for `remember` too, at any time):
-  when `about` resolves to neither a page of theirs nor a world page, nothing is
-  written; the reply lists the closest pages they have, from the same retrieval
-  `recall` uses (`similarTo`). They say it again about one of those, or with
-  `new: true`. Without this a friend called by first name got a second page.
-- **The night ends when the run does** (`runEnded`, from Perception's lifecycle
-  end), whatever the model did or didn't say. Code then tidies up: plans for
-  days gone by leave `MEMORY.md`; notes past `memory.notesPerPage` (default 30,
-  except `always known` ones) leave pages whose view was edited tonight and that
-  bedtime showed whole (`whole`): a view written after seeing only the old view
-  (`reflect-unread`) has not taken the notes in, so they stay; the run is kept;
-  the night is told. A night that wrote nothing and moved no state leaves no
-  trace and the day waits for the next sleep. One that only moved states is kept
-  as a run with no files, so it is their last night and a nap later does not
-  review the same day again. Writes after the run are no part of it.
-- **Kept**: every write during a night goes through `sleep.write`, which keeps
-  what each file was before. The `"memory"` keyed store holds the last 7 runs
-  (pre- and post-images), newest first; the newest's time is "last night".
-  `memory_restore` puts one back. State changes are not undone. When the store
-  refuses the run as the night ends (a database under load), the run is held in
-  memory as it stood, still counts as last night, and is kept at the next read
-  of the runs (`settle`); the night is told all the same. One is held per
-  character, and a restart loses it.
-- **Surface**: a row in `:tasks` (`kazusa-results#night-dreamt` or
-  `#night-slept`: `You dreamt: …` or `You slept on it.`) and a
-  `memory.consolidated` journal event (window, run id, pages, new pages, notes,
-  dream).
-- **By hand** (`memory_consolidate`, `POST /kazusa/memory/consolidate`): the
-  same words arrive as a stimulus in a turn of their own. The night waits
-  (`waiting`) until a `reflect`, or a write in a run that began after it was
-  asked for (`offered`), so a run already under way neither ends it nor begins
-  it with a note of its own; if no turn can be handed over, no night is left
-  behind.
-- **Lost on restart**: a night lives in memory. A Gateway stopped mid-run keeps
-  what was written but no run and no event, and the next sleep covers the same
-  days again.
+`knownOrNew`, for `remember`, at any time: when `about` resolves to neither a
+page of theirs nor a world page, nothing is written; the reply lists the closest
+pages they have, from the same retrieval `recall` uses (`similarTo`). They say
+it again about one of those, or with `new: true`. Without this a friend called
+by first name got a second page.
 
 ### 7.6 Read models
 
 `GET /kazusa/wiki` (both wikis, per character), `GET /kazusa/wiki/lint` (every
 wiki at once: the World Wiki's findings, then each cast member's own tagged
-`agent`), `GET /kazusa/memory/runs?agent=`; SSE `memory` on every write. The
-client Wiki view shows the world page next to each character's page, notes with
-sources, depth with its reason, per-sleep diffs and day pages as a Diary; the
-status bar counts the problems and opens them. The `wiki_lint` tool still takes
-one wiki at a time.
+`agent`); SSE `memory` on every write. The client Wiki view shows the world page
+next to each character's page, notes with sources, and depth with its reason;
+the status bar counts the problems and opens them. The `wiki_lint` tool still
+takes one wiki at a time.
 
 ### 7.7 How long-term memory reaches a turn
 
@@ -741,14 +654,14 @@ family, the people they see every day), some because of what is happening now,
 and some only when they try. Each is its own part of the prompt, and nothing is
 shown twice.
 
-| Part of the prompt             | Holds                                      | Chosen by                                              |
-| ------------------------------ | ------------------------------------------ | ------------------------------------------------------ |
-| `MEMORY.md` (system prompt)    | who they are lately, goals, today's plans  | the character and sleep                                |
-| Records (`contextEngine`)      | the last day as it happened                | time                                                   |
-| **People you know**            | names and relations, no detail             | familiarity (`memory.rosterLimit`)                     |
-| **Places you know** (Location) | home, places named now, then the most used | familiarity, then distance                             |
-| **On your mind**               | the pages this moment brings up            | cues (§7.2), at their depth (§3.3), `onYourMindTokens` |
-| `recall`                       | what is on the tip of the tongue           | the character, by asking                               |
+| Part of the prompt             | Holds                                                                 | Chosen by                                              |
+| ------------------------------ | --------------------------------------------------------------------- | ------------------------------------------------------ |
+| `MEMORY.md` (system prompt)    | who they are lately, what they learned about themselves, goals, plans | the character and their stories                        |
+| Records (`contextEngine`)      | the last day as it happened                                           | time                                                   |
+| **People you know**            | names and relations, no detail                                        | familiarity (`memory.rosterLimit`)                     |
+| **Places you know** (Location) | home, places named now, then the most used                            | familiarity, then distance                             |
+| **On your mind**               | the pages this moment brings up                                       | cues (§7.2), at their depth (§3.3), `onYourMindTokens` |
+| `recall`                       | what is on the tip of the tongue                                      | the character, by asking                               |
 
 People you know leaves out who On your mind shows and who is present; Places you
 know leaves out the current place, Around you and On your mind. Memory's
@@ -791,16 +704,15 @@ candidate signals, knowledge depth and rendered output separately when a
 character misses a responsibility. Increasing budget alone cannot fix a missing
 query or an ineligible candidate.
 
-**Writing it down** happens twice. During the day, `remember` notes a plan or
-promise, someone new, or something that changes how they see someone; a person
-it doesn't know yet gets a page. At night, sleep (§7.5) rewrites views, guesses
-and threads from the day's records, and once a page passes
-`memory.sleep.notesPerPage` folds the oldest notes into the view. A visitor
-(`guest:<id>`) they were written to by gets a person's page like anyone else,
-found by the name that visitor goes by now (`visitorNamed`); they are never in
-People you know, since nobody can go and look for them. So when a page comes up
-in front of them or by name, they see every retained note with its source;
-otherwise the notes the moment reached and today's (§7.2 step 4).
+**Writing it down** happens in two ways. In the moment, `remember` notes a plan
+or promise, someone new, or something that changes how they see someone; a
+person it doesn't know yet gets a page. The rest comes from their stories
+(§7.8): how things stand with the people in them, and what they learned. A
+visitor (`guest:<id>`) they were written to by gets a person's page like anyone
+else, found by the name that visitor goes by now (`visitorNamed`); they are
+never in People you know, since nobody can go and look for them. So when a page
+comes up in front of them or by name, they see every retained note with its
+source; otherwise the notes the moment reached and today's (§7.2 step 4).
 
 **Checking it**: the 104 cases in `fixtures/cases.ts` run with the unit tests
 (keywords) and need real embeddings for the `semantic` ones. A change to
@@ -814,10 +726,10 @@ familiar, and from a stranger, which should bring up nothing about the stranger.
 
 What happened to a character is kept as stories. The big ones are pages of their
 own wiki, which come to mind like the rest, and all of them change what their
-pages say of the people in them. `stories.characters` names whose stories are
-kept (ids, or `everyone`); it is empty by default, and then no database is
-opened, no timer runs and no model is asked. So the two can be compared side by
-side: characters who are named, and those who aren't.
+pages say of the people in them, and what they learned. It is the one way a
+character's memory grows by itself. `stories.characters` names whose stories are
+kept (ids, or `everyone`, the default); with nobody named, no database is
+opened, no timer runs and no model is asked.
 
 **Looking back.** Each line someone said, saw or heard is set aside for them in
 `<stateDir>/kazusa/stories.sqlite`. Once `lookAfterChars` (20,000) of new ones
@@ -828,7 +740,8 @@ whoever texts all day to about eight looks: over five saved days everyone had
 1.5 a day (median 1, most 10), and without it 2.9 (most 49).
 
 A look is one call for the notes and their stories, one to the decision model
-for all stories it touched, and one for each strong story that has paused.
+for all stories it touched, and one for each strong story that has paused. Once
+a day is over come one for every six people in it and one for what it taught.
 
 **A restart loses nothing.** Lines wait in the database until the answer about
 them is kept, in the same write that lets them go. What is to do next is a step
@@ -911,8 +824,8 @@ stays. Anyone who speaks in it, is named in the telling and has no page of
 theirs gets one, with the story as its first note, visitors included, known also
 by the short of their name ("ann" for "ann (night courier)"). A moment two
 stories share is told in one of them. `## Linked stories`, on both pages, says
-what it came out of and led to, also by way of weak stories in between. Sleep
-never rewrites a story, and none is published.
+what it came out of and led to, also by way of weak stories in between. No story
+is published.
 
 **People.** Once a sim day is over and all of it has been read, what its stories
 say of someone, those without a page too, is held against the page they have of
@@ -923,8 +836,42 @@ sentences on how things are between them), at most three `## Open threads` and
 `## What they think of me` are written anew in place of the old. The opening,
 who someone is to them, changes only at 3, or where there is none yet. So a page
 says how things stand and doesn't grow. `Lately` is shown with whoever is in
-front of them or named (§7.2). Until stories take over from it, sleep writes on
-the same pages (§7.5).
+front of them or named (§7.2).
+
+**Learning.** Then one question more, for the whole day (`learn` in
+`stories/look.ts`): its stories, those they came out of, up to five older ones
+that share words with them, and up to 20 lessons they learned before. The model
+says what they expected and what came of it, and from that at most three
+lessons: what someone is like or how something works, and what they will do
+about it. Most days teach one or none. A lesson has to name the story that
+taught it; one that names none of theirs is dropped.
+
+It goes under `## What I learned` on the page of whom or what it is about
+(`memory/lessons.ts`), with links to the stories it came from, so the graph runs
+from people, places and things through lessons to what happened. A thing with no
+page yet gets one. Lessons about themselves go in `MEMORY.md`, which is always
+in front of them. A page keeps its last six, newest first; one that proved wrong
+gives way to the one that says so. They are shown with whoever or whatever is at
+hand or named (§7.2).
+
+The same answer gives `## Lately` in `MEMORY.md` (one or two sentences), and
+moves the states that go by a rubric ([status](status.md)). Plans for days gone
+by leave `MEMORY.md` then.
+
+**Based on what was said.** Every block of lines keeps its chat and the first
+and last message in it, by the sequence they were accepted in, which never
+changes. Notes keep the blocks they were made of, so code knows what each story,
+each change to a person's page and each lesson rests on, and writes it on the
+page: `said: ["<chat>#<first>-<last>"]`, the last 40 (`memory/said.ts`). It
+costs no question to a model. When a character asks for a story (`recall`), the
+chunks that hold those lines are cues too (`PageLink.said`), at most two of
+them, those that fit the question best: so they tell it by what was said, not
+only by how they remember it. Only what they took in themselves comes back, and
+a chat deleted since brings nothing. In passing (On your mind) a story comes
+without them, since that costs prompt.
+
+**Their first story** changes pages their author wrote, so before the first
+write `MEMORY.md` and `wiki/` are copied to `.start/` ([worlds](worlds.md)).
 
 **How easily it is recalled** (`storyActivation`), on the scale of familiarity
 (§7.7): what happened counts as many uses as it was strong, and each time it
@@ -948,10 +895,9 @@ shown: how each began and stands, and its links. The full telling comes with
 link signals, so hundreds of them never crowd out other pages; the one or two
 shown count toward the length like any entry.
 
-**Comparing**: `GET /kazusa/memory/stories?agent=` (who may manage the world)
+**Looking in**: `GET /kazusa/memory/stories?agent=` (who may manage the world)
 gives someone's stories, the last to move first, with their answers, strength
-and page; `GET /kazusa/memory/runs?agent=` gives what sleep wrote for the same
-days.
+and page.
 
 The part that follows is from before the decision model judged, when the chat
 model scored each story in a call of its own.
@@ -987,14 +933,21 @@ room. Over twelve days, counting recalls didn't let a few take over: the most
 shown one had 13, 27 and 35% of the showings, against 15, 27 and 34% uncounted.
 No model has yet answered a turn with stories in it.
 
-**Cost**: with everyone's stories kept, a saved day of 171 characters and 49,800
-messages gave 518 looks of about 21,500 characters each. Setting 200 messages
-aside takes 22 ms of the main thread. One of the busiest days there is (18
-looks) took 187 calls before the questions were put together: 5 cents with Gemma
-4 31B, about 1 cent for an average character's day by the number of looks, and
-$1.50 for everyone's. Put together, the same day should take about 57, and 20 to
-the decision model. That is counted from the saved run; no real model has
-answered the new questions yet.
+**What learning showed** (the same character, two saved days, one question each,
+Gemma 4 31B): two lessons a day, each with the right stories and about the right
+person or thing: someone she beat is slippery, so check the loot before
+bragging; a gadget is glitchy, so check where it leads. An earlier wording let
+one replace a lesson it had nothing to do with; the present one did not. That is
+all that has been tried: not on other characters, not over weeks, and not
+whether a lesson changes what they do.
+
+**Cost**: the run above came to 0.3 cents a look with all that follows from it.
+Over five saved days characters looked back 1.5 times a day on average, so
+stories for all 171 should cost about a dollar a day with Gemma 4 31B, the
+question on what a day taught them (0.03 cents each) included. That is worked
+out from one character; no world has run with everyone's stories. What a night
+over the day used to cost was never measured. Setting 200 messages aside takes
+22 ms of the main thread.
 
 ## 10. What's hard
 
@@ -1004,11 +957,11 @@ answered the new questions yet.
    family names (Momoi and Midori Saiba). Graph proximity to the current seeds
    breaks ties.
 3. **Drift over many nights.** Telephone-game impressions, inflating certainty,
-   growing pages. Caps, grounded sources, preimages and per-sleep diffs are the
+   growing pages. Caps and the lines each page rests on (`said`, §7.8) are the
    guards; watch them live. Also watch for guesses drifting back into mirrors of
    the character's own view (§3.5): compare the two sections across a cast.
-4. **Concurrent writers.** `remember`, sleep, Location and a human editor on one
-   file: operations plus the hash check (§7.4).
+4. **Concurrent writers.** `remember`, stories, Location and a human editor on
+   one file: operations plus the hash check (§7.4).
 5. **Depth correctness.** Defaults that surprise the author. The explainer is
    the mitigation; without it, authoring by rules is just a different headache.
 6. **Plumbing.** Embedding latency in the turn path (lexical fallback on
@@ -1044,8 +997,6 @@ note format.
   say "a Trinity student has heard of the Prefects but can't find their office".
 - **Notes over `claims:` YAML**: one readable line carries date, source and
   certainty, and an author can edit it without learning a schema.
-- **Day pages over diaries**: days become graph nodes linked to what they
-  touched, so "when did I last see Airi" is a walk, not a search.
 - **Second-order beliefs as their own section** (2026-10-29): characters guess
   what others think of them instead of assuming it mirrors their own feelings.
   This keeps interactions from going uniformly polite and alike, and it costs
@@ -1068,14 +1019,14 @@ note format.
   is the floor; their own pages need one.
 - **Relationships only in personal pages**: a relationship written in
   `IDENTITY.md` or `SOUL.md` reaches the system prompt but can never be
-  retrieved, ranked or updated by sleep, and repeats what the page says.
+  retrieved, ranked or updated by stories, and repeats what the page says.
 - **`plugins.slots.memory: "none"`, not our plugin**: claiming the slot would
   mean building a host memory capability for features we removed on purpose.
   `skipBootstrap` only stops files being created, not read.
-- **Stories are found by amount, not at bedtime** (2026-12-28): sleep goes over
-  a day in the character's own turn, which misses those who never sleep, and any
-  fixed hour cuts talks in half (48% of the time, every six hours). Counting
-  what is new needs neither sleep nor quiet.
+- **Stories are found by amount, not at bedtime** (2026-12-28): going over a day
+  in the turn that goes to bed missed those who never sleep, and any fixed hour
+  cuts talks in half (48% of the time, every six hours). Counting what is new
+  needs neither sleep nor quiet.
 - **A model answers plain questions; code decides what lasts** (2026-12-28): how
   long something will be remembered is a hard question for a small model. Six
   things it can see in the notes are not, and their weights can be fitted again
@@ -1100,6 +1051,16 @@ note format.
   and gave dull ones pages. Short notes are placed instead, and every story is
   scored again as a whole when it goes on: everything is kept, and only what
   makes a good read gets a page.
+- **No nightly pass, and no `reflect`** (2026-12-29): what it was for is that
+  characters learn from what they live through, and stories already hold what
+  that was. One question a day over them does it, in place of a turn with a tool
+  of its own, whole pages in the prompt and a model that had to be kept from
+  rewriting them. Dreams, day pages, goals rewritten at night and undoing a
+  night went with it.
+- **Pages say what they rest on** (2026-12-29): a memory written by a small
+  model from notes drifts from what happened, and nobody could tell where. The
+  lines are known to code all along; writing them down is free, and lets
+  `recall` answer with them.
 - **Stories are pages, not a store beside the wiki** (2026-12-28): they are
   linked, searched, shown and edited like everything else a character knows. How
   strong one was and how often it was recalled only rank it among what fits the

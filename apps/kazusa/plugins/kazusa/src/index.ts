@@ -4,7 +4,6 @@ import { openDecisionDatabase } from "./perception/decision-database.ts";
 import { pluginSkillLoader } from "./context-engine/skill-loader.ts";
 import { notesOf, openNotesStore } from "./taskman/notes.ts";
 import { resolveStateDir } from "./state-dir.ts";
-import { createHandBack } from "./stage/hand-back.ts";
 import { inBackground, rememberRegistration } from "./background.ts";
 import { currentConfig } from "./current-config.ts";
 import { readdirSync } from "node:fs";
@@ -49,7 +48,6 @@ import { modelsConfig } from "./models/config.ts";
 import { DIALOGUE } from "./context-engine/config.ts";
 import { modelSelection } from "./models/selection.ts";
 import { registerPerception } from "./perception/register.ts";
-import { roomForSleep } from "./perception/run-limits.ts";
 import { beginGatewayLifetime, followGatewayLifetime } from "./shutdown.ts";
 import {
   registerBrainHttp,
@@ -64,7 +62,6 @@ import { registerLocationHttp } from "./location/http.ts";
 import { registerWorldUpdate } from "./world-update/register.ts";
 import { registerRepoSearch } from "./repo-search/register.ts";
 import { registerMemory } from "./memory/register.ts";
-import { OFFER_CHARS } from "./memory/sleep.ts";
 import { registerModels } from "./models/register.ts";
 import { registerGeneral } from "./world/general.ts";
 import { registerWikiEditor } from "./editor/register.ts";
@@ -100,7 +97,6 @@ import { createPlayers } from "./player.ts";
 import { createAbsence } from "./stage/absence.ts";
 import { stopBrainRuns } from "./perception/run-limits.ts";
 import { PERCEPTION_CONFIG } from "./perception/types.ts";
-import { characterName } from "./identity.ts";
 import { registerStickerHttp } from "./stickers/http.ts";
 import { registerScene } from "./scene/http.ts";
 import { createRouteRegistrar } from "./http/helpers.ts";
@@ -240,18 +236,11 @@ export default definePluginEntry({
     const stats = registerStats(api, { clock, broadcaster });
     registerStatsHttp(api, { stats, clock });
     const placesRef: { current?: PlaceEdits } = {};
-    const sleepTurnRef: {
-      current?: (agentId: string, text: string) => Promise<void>;
-    } = {};
     // Messaging registers later; recall reads chats once it has, leaving out
     // what the turn already shows (its stimuli and tail).
     const messagingRef: { current?: ReturnType<typeof registerMessaging> } = {};
     const memory = registerMemory(api, {
       clock,
-      broadcaster,
-      states: stats.review,
-      room: roomForSleep,
-      turn: sleepTurnRef,
       places: placesRef,
       episodes: (agentId, query, options) => {
         const messaging = messagingRef.current;
@@ -327,7 +316,6 @@ export default definePluginEntry({
       extensions: [
         desires.taskExtension,
         stats.taskExtension,
-        memory.sleep.taskExtension,
         ...(location.taskExtension ? [location.taskExtension] : []),
       ],
       stage,
@@ -454,9 +442,6 @@ export default definePluginEntry({
       evaluateDecision: decide,
       assembleDecisionContext,
       broadcaster,
-      // The night a run went over ends with it (`memory/sleep.ts`).
-      onRunStarted: memory.sleep.runStarted,
-      onRunEnded: memory.sleep.runEnded,
       confirm: async (agentId, item) => {
         if (!item.silence) return location.confirm(agentId, item);
         const wroteAt = await messagingRef.current?.stillSilent(agentId, item);
@@ -506,18 +491,6 @@ export default definePluginEntry({
     registerBrainHttp(api);
     registerBrainTraceHttp(api, (agentId) => perception.getBrainState(agentId));
     location.attachPerception(perception);
-    // A night asked for by hand: a turn of their own, like a job's next run.
-    sleepTurnRef.current = (agentId, text) =>
-      perception.receive(agentId, {
-        id: `sleep:${agentId}:${clock.time()}`,
-        sessionKey: `agent:${agentId}:tasks`,
-        sender: "kazusa:memory",
-        // A stimulus holds this much; what a night shows is budgeted under it.
-        text: text.slice(0, OFFER_CHARS),
-        idle: true,
-        resume: true,
-        timestamp: clock.time(),
-      });
 
     const stopSupervisor = taskman.attachSupervisor(perception);
     api.lifecycle.onDispose?.(stopSupervisor);
@@ -598,13 +571,17 @@ export default definePluginEntry({
     });
     voices.follow(messaging);
     messagingRef.current = messaging;
-    registerStories(api, { clock, worldModel: models.worldModel, memory });
+    registerStories(api, {
+      clock,
+      worldModel: models.worldModel,
+      memory,
+      stats,
+    });
     // Off unless KAZUSA_RECORD=1: keeps prompts, calls, replies and memory
     // versions for measuring a run (`recorder/register.ts`).
     registerRecorder(api, {
       clock,
       runInput: perception.runInput.bind(perception),
-      night: memory.sleep.day,
       answering: (agentId, sessionKey, keys) =>
         messaging.answering(agentId, sessionKey, keys),
       worldWiki: worldWikiDir(api),
@@ -686,17 +663,7 @@ export default definePluginEntry({
       reschedule: (id) => taskman.reschedule(id),
       resumeDesires: desires.resume,
       drain: (id) => perception.takeOver(id),
-      handBack: createHandBack({
-        messageLog: (window) => messaging.messageLog(window),
-        nameOf: (id) => characterName(api, getConfig(), id).catch(() => id),
-        movedSince: async (id, since) => {
-          // 0: at home since nobody knows when.
-          const at = (await location.record(id))?.since;
-          return !!at && at > since;
-        },
-        idleWake: (id) => perception.idleWake(id),
-        lookBack: (id, lines) => memory.sleep.lookBack(id, lines),
-      }),
+      handBack: (id) => perception.idleWake(id),
       changed: () => {
         broadcaster.broadcast({ type: "player" });
       },

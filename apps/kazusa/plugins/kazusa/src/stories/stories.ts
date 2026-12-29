@@ -2,6 +2,7 @@ import { z } from "zod";
 import { formatClock, shortDate } from "../context-engine/format.ts";
 import { searchWords } from "../memory/index.ts";
 import { silenceOf, type Medium } from "../messaging/chunks.ts";
+import type { Said } from "../memory/said.ts";
 
 /**
  * What a character's lines become (memory.md §7.8), without a model or a
@@ -44,6 +45,8 @@ export interface Block {
   /** Who else spoke in it. */
   readonly cast: readonly { readonly id: string; readonly name: string }[];
   readonly placeId?: string;
+  /** Its lines, in their chat. */
+  readonly said: Said;
 }
 
 /**
@@ -110,7 +113,8 @@ function stretchesOf(lines: readonly Line[]): Line[][] {
 
 function blockOf(lines: readonly Line[]): Block {
   const [first] = lines;
-  const until = lines[lines.length - 1].at;
+  const last = lines[lines.length - 1];
+  const until = last.at;
   const names = [...new Set(lines.flatMap((line) => line.company))].sort();
   const inPerson = first.medium === "in person";
   const held = lines.find((line) => line.place);
@@ -147,6 +151,7 @@ function blockOf(lines: readonly Line[]): Block {
     ...(room ? { room } : {}),
     cast: [...cast].map(([id, name]) => ({ id, name })),
     ...(held?.placeId ? { placeId: held.placeId } : {}),
+    said: { chatId: first.chatId, from: first.sequence, to: last.sequence },
   };
 }
 
@@ -570,6 +575,62 @@ export interface PersonChange {
   readonly lately?: string;
   readonly openThreads?: readonly string[];
   readonly theyThinkOfMe?: string;
+}
+
+/** What one day teaches at most. */
+const LESSONS = 3;
+const VALUES = z.record(z.string(), z.union([z.string(), z.number()]));
+const LESSON = z.object({
+  stories: TEXT.default(""),
+  about: TEXT.pipe(z.string().min(1)),
+  learned: TEXT.pipe(z.string().min(1)),
+  instead: TEXT.default(""),
+});
+const DAY = z.object({
+  learned: z.array(z.unknown()),
+  lately: TEXT.default(""),
+  states: z
+    .object({
+      own: VALUES.default({}),
+      toward: z.record(z.string(), VALUES).default({}),
+    })
+    .optional()
+    .catch(undefined),
+});
+
+/** What a day taught them, and how it left them. */
+export interface DayLearned {
+  readonly lessons: readonly {
+    readonly about: string;
+    readonly text: string;
+    /** The stories that taught it, as the question calls them: S1, E2. */
+    readonly stories: readonly string[];
+    /** One of what they learned before that was wrong, by its place. */
+    readonly instead?: number;
+  }[];
+  readonly lately: string;
+  readonly states?: z.infer<typeof DAY>["states"];
+}
+
+/** What a reply says a day taught them. */
+export function learnedIn(reply: string): DayLearned {
+  const { learned, lately, states } = DAY.parse(jsonIn(reply));
+  return {
+    lately,
+    ...(states ? { states } : {}),
+    lessons: learned
+      .flatMap((one) => LESSON.safeParse(one).data ?? [])
+      .slice(0, LESSONS)
+      .map(({ about, learned: text, stories, instead }) => {
+        const [, wrong] = /^L(\d+)$/.exec(instead) ?? [];
+        return {
+          about,
+          text,
+          stories: stories.match(/[SE]\d+/g) ?? [],
+          ...(wrong ? { instead: Number(wrong) - 1 } : {}),
+        };
+      }),
+  };
 }
 
 const PEOPLE = z.object({ people: z.array(z.unknown()) });

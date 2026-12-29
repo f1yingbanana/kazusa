@@ -2326,7 +2326,6 @@
       "noMatches": "没有匹配“{query}”的结果。",
       "ownerEmpty": "{owner} 还没有任何页面。",
       "worldEmpty": "还没有任何页面。",
-      "nights": "夜间记录",
       "whoseWikiLabel": "当前百科：{label}",
       "readAsPlaceholder": "以某人视角阅读…",
       "nobodyByThatName": "找不到叫这个名字的角色。",
@@ -2355,13 +2354,6 @@
         "countFound": "发现 {count} 处",
         "none": "无",
         "theWorld": "世界百科"
-      },
-      "nights": {
-        "sheetLabel": "{name} 每晚的记忆变化",
-        "title": "夜间记录",
-        "description": "记录每晚睡眠时整理重写的内容。",
-        "empty": "{name} 还没有经历过夜间整理。",
-        "fileCount": "{count, plural, other {# 个文件}}"
       }
     },
     "worldPage": {

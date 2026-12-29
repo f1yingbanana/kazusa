@@ -8,14 +8,23 @@ import { heardAs } from "../messaging/conversations.ts";
 import type { MessageStore } from "../messaging/message-database.ts";
 import { mediumOf } from "../messaging/chunks.ts";
 import type { MessageDelivery } from "../messaging/messaging.ts";
-import type { MemoryService } from "../memory/register.ts";
+import type { MemoryService, Speaker } from "../memory/register.ts";
+import type { Said } from "../memory/said.ts";
 import type { SkillText } from "../skill-text.ts";
+import type { StatsService } from "../stats/register.ts";
 import type { StoriesConfig } from "./config.ts";
 import { judgedIn, questionsAbout, together } from "./judgment.ts";
-import type { Fresh, Pause, Story, StoryStore } from "./story-database.ts";
+import type {
+  Fresh,
+  Pause,
+  Story,
+  StoryStore,
+  Unsettled,
+} from "./story-database.ts";
 import {
   accountIn,
   blocksOf,
+  learnedIn,
   type Line,
   momentOf,
   nearest,
@@ -40,8 +49,9 @@ import {
  * stories the notes belong to, those they have or new ones, in one answer. The
  * decision model then judges every story that got notes again as a whole, all
  * in one call, so one that began dull can become strong. A strong one is told
- * on a page of their wiki once it pauses. What the stories change between them
- * and others goes on those people's pages.
+ * on a page of their wiki once it pauses. Once a day is over, what its stories
+ * change between them and others goes on those people's pages, and what they
+ * learn from them on the page of whom or what it is about.
  */
 export interface LookDeps {
   readonly store: StoryStore;
@@ -81,6 +91,9 @@ export interface LookDeps {
   /** Writes a story as a page of their wiki, and returns its id. */
   readonly keepPage: MemoryService["keepStory"];
   readonly people: MemoryService["people"];
+  readonly learning: MemoryService["learning"];
+  /** The world's states a day changes (`stats.review`). */
+  readonly states?: StatsService["review"];
   /** Sim time. */
   readonly now: () => number;
 }
@@ -124,6 +137,9 @@ const ASKS = 3;
 const NOTES_TOKENS = 6_000;
 const WRITE_TOKENS = 2_800;
 const PEOPLE_TOKENS = 3_600;
+const LEARN_TOKENS = 1_500;
+/** Of what they learned before, the latest shown. */
+const LESSONS_SHOWN = 20;
 
 const flat = (text: string): string => text.replace(/\s+/g, " ").trim();
 
@@ -653,6 +669,7 @@ function putOnPages({ store, keepPage }: LookDeps, agentId: string): void {
         ).values(),
       ],
       places: [...new Set(blocks.flatMap(({ placeId }) => placeId ?? []))],
+      said: blocks.map(({ said }) => said),
       ...(page ? { page } : {}),
       ...store.linked(n),
     });
@@ -660,11 +677,31 @@ function putOnPages({ store, keepPage }: LookDeps, agentId: string): void {
   }
 }
 
+/** What was said that these notes of stories were made of. */
+const saidOf = (store: StoryStore, notes: readonly Unsettled[]): Said[] => {
+  const inStory = new Map<number, number[]>();
+  for (const { n, story } of notes)
+    inStory.set(story, [...(inStory.get(story) ?? []), n]);
+  return [...inStory].flatMap(([story, some]) =>
+    store.blocks(story, some).map(({ said }) => said),
+  );
+};
+
+/** Someone in the stories of a day, and the notes that name them, by story. */
+interface Met {
+  readonly person: ReturnType<
+    MemoryService["people"]["namedIn"]
+  >[number]["person"];
+  readonly inStories: ReadonlyMap<number, readonly string[]>;
+  /** What was said that those notes were made of. */
+  readonly said: readonly Said[];
+}
+
 /**
- * What the stories of days gone by, told or not, change between them and the
- * people in them.
+ * Goes over the days gone by: what their stories, told or not, change between
+ * them and the people in them, and what they learn from it.
  */
-async function goOverPeople(
+async function goOverDay(
   deps: LookDeps,
   agentId: string,
   signal?: AbortSignal,
@@ -680,11 +717,10 @@ async function goOverPeople(
         .map((one) => [one.id, one] as const),
     ),
   );
-  const titles = new Map(
-    store.stories(agentId, REMEMBERED).map(({ n, title }) => [n, title]),
+  const stories = new Map(
+    store.stories(agentId, REMEMBERED).map((story) => [story.n, story]),
   );
-  const say = promptText(deps, agentId);
-  const met = people
+  const met: Met[] = people
     .namedIn(
       agentId,
       notes.map(({ what }) => what),
@@ -697,10 +733,36 @@ async function goOverPeople(
         const { story, what } = notes[i];
         inStories.set(story, [...(inStories.get(story) ?? []), what]);
       }
-      return { person, inStories, page: people.view(agentId, person) };
+      const said = saidOf(
+        store,
+        texts.map((i) => notes[i]),
+      );
+      return { person, inStories, said };
     });
+  const all = notes.map(({ n }) => n);
+  // Cut off between the two, only the second is still to do.
+  if (notes.some(({ metPeople }) => !metPeople)) {
+    await goOverPeople(deps, agentId, met, stories, signal);
+    store.settled(all, "people");
+  }
+  await learn(deps, agentId, { notes, cast, met }, stories, signal);
+  store.settled(all, "day");
+}
+
+/** What a day changes on the pages of the people in it. */
+async function goOverPeople(
+  deps: LookDeps,
+  agentId: string,
+  met: readonly Met[],
+  stories: ReadonlyMap<number, Story>,
+  signal?: AbortSignal,
+): Promise<void> {
+  const { people } = deps;
+  const say = promptText(deps, agentId);
   for (let from = 0; from < met.length; from += PEOPLE) {
-    const some = met.slice(from, from + PEOPLE);
+    const some = met
+      .slice(from, from + PEOPLE)
+      .map((one) => ({ ...one, page: people.view(agentId, one.person) }));
     const changes = await or(
       answer(
         deps,
@@ -724,7 +786,7 @@ async function goOverPeople(
               stories: [...inStories]
                 .map(
                   ([story, whats]) =>
-                    `${titles.get(story) ?? ""}\n${whats
+                    `${stories.get(story)?.title ?? ""}\n${whats
                       .slice(0, STORY_LINES)
                       .map((what) => `- ${what}`)
                       .join("\n")}`,
@@ -745,11 +807,148 @@ async function goOverPeople(
       ),
       [],
     );
-    for (const [i, { person }] of some.entries())
-      if (changes[i]) people.keep(agentId, person, changes[i]);
+    for (const [i, { person, said }] of some.entries())
+      if (changes[i]) people.keep(agentId, person, changes[i], said);
   }
-  store.settled(notes.map(({ n }) => n));
 }
+
+/**
+ * What a day taught them: its stories, those they came out of and older ones
+ * like them, held against what they learned before. A lesson goes on the page
+ * of whom or what it is about, linked to the stories that taught it.
+ */
+async function learn(
+  deps: LookDeps,
+  agentId: string,
+  {
+    notes,
+    cast,
+    met,
+  }: {
+    readonly notes: readonly Unsettled[];
+    readonly cast: ReadonlyMap<string, Speaker>;
+    readonly met: readonly Met[];
+  },
+  stories: ReadonlyMap<number, Story>,
+  signal?: AbortSignal,
+): Promise<void> {
+  const { store, learning, states } = deps;
+  const say = promptText(deps, agentId);
+  const today = [...new Set(notes.map(({ story }) => story))].flatMap(
+    (n) => stories.get(n) ?? [],
+  );
+  if (!today.length) return;
+  const lived = new Set(today.map(({ n }) => n));
+  const before = [...stories.values()].filter(({ n }) => !lived.has(n));
+  const causes = new Set(today.map(({ cameFrom }) => cameFrom));
+  const earlier = [
+    ...new Set([
+      ...before.filter(({ n }) => causes.has(n)),
+      ...nearest(
+        before,
+        today.map(({ title, what }) => `${title} ${what}`).join(" "),
+        [deps.nameOf(agentId), ...deps.namesOf(agentId)],
+        OLDER,
+      ),
+    ]),
+  ];
+  const called = new Map<string, Story>([
+    ...today.map((story, i) => [`S${i + 1}`, story] as const),
+    ...earlier.map((story, i) => [`E${i + 1}`, story] as const),
+  ]);
+  const known = learning.lessons(agentId).slice(0, LESSONS_SHOWN);
+  const standing = await states?.text(agentId, met.flatMap(idsOf));
+  const learned = await or(
+    answer(
+      deps,
+      paragraphs(
+        say("day-over", {
+          stories: today
+            .map(({ n, title, what }, i) =>
+              [
+                `S${i + 1}. ${title}: ${what}`,
+                ...notes
+                  .filter(({ story }) => story === n)
+                  .slice(-STORY_LINES)
+                  .map((note) => `- ${note.what}`),
+              ].join("\n"),
+            )
+            .join("\n\n"),
+        }),
+        earlier.length
+          ? say("from-before", {
+              stories: earlier
+                .map(({ title, what }, i) => `E${i + 1}. ${title}: ${what}`)
+                .join("\n"),
+            })
+          : undefined,
+        known.length
+          ? say("learned-before", {
+              lessons: known
+                .map(
+                  ({ about, text }, i) => `L${i + 1}. (about ${about}) ${text}`,
+                )
+                .join("\n"),
+            })
+          : undefined,
+        say("learn"),
+        standing ? say("states", { states: standing }) : undefined,
+        say("own-voice"),
+      ),
+      LEARN_TOKENS,
+      learnedIn,
+      signal,
+    ),
+    undefined,
+  );
+  if (!learned) return;
+  const { lessons, lately, states: moved } = learned;
+  learning.learn(agentId, {
+    date: dayOf(Math.max(...notes.map(({ at }) => at))),
+    lately,
+    cast: [...cast.values()],
+    lessons: lessons.flatMap(({ about, text, stories: named, instead }) => {
+      const from = named.flatMap((name) => called.get(name) ?? []);
+      // One that nothing of theirs taught is made up.
+      if (!from.length) return [];
+      return {
+        about,
+        text,
+        from: from.flatMap(({ page }) => page ?? []),
+        said: saidOf(
+          store,
+          notes.filter(({ story }) => from.some(({ n }) => n === story)),
+        ),
+        ...(instead !== undefined && known[instead]
+          ? { instead: known[instead] }
+          : {}),
+      };
+    }),
+  });
+  if (standing && moved)
+    await states?.apply(agentId, met.flatMap(idsOf), {
+      own: moved.own,
+      // Shown as "Mara Vell `mara`": either names them, or both.
+      toward: Object.fromEntries(
+        Object.entries(moved.toward).flatMap(([who, values]) =>
+          met
+            .filter(
+              ({ person }) =>
+                who === person.name ||
+                idsOf({ person }).some(
+                  (id) => who === id || who.includes(`\`${id}\``),
+                ),
+            )
+            .flatMap((one) => idsOf(one).map((id) => [id, values])),
+        ),
+      ),
+    });
+}
+
+/** Every id someone may go by where states are kept. */
+const idsOf = ({ person: { id, personId } }: Pick<Met, "person">): string[] => [
+  ...new Set([personId ?? id, id, `user:${id}`]),
+];
 
 /**
  * One look back (memory.md §7.8), from wherever the last one was cut off: the
@@ -777,6 +976,6 @@ export async function lookBack(
     await write(deps, story, signal);
     putOnPages(deps, agentId);
   }
-  if (hasReadTheDay(deps, agentId)) await goOverPeople(deps, agentId, signal);
+  if (hasReadTheDay(deps, agentId)) await goOverDay(deps, agentId, signal);
   store.letGo(agentId, deps.now() - KEEP_WORDS_MS);
 }

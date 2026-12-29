@@ -46,6 +46,10 @@ python3 $R/score_chain.py out/main.jsonl out/pr2.jsonl
 `--key-world` must be a lab copy, never the live world: the key script opens
 that world's state database.
 
+Recorded bedtime turns, `score_sleep.py` and the simulator's `reflect` are from
+before stories (memory.md §7.8), when a character went over the day in the turn
+that goes to bed.
+
 ## Limits
 
 - The recorder kept rendered text, so a change to how context is built is

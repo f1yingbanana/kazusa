@@ -2326,7 +2326,6 @@
       "noMatches": "“{query}”와 일치하는 항목이 없습니다.",
       "ownerEmpty": "{owner}의 위키에 아직 문서가 없습니다.",
       "worldEmpty": "아직 문서가 없습니다.",
-      "nights": "수면 기록",
       "whoseWikiLabel": "위키 선택: {label}",
       "readAsPlaceholder": "시점 선택…",
       "nobodyByThatName": "해당 이름의 캐릭터가 없습니다.",
@@ -2355,13 +2354,6 @@
         "countFound": "{count}건 발견",
         "none": "없음",
         "theWorld": "월드"
-      },
-      "nights": {
-        "sheetLabel": "{name}의 밤사이 변화 기록",
-        "title": "수면 기록",
-        "description": "매일 밤 수면 정리에서 다시 쓴 내용입니다.",
-        "empty": "{name} 캐릭터의 수면 정리 기록이 아직 없습니다.",
-        "fileCount": "{count, plural, other {파일 #개}}"
       }
     },
     "worldPage": {

@@ -1,6 +1,7 @@
 import { shortDate } from "../context-engine/format.ts";
 import { LINKED, paragraphsOf, parsePage } from "./page.ts";
 import { sectionOf, withField, withLead, withSection } from "./writes.ts";
+import type { Said } from "./said.ts";
 
 /**
  * Something that happened to a character, as a page of their own wiki
@@ -222,4 +223,24 @@ export function withStory(
     LINKED,
     `${links}\n- ${how} ${linkTo(other.id, other.name)}`,
   );
+}
+
+/** Stretches one page keeps: of someone met every day, the latest. */
+const SAID_KEPT = 40;
+
+/** The page with these stretches too, each once, in the order they were said. */
+export function withSaid(raw: string, more: readonly Said[]): string {
+  if (!more.length) return raw;
+  const { said } = parsePage(raw, "stories/story.md");
+  const all = new Map(
+    [...said, ...more].map((one) => [
+      `${one.chatId}#${one.from}-${one.to}`,
+      one,
+    ]),
+  );
+  const latest = [...all]
+    .sort(([, a], [, b]) => a.from - b.from)
+    .slice(-SAID_KEPT)
+    .map(([name]) => name);
+  return withField(raw, "said", JSON.stringify(latest));
 }

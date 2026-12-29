@@ -2326,7 +2326,6 @@
       "noMatches": "Nada coincide con «{query}».",
       "ownerEmpty": "{owner} aún no tiene páginas.",
       "worldEmpty": "Todavía no hay páginas.",
-      "nights": "Noches",
       "whoseWikiLabel": "Wiki de: {label}",
       "readAsPlaceholder": "Leer como…",
       "nobodyByThatName": "No hay nadie con ese nombre.",
@@ -2355,13 +2354,6 @@
         "countFound": "Encontrados: {count}",
         "none": "Ninguno",
         "theWorld": "El mundo"
-      },
-      "nights": {
-        "sheetLabel": "Qué cambió cada noche para {name}",
-        "title": "Noches",
-        "description": "Lo que reescribió el sueño de cada noche.",
-        "empty": "{name} aún no ha dormido sobre nada.",
-        "fileCount": "{count, plural, one {# archivo} other {# archivos}}"
       }
     },
     "worldPage": {

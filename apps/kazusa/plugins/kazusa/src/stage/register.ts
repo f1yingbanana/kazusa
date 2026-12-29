@@ -112,11 +112,8 @@ export interface PlayEffects {
   ) => Promise<void>;
   /** Clears everything queued for them: the person sees it in their client. */
   readonly drain: (id: string) => Promise<void>;
-  /**
-   * Their model again: a turn that looks back on what was said and done as them
-   * since `since`, or a plain check-in when nothing was.
-   */
-  readonly handBack: (id: string, since: number) => Promise<void>;
+  /** Their model again: a check-in to choose what's next. */
+  readonly handBack: (id: string) => Promise<void>;
   /** Told after every switch, for clients. */
   readonly changed?: () => void;
   /** Where an effect that failed is said; the switch stands regardless. */
@@ -173,7 +170,7 @@ export function playControl(effects: PlayEffects): Play {
       return;
     }
     await step("their wake", id, () => effects.reschedule(id));
-    await step("handing back", id, () => effects.handBack(id, since));
+    await step("handing back", id, () => effects.handBack(id));
   };
 
   const take = async (person: Person, id: string): Promise<void> => {

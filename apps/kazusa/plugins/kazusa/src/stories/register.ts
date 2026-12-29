@@ -20,6 +20,7 @@ import type { MemoryService } from "../memory/register.ts";
 import { openMessageDatabase } from "../messaging/message-database.ts";
 import { pluginSkillText } from "../skill-text.ts";
 import { resolveStateDir } from "../state-dir.ts";
+import type { StatsService } from "../stats/register.ts";
 import { STORIES_CONFIG } from "./config.ts";
 import { due, lookBack, type LookDeps, setAside } from "./look.ts";
 import { openStoryDatabase } from "./story-database.ts";
@@ -107,7 +108,8 @@ export async function askModel(
 export const askDecision =
   (evaluate: DecisionRuntimeV1["evaluate"] | undefined): LookDeps["decide"] =>
   async (agentId, batch, rubricVersion, signal) => {
-    if (!evaluate) throw new Error("There is no decision model.");
+    // Then no story is strong, and people and lessons still get their pages.
+    if (!evaluate) return undefined;
     const timeout = AbortSignal.timeout(DECISION_TIMEOUT_MS);
     const outcome = await evaluate(batch, {
       agentId,
@@ -124,7 +126,8 @@ export const askDecision =
 
 /**
  * Keeps the stories of the characters `stories.characters` names (memory.md
- * §7.8), as pages of their wikis. With nobody named it does nothing at all.
+ * §7.8), and what they learn from them, as pages of their wikis. With nobody
+ * named it does nothing at all.
  */
 export function registerStories(
   api: OpenClawPluginApi,
@@ -132,14 +135,16 @@ export function registerStories(
     clock,
     memory,
     worldModel,
+    stats,
   }: {
     readonly clock: ReturnType<typeof registerClock>;
     /** The world's chat model, when no other is set. */
     readonly worldModel: () => Promise<string | undefined>;
     readonly memory: Pick<
       MemoryService,
-      "pageName" | "callNames" | "keepStory" | "people"
+      "pageName" | "callNames" | "keepStory" | "people" | "learning"
     >;
+    readonly stats: Pick<StatsService, "review">;
   },
 ): void {
   const config = STORIES_CONFIG.parse(api.pluginConfig?.stories ?? {});
@@ -195,6 +200,8 @@ export function registerStories(
         skills.loadSkillDocument("story-judgment", { agentId }),
       keepPage: memory.keepStory,
       people: memory.people,
+      learning: memory.learning,
+      states: stats.review,
       now: () => clock.time(),
     },
     warn,

@@ -2326,7 +2326,6 @@
       "noMatches": "Nothing matches “{query}”.",
       "ownerEmpty": "{owner} has no pages yet.",
       "worldEmpty": "No pages yet.",
-      "nights": "Nights",
       "whoseWikiLabel": "Whose wiki: {label}",
       "readAsPlaceholder": "Read as…",
       "nobodyByThatName": "Nobody by that name.",
@@ -2355,13 +2354,6 @@
         "countFound": "{count} found",
         "none": "None",
         "theWorld": "The world"
-      },
-      "nights": {
-        "sheetLabel": "What each night changed for {name}",
-        "title": "Nights",
-        "description": "What each night's sleep rewrote.",
-        "empty": "{name} hasn't slept on anything yet.",
-        "fileCount": "{count, plural, one {# file} other {# files}}"
       }
     },
     "worldPage": {

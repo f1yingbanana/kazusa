@@ -10,6 +10,7 @@ import {
   type Note,
   type Page,
 } from "./page.ts";
+import { LEARNED } from "./lessons.ts";
 
 export interface RenderOptions {
   /** Whole entities are kept or dropped, never cut. */
@@ -380,6 +381,9 @@ export function inFocus(
               (entity.personal?.kind === "person" &&
                 part.kind === "section" &&
                 part.text.startsWith(`${LATELY}:`)) ||
+              // What they learned of whom or what is at hand: to go by now.
+              (part.kind === "section" &&
+                part.text.startsWith(`${LEARNED}:`)) ||
               part.kind === "thread" ||
               part.kind === "guess")),
       )

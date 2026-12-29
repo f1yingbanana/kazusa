@@ -585,7 +585,7 @@ describe("tool schemas", () => {
         "utf8",
       ),
     );
-    for (const name of ["recall", "reflect", "remember"]) {
+    for (const name of ["recall", "remember"]) {
       const factory = factories.get(name) as
         Tool | ((context: { agentId: string }) => Tool);
       const tool = (

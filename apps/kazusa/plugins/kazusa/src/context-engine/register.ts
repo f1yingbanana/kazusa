@@ -356,7 +356,7 @@ function createContextEngine(
       consoleTurn ? undefined : tasks.lookup(self),
       consoleTurn ? [] : (presence?.(self, now) ?? []),
       // A chat with a person is the console's: in the world it is only
-      // remembered (recall, nights), never one to answer.
+      // remembered (recall), never one to answer.
       consoleTurn
         ? []
         : Promise.resolve(

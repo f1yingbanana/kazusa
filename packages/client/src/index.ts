@@ -2888,7 +2888,7 @@ export function parseStreamEvent(raw: unknown): StreamEvent | null {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Read model: wiki (GET /kazusa/wiki, /wiki/page, /wiki/lint, /memory/runs)  */
+/* Read model: wiki (GET /kazusa/wiki, /wiki/page, /wiki/lint)                */
 /* -------------------------------------------------------------------------- */
 
 export const WikiListItemSchema = z.object({
@@ -3043,21 +3043,3 @@ export const WikiLintResponseSchema = z.object({
   ),
 });
 export type WikiLintResponse = z.infer<typeof WikiLintResponseSchema>;
-
-/** Sleep passes, newest first, with each file before and after. */
-export const MemoryRunsResponseSchema = z.object({
-  runs: z.array(
-    z.object({
-      id: z.string(),
-      at: z.number(),
-      files: z.array(
-        z.object({
-          path: z.string(),
-          before: z.string().nullable(),
-          after: z.string().nullable(),
-        }),
-      ),
-    }),
-  ),
-});
-export type MemoryRunsResponse = z.infer<typeof MemoryRunsResponseSchema>;

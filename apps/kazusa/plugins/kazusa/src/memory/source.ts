@@ -105,7 +105,7 @@ export class SourceConflict extends Error {
 
 /**
  * Writes a page by hand. With `base`, only over the version that was read: a
- * night's sleep or a character's note made meanwhile is never lost silently.
+ * story or a character's note made meanwhile is never lost silently.
  */
 export function saveSource(
   root: string,

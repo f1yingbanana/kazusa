@@ -2326,7 +2326,6 @@
       "noMatches": "「{query}」に一致する項目はありません。",
       "ownerEmpty": "{owner}のページはまだありません。",
       "worldEmpty": "ページはまだありません。",
-      "nights": "夜の記録",
       "whoseWikiLabel": "表示中のWiki：{label}",
       "readAsPlaceholder": "視点を選ぶ…",
       "nobodyByThatName": "該当する人物はいません。",
@@ -2355,13 +2354,6 @@
         "countFound": "{count}件見つかりました",
         "none": "なし",
         "theWorld": "ワールド"
-      },
-      "nights": {
-        "sheetLabel": "{name}の睡眠ごとの変化",
-        "title": "夜の記録",
-        "description": "毎晩の睡眠で書き換えられた内容です。",
-        "empty": "{name}はまだ一度も眠っていません。",
-        "fileCount": "{count, plural, other {#ファイル}}"
       }
     },
     "worldPage": {

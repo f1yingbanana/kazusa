@@ -111,8 +111,6 @@ export function readPerson(value: unknown): Person | undefined {
 export interface RoutePolicy {
   readonly method: "GET" | "POST";
   readonly permission: Permission;
-  /** Whether the browser's Next proxy exposes this plugin route. */
-  readonly proxy: boolean;
   /**
    * The body is a picture's bytes, at most this many, sent on with its own
    * `Content-Type`.
@@ -123,9 +121,8 @@ export interface RoutePolicy {
 function policy(
   method: RoutePolicy["method"],
   permission: Permission,
-  proxy = true,
 ): RoutePolicy {
-  return { method, permission, proxy };
+  return { method, permission };
 }
 
 /** The most bytes a picture sent into a chat may have. */
@@ -153,7 +150,7 @@ const upload = (permission: Permission, maxBytes: number): RoutePolicy => ({
   upload: maxBytes,
 });
 
-/** Every plugin HTTP route needs an explicit policy, including private routes. */
+/** Every plugin HTTP route needs an explicit policy. */
 export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["world", policy("GET", "observe")],
   ["clock", policy("POST", "manage")],
@@ -253,8 +250,7 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["wiki/source", policy("GET", "observe")],
   ["wiki/save", policy("POST", "manage")],
   ["wiki/delete", policy("POST", "manage")],
-  ["memory/runs", policy("GET", "observe")],
-  // Stories kept beside the memory a character reads, for comparing the two.
+  // Every story of theirs, told on a page or not, with how strong it is.
   ["memory/stories", policy("GET", "manage")],
   ["wiki/form", policy("GET", "manage")],
   // Who knows a page how well: shown on the page itself, to anyone reading it.
@@ -267,5 +263,4 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["wiki/picture/remove", policy("POST", "manage")],
   ["wiki/stickers/save", policy("POST", "manage")],
   ["wiki/backdrops", policy("GET", "manage")],
-  ["memory/consolidate", policy("POST", "manage", false)],
 ]);

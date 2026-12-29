@@ -401,11 +401,13 @@ export function readRelease(
     const slept = () =>
       hasStart() ||
       nights.has(id) ||
-      existsSync(path.join(world, home, "wiki/days")) ||
+      ["wiki/days", "wiki/stories"].some((lived) =>
+        existsSync(path.join(world, home, lived)),
+      ) ||
       wentOverADay(world, id);
     const before = [files.length, skipped.length] as const;
     if (current || !slept()) addKnown(home);
-    // Looked for again, since their first night may begin while they are read.
+    // Looked for again, since their first story may come while they are read.
     if (!slept()) continue;
     sleepers.push(id);
     if (current) continue;

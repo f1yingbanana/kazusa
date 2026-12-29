@@ -199,8 +199,8 @@ describe("playControl", () => {
       drain: async (id) => {
         calls.push(`drain ${id}`);
       },
-      handBack: async (id, since) => {
-        calls.push(`hand back ${id} ${since}`);
+      handBack: async (id) => {
+        calls.push(`hand back ${id}`);
       },
       changed: () => {
         calls.push("changed");
@@ -237,7 +237,7 @@ describe("playControl", () => {
     expect(h.calls).toEqual([
       `desires airi ${T0}->${T0 + HOUR}`,
       "reschedule airi true",
-      `hand back airi ${T0}`,
+      `hand back airi`,
       "stop natsu",
       `end natsu ${T0 + HOUR}`,
       "reschedule natsu false",

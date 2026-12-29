@@ -19,6 +19,7 @@ import {
 } from "./register.ts";
 import { openStoryDatabase } from "./story-database.ts";
 import type { Answers, PersonChange } from "./stories.ts";
+import type { KnownLesson, MemoryService } from "../memory/register.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -86,6 +87,13 @@ function world(config: Partial<LookDeps["config"]> = {}, file = ":memory:") {
   const verdicts: (readonly Verdict[] | Error | undefined)[] = [];
   const pages: Parameters<LookDeps["keepPage"]>[1][] = [];
   const people = new Map<string, PersonChange>();
+  /** What a day taught, asked last of all; nothing unless a test says so. */
+  const lessons = {
+    asked: [] as string[],
+    replies: [] as unknown[],
+    known: [] as KnownLesson[],
+    learned: [] as Parameters<MemoryService["learning"]["learn"]>[1][],
+  };
   let now = START;
   let sequence = 0;
   const cast = new Set(["mara"]);
@@ -105,6 +113,12 @@ function world(config: Partial<LookDeps["config"]> = {}, file = ":memory:") {
     placeName: (id) => NAMES[id] ?? id,
     text: bundledSkillText(),
     ask: async (prompt) => {
+      if (prompt.includes('{"learned":')) {
+        lessons.asked.push(prompt);
+        const taught = lessons.replies.shift() ?? { learned: [] };
+        if (taught instanceof Error) throw taught;
+        return JSON.stringify(taught);
+      }
       prompts.push(prompt);
       const reply = replies.shift();
       if (reply instanceof Error) throw reply;
@@ -144,6 +158,12 @@ function world(config: Partial<LookDeps["config"]> = {}, file = ":memory:") {
       },
       keep: (_agentId, { id }, change) => {
         people.set(id, { ...people.get(id), ...change });
+      },
+    },
+    learning: {
+      lessons: () => lessons.known,
+      learn: (_agentId, day) => {
+        lessons.learned.push(day);
       },
     },
     now: () => now,
@@ -210,6 +230,7 @@ function world(config: Partial<LookDeps["config"]> = {}, file = ":memory:") {
     verdicts,
     pages,
     people,
+    lessons,
     say,
     pass,
     lived,
@@ -403,6 +424,7 @@ describe("looking back", () => {
         sections: [{ date: "2026-01-05", text: "I saw it.\n\nThen I ran." }],
         cast: [],
         places: ["roof"],
+        said: [{ chatId: "huddle:key", from: 1, to: 3 }],
         to: [],
       },
     ]);
@@ -809,7 +831,7 @@ describe("looking back", () => {
     const live = async (at: number) => {
       const folder = mkdtempSync(path.join(tmpdir(), "stories-"));
       const file = path.join(folder, "stories.sqlite");
-      const { deps, people, lived, pass } = world({}, file);
+      const { deps, people, lessons, lived, pass } = world({}, file);
       const pages = new Map<string, readonly string[]>();
       let happened = 0;
       let asks = 0;
@@ -824,21 +846,31 @@ describe("looking back", () => {
             happens();
             asks += 1;
             const seen = /you: (key|chase|boat) 0/.exec(prompt)?.[1];
-            const reply = prompt.includes("writing your diary")
-              ? // Never called the same twice.
-                `${prompt.includes("Title:") ? `Title: The ${seen} ${asks}\n` : ""}Told: ${seen}.`
-              : prompt.includes("private wiki")
-                ? JSON.stringify({
-                    people: [{ person: "P1", new: 1, lately: "We race." }],
-                  })
-                : JSON.stringify(
-                    seen
-                      ? look(
-                          notes("Tobi came.", "I beat Tobi.", "It ended."),
-                          goes(seen === "chase" ? "K1" : "N1", "1-3", "A run"),
-                        )
-                      : look(notes()),
-                  );
+            const reply = prompt.includes('{"learned":')
+              ? JSON.stringify({
+                  learned: [
+                    { stories: "S1", about: "Tobi", learned: "Tobi tires." },
+                  ],
+                })
+              : prompt.includes("writing your diary")
+                ? // Never called the same twice.
+                  `${prompt.includes("Title:") ? `Title: The ${seen} ${asks}\n` : ""}Told: ${seen}.`
+                : prompt.includes("private wiki")
+                  ? JSON.stringify({
+                      people: [{ person: "P1", new: 1, lately: "We race." }],
+                    })
+                  : JSON.stringify(
+                      seen
+                        ? look(
+                            notes("Tobi came.", "I beat Tobi.", "It ended."),
+                            goes(
+                              seen === "chase" ? "K1" : "N1",
+                              "1-3",
+                              "A run",
+                            ),
+                          )
+                        : look(notes()),
+                    );
             happens();
             return reply;
           }),
@@ -857,6 +889,13 @@ describe("looking back", () => {
           );
           happens();
           return id;
+        },
+        learning: {
+          ...deps.learning,
+          learn: (...day) => {
+            deps.learning.learn(...day);
+            happens();
+          },
         },
         people: {
           ...deps.people,
@@ -902,6 +941,11 @@ describe("looking back", () => {
         happened,
         asks,
         came: { stories, pages: [...pages.values()], people: [...people] },
+        // Cut off as it is written down, a day may be written down again.
+        learned: lessons.learned.at(-1)?.lessons.map(({ from, ...lesson }) => ({
+          ...lesson,
+          from: from.map((page) => page.replace(/ \d+/, "")),
+        })),
       };
     };
     const whole = await live(0);
@@ -910,9 +954,11 @@ describe("looking back", () => {
       ["Told: boat."],
     ]);
     expect(whole.came.stories).toHaveLength(2);
+    expect(whole.learned).toMatchObject([{ text: "Tobi tires." }]);
     expect(whole.happened).toBeGreaterThan(20);
     for (let at = 1; at <= whole.happened; at += 1) {
-      const { came, asks } = await live(at);
+      const { came, asks, learned } = await live(at);
+      expect(learned).toEqual(whole.learned);
       expect(came, `stopped at ${at}`).toEqual(whole.came);
       // At most the answer that was on its way is asked for again.
       expect(asks).toBeLessThanOrEqual(whole.asks + 1);
@@ -1003,6 +1049,143 @@ describe("the people in it", () => {
   });
 });
 
+describe("what a day teaches", () => {
+  /** They raced twice, a night apart; the second came out of the first. */
+  const raced = async () => {
+    const it = world();
+    await it.lived("race");
+    it.replies.push(
+      look(
+        notes("Tobi ran.", "I won.", "I rested."),
+        goes("N1", "1-3", "The race"),
+      ),
+      "Title: The race\nIn short: The race, and how it came out.\n\nI won.",
+    );
+    it.verdicts.push([big()]);
+    await lookBack(it.deps, "mara");
+    it.pass(3 * HOUR);
+    await lookBack(it.deps, "mara");
+    it.pass(12 * HOUR);
+    await lookBack(it.deps, "mara");
+    await it.lived("again");
+    it.replies.push(
+      look(
+        notes("Tobi cheated.", "I lost.", "I sulked."),
+        goes("N1", "1-3", "The rematch"),
+      ),
+    );
+    it.verdicts.push([{ ...small, from: 1 }]);
+    await lookBack(it.deps, "mara");
+    return it;
+  };
+
+  it("is asked once the day is over, by its stories and what they came out of", async () => {
+    const { deps, pass, lessons } = await raced();
+    expect(lessons.asked).toHaveLength(1);
+    lessons.known.push({
+      date: "2026-01-05",
+      text: "I always win.",
+      about: "me",
+    });
+    pass(24 * HOUR);
+    const lesson = {
+      stories: "S1, E1, E9",
+      expected: "to win",
+      came: "I lost",
+      about: "Tobi Lund",
+      learned: "He cheats when he is behind, so I will watch his feet.",
+      instead: "L1",
+    };
+    lessons.replies.push({
+      learned: [lesson, { ...lesson, about: "" }],
+      lately: "Sore.",
+    });
+    await lookBack(deps, "mara");
+    expect(lessons.asked).toHaveLength(2);
+    const asked = lessons.asked[1];
+    expect(asked).toContain(
+      "S1. The rematch: The rematch, and how it came out.\n- Tobi cheated.\n- I lost.\n- I sulked.",
+    );
+    expect(asked).toContain("E1. The race: ");
+    expect(asked).toContain("L1. (about me) I always win.");
+    expect(lessons.learned.at(-1)).toEqual({
+      date: "2026-01-06",
+      lately: "Sore.",
+      cast: [],
+      lessons: [
+        {
+          about: "Tobi Lund",
+          text: lesson.learned,
+          // Only the first has a page to link to.
+          from: ["page-1"],
+          // The very lines the notes were made of.
+          said: [{ chatId: "huddle:again", from: 4, to: 6 }],
+          instead: lessons.known[0],
+        },
+      ],
+    });
+    // Once.
+    await lookBack(deps, "mara");
+    expect(lessons.asked).toHaveLength(2);
+  });
+
+  it("waits for a model it can't reach, and lets be what can't be read", async () => {
+    const { deps, pass, lessons } = await raced();
+    pass(24 * HOUR);
+    lessons.replies.push(new Error("offline"));
+    await expect(lookBack(deps, "mara")).rejects.toThrow("offline");
+    lessons.replies.push("no", "no", "no");
+    await lookBack(deps, "mara");
+    expect(lessons.asked).toHaveLength(5);
+    expect(lessons.learned).toHaveLength(1);
+    await lookBack(deps, "mara");
+    expect(lessons.asked).toHaveLength(5);
+  });
+
+  it("moves the world's states, toward those of the day by any name", async () => {
+    const applied: unknown[] = [];
+    const { deps, lived, replies, verdicts, pass, lessons } = world();
+    const states: LookDeps["states"] = {
+      text: async (_agentId, people) => `Toward ${people.join()}: trust: 5`,
+      apply: async (...change) => {
+        applied.push(change);
+        return { moved: [], left: [] };
+      },
+    };
+    await lived("race");
+    replies.push(
+      look(
+        notes("Tobi ran.", "I beat Tobi.", "I rested."),
+        goes("N1", "1-3", "The race"),
+      ),
+    );
+    verdicts.push([small]);
+    await lookBack(deps, "mara");
+    pass(24 * HOUR);
+    replies.push({ people: [] });
+    lessons.replies.push({
+      learned: [],
+      lately: "",
+      states: {
+        own: { nerve: "+1" },
+        toward: { "Tobi Lund `tobi`": { trust: 3 }, nobody: { trust: 1 } },
+      },
+    });
+    await lookBack({ ...deps, states }, "mara");
+    expect(lessons.asked[0]).toContain("Toward tobi,user:tobi: trust: 5");
+    expect(applied).toEqual([
+      [
+        "mara",
+        ["tobi", "user:tobi"],
+        {
+          own: { nerve: "+1" },
+          toward: { tobi: { trust: 3 }, "user:tobi": { trust: 3 } },
+        },
+      ],
+    ]);
+  });
+});
+
 it("goes over the pages of several people in one question", async () => {
   const { deps, prompts, replies, verdicts, lived, pass } = world();
   const names = ["Ann", "Bo", "Cy", "Di", "Ed", "Flo", "Gus"];
@@ -1073,7 +1256,10 @@ it("tries again later what failed, and goes on with the rest", async () => {
 
 it("does nothing at all while nobody's stories are kept", () => {
   // Nothing of the plugin or the world is there to be touched.
-  registerStories({ pluginConfig: {} } as never, {} as never);
+  registerStories(
+    { pluginConfig: { stories: { characters: [] } } } as never,
+    {} as never,
+  );
   expect(() =>
     registerStories(
       { pluginConfig: { stories: { characters: 1 } } } as never,
@@ -1116,5 +1302,6 @@ it("waits for a decision model it can't reach, not for one that can't answer", a
   await expect(
     ask({ status: "unavailable", reason: "transport" }),
   ).rejects.toThrow("transport");
-  await expect(askDecision(undefined)("mara", batch, "1")).rejects.toThrow();
+  // A world without one: no story is strong, and the rest goes on.
+  expect(await askDecision(undefined)("mara", batch, "1")).toBeUndefined();
 });

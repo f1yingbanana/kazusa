@@ -99,7 +99,7 @@ to join). The Brain sheet traces a brain session's model calls live.
 on top.
 
 **Wiki**: pick a wiki, world page beside a character's page, depth and why,
-diary, night diffs, lint, Markdown editing (`features/wiki/*`).
+stories, lint, Markdown editing (`features/wiki/*`).
 
 **Settings**: Connection, Models (providers, including a player's own
 OpenAI-compatible servers, and a model for each job), Access (whether the world

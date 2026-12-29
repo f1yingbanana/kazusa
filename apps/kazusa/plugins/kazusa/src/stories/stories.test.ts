@@ -3,6 +3,7 @@ import {
   accountIn,
   blocksOf,
   type Line,
+  learnedIn,
   nearest,
   type Note,
   noteLines,
@@ -306,6 +307,33 @@ it("leaves out what a telling copies from the page", () => {
     "Then she swam.",
   );
   expect(() => accountIn(copied, before)).toThrow("tells nothing");
+});
+
+it("takes what a day taught, three things at most", () => {
+  const one = { stories: "S1 and E2", about: "Tobi", learned: "He cheats." };
+  expect(
+    learnedIn(
+      JSON.stringify({
+        learned: [
+          { ...one, instead: "L2" },
+          { ...one, learned: "" },
+          { ...one, stories: "", instead: "nothing" },
+          one,
+          one,
+        ],
+        lately: "Tired.",
+        states: "none",
+      }),
+    ),
+  ).toEqual({
+    lately: "Tired.",
+    lessons: [
+      { about: "Tobi", text: "He cheats.", stories: ["S1", "E2"], instead: 1 },
+      { about: "Tobi", text: "He cheats.", stories: [] },
+      { about: "Tobi", text: "He cheats.", stories: ["S1", "E2"] },
+    ],
+  });
+  expect(() => learnedIn('{"lately": "Tired."}')).toThrow();
 });
 
 it("changes on people's pages only what they changed", () => {

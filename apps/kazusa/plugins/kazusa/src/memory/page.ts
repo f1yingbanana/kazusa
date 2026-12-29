@@ -1,6 +1,7 @@
 import path from "node:path";
 import YAML from "yaml";
 import { z } from "zod";
+import { type Said, saidIn } from "./said.ts";
 
 /**
  * A character, everything else, or in a character's own wiki a day of their
@@ -97,6 +98,8 @@ export interface Page {
   readonly personId?: string;
   readonly seen?: string;
   readonly touched: readonly string[];
+  /** On a page of their own: what was said that it comes from. */
+  readonly said: readonly Said[];
   /** On a story: the day it began, and how strong a memory it was then. */
   readonly date?: string;
   readonly strength?: number;
@@ -210,6 +213,7 @@ const FRONTMATTER = z.looseObject({
   peer_id: text,
   seen: text,
   touched: texts,
+  said: texts,
   date: text,
   strength: z.number().min(0).max(100).optional().catch(undefined),
   connections: z.array(z.looseObject({ to: z.string() })).optional(),
@@ -522,6 +526,7 @@ export function parsePage(raw: string, relative: string): Page {
     ...(data.peer_id && data.peer_id !== id ? { personId: data.peer_id } : {}),
     ...(data.seen ? { seen: data.seen } : {}),
     touched: data.touched ?? [],
+    said: saidIn(data.said ?? []),
     ...(kind === "story" && data.date ? { date: data.date } : {}),
     ...(kind === "story" && data.strength !== undefined
       ? { strength: data.strength }

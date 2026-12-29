@@ -459,14 +459,14 @@ first-person lead and `## Notes`.
 
 ## Starting memories for the published world
 
-Everyone in a published world is as they were before their first night. For
-someone who has slept, that is kept in `workspaces/<id>/.start/`: a `MEMORY.md`
-and a `wiki/`, laid out like their own. Edit those to change what they start
-with there.
+Everyone in a published world is as they were before play changed them. For
+someone with a story or a lesson of their own, that is kept in
+`workspaces/<id>/.start/`: a `MEMORY.md` and a `wiki/`, laid out like their own.
+Edit those to change what they start with there.
 
-Someone who has slept and has no `.start/` starts as the last published version
-has them, or with no memories if there is none. Say so, and don't write one:
-what you know of them is from play.
+Someone play has changed who has no `.start/` starts as the last published
+version has them, or with no memories if there is none. Say so, and don't write
+one: what you know of them is from play.
 
 ## Files left out of the published world
 
@@ -587,7 +587,7 @@ The steps or rules, written for someone in this world.
 - Characters see only the `description` until they open the skill, so make it
   say when it applies.
 - `roleplay-conventions`, `task-lifecycle`, `perception`, `location-judgment`
-  and `sleep-consolidation` are how the world runs, and the engine gives them to
+  and `story-memory` are how the world runs, and the engine gives them to
   characters itself. Read the original in `../shared/skills/<name>/SKILL.md`
   before replacing one with a copy here.
 - Skills reload on their own within a second and apply from each character's

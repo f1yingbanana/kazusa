@@ -64,6 +64,8 @@ export interface RecallMode {
   readonly associations?: boolean;
   /** A reached note searches the conversation it came from (default on). */
   readonly noteSources?: boolean;
+  /** A story brings what was said in it, as its page lists it (default off). */
+  readonly storySources?: boolean;
 }
 
 /**
@@ -133,6 +135,7 @@ export const ACTIVE_RECALL: RecallMode = {
   },
   signals: ["mention", "keyword", "semantic", "story"],
   maxEntities: 5,
+  storySources: true,
 };
 
 /** What the cues were embedded as, in `searchConcerns`' order. */
@@ -201,10 +204,16 @@ export function recollect(
   // The notes the wiki reached search the conversations they came from
   //. Other passages searching the chats by their words and vectors
   // found more on the engineered set and cost precision on the real pool.
-  const cues =
-    mode.noteSources === false
-      ? []
-      : wikiCues(index, wiki([])).slice(0, MAX_NOTE_SOURCES);
+  const first = mode.noteSources === false ? [] : wiki([]);
+  const cues: PageLink[] = [
+    ...wikiCues(index, first).slice(0, MAX_NOTE_SOURCES),
+    // So they tell it by what was said, not only by how they remember it.
+    ...(mode.storySources ? first : []).flatMap(({ id, personal }) =>
+      personal?.kind === "story" && personal.said.length
+        ? [{ id, names: [], said: personal.said }]
+        : [],
+    ),
+  ];
 
   const searched = concerns.map((concern) => concern.text);
   const seeds = new Set((request.seeds ?? []).map(pageIdOf));

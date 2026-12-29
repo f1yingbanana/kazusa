@@ -2,6 +2,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PageLink } from "../messaging/episodes.ts";
 import { storyActivation } from "./familiarity.ts";
 import { materialize, WORLDS } from "./fixtures/worlds.ts";
 import { parsePage } from "./page.ts";
@@ -43,6 +44,7 @@ beforeEach(() => {
   now = NOW;
   visitor = VISITOR;
   tools.clear();
+  searched.length = 0;
   stores = new Map();
   memory = registerMemory(
     {
@@ -84,6 +86,10 @@ beforeEach(() => {
     } as never,
     {
       clock: { time: () => now },
+      episodes: (_agentId, query) => {
+        searched.push(query);
+        return [];
+      },
       visitor: (_agentId, name) =>
         [VISITOR.id, VISITOR.name].includes(name.toLowerCase())
           ? visitor
@@ -111,12 +117,15 @@ const keep = ({
     sections: [{ date: "2026-03-08", text }],
     cast: [VISITOR, { id: "tobin-vell", name: "Tobin Vell" }],
     places: ["lamp_hall"],
+    said: [{ chatId: "huddle:pier", from: 7, to: 9 }],
     to: [],
     ...more,
   });
 
 /** Whoever goes by a visitor's name now. */
 let visitor = VISITOR;
+/** What was looked for in their chats. */
+const searched: { readonly pages?: readonly PageLink[] }[] = [];
 
 const said = (text: string) => ({
   agentId: "mara-vell",
@@ -539,4 +548,153 @@ describe("someone's page", () => {
       "Lately: She hides from me.",
     );
   });
+});
+
+describe("what they learned", () => {
+  const ann = { id: "guest:discord-ann", name: "Ann (night courier)" };
+  const learn = (
+    ...lessons: Parameters<MemoryService["learning"]["learn"]>[1]["lessons"]
+  ) =>
+    memory.learning.learn("mara-vell", {
+      date: "2026-03-08",
+      lately: "Tired, and glad of it.",
+      cast: [ann],
+      lessons,
+    });
+  const own = () =>
+    readFileSync(path.join(root, "agents/mara-vell/MEMORY.md"), "utf8");
+
+  it("is on the page of whom it is about, linked to the story behind it", async () => {
+    const story = keep();
+    learn({
+      about: "Hope Marrow",
+      text: "She knows who took it, so I will ask her first.",
+      from: [story, "gone"],
+      said: [{ chatId: "direct:hope", from: 3, to: 4 }],
+    });
+    const page = parsePage(
+      read("characters/hope-marrow.md"),
+      "characters/x.md",
+    );
+    expect(page.problems).toEqual([]);
+    expect(page.links).toContain(story);
+    expect(page.said).toEqual([{ chatId: "direct:hope", from: 3, to: 4 }]);
+    // With them there, it is there to go by.
+    expect((await memory.prefetch(said("Hello!"))).onYourMind).toContain(
+      "She knows who took it, so I will ask her first. (from The stolen lantern)",
+    );
+    expect(memory.learning.lessons("mara-vell")).toEqual([
+      {
+        date: "2026-03-08",
+        text: "She knows who took it, so I will ask her first.",
+        about: "Hope Marrow",
+        page: "hope-marrow",
+      },
+    ]);
+  });
+
+  it("begins a page for a thing or a visitor, one for each", () => {
+    learn(
+      {
+        about: "The Admin Key",
+        text: "It opens everything.",
+        from: [],
+        said: [],
+      },
+      { about: "admin key", text: "Everyone wants it.", from: [], said: [] },
+      { about: "Ann", text: "She comes at night.", from: [], said: [] },
+    );
+    expect(read("concepts/admin_key.md")).toContain(
+      "## What I learned\n\n- 2026-03-08: Everyone wants it.\n- 2026-03-08: It opens everything.\n",
+    );
+    expect(
+      parsePage(read("characters/discord-ann.md"), "characters/x.md").personId,
+    ).toBe(ann.id);
+  });
+
+  it("is theirs to go by when it is about themselves, once, the latest few", () => {
+    writeFileSync(
+      path.join(root, "agents/mara-vell/MEMORY.md"),
+      "# Me\n\n## Plans recorded for 2020-01-01\n\n- Tea.\n",
+    );
+    const brag = { about: "me", text: "I brag too soon.", from: [], said: [] };
+    learn(brag, { ...brag, about: "Mara Vell" });
+    expect(own().match(/I brag too soon/g)).toHaveLength(1);
+    expect(own()).toContain("## Lately\n\nTired, and glad of it.");
+    // Plans of days gone by leave as the day is gone over.
+    expect(own()).not.toContain("Tea.");
+    for (let i = 0; i < 9; i += 1) learn({ ...brag, text: `Lesson ${i}.` });
+    expect(own()).not.toContain("I brag too soon");
+    expect(memory.learning.lessons("mara-vell")).toHaveLength(6);
+  });
+
+  it("takes the place of what was wrong, wherever that was", () => {
+    learn({ about: "admin key", text: "It is a fake.", from: [], said: [] });
+    const [instead] = memory.learning.lessons("mara-vell");
+    learn({
+      about: "me",
+      text: "I doubt too much.",
+      from: [],
+      said: [],
+      instead,
+    });
+    expect(memory.learning.lessons("mara-vell")).toEqual([
+      { date: "2026-03-08", text: "I doubt too much.", about: "me" },
+    ]);
+  });
+
+  it("leaves a copy of how they started, before the first of it", () => {
+    const workspace = path.join(root, "agents/mara-vell");
+    const start = path.join(workspace, ".start");
+    rmSync(path.join(workspace, "wiki/days"), { recursive: true, force: true });
+    const before = read("characters/tobin-vell.md");
+    memory.people.keep(
+      "mara-vell",
+      { id: "tobin-vell", name: "Tobin Vell" },
+      { lately: "We made up." },
+    );
+    keep();
+    expect(
+      readFileSync(path.join(start, "wiki/characters/tobin-vell.md"), "utf8"),
+    ).toBe(before);
+    expect(existsSync(path.join(start, "wiki/stories"))).toBe(false);
+  });
+});
+
+it("lists what was said that a page comes from, each stretch once", () => {
+  const id = keep();
+  const listed = () => parsePage(read(`stories/${id}.md`), "stories/x.md").said;
+  expect(listed()).toEqual([{ chatId: "huddle:pier", from: 7, to: 9 }]);
+  const later = { chatId: "huddle:pier", from: 20, to: 24 };
+  keep({ page: id, said: [later, { chatId: "huddle:pier", from: 7, to: 9 }] });
+  expect(listed()).toEqual([{ chatId: "huddle:pier", from: 7, to: 9 }, later]);
+  // Someone met every day keeps the latest.
+  const tobin = { id: "tobin-vell", name: "Tobin Vell" };
+  memory.people.keep(
+    "mara-vell",
+    tobin,
+    { lately: "Always here." },
+    Array.from({ length: 50 }, (_, i) => ({ ...later, from: i, to: i })),
+  );
+  const { said: kept, problems } = parsePage(
+    read("characters/tobin-vell.md"),
+    "characters/x.md",
+  );
+  expect(problems).toEqual([]);
+  expect(kept).toHaveLength(40);
+  expect(kept[0].from).toBe(10);
+});
+
+it("brings what was said in a story when they recall it, not in passing", async () => {
+  const id = keep();
+  const saidIn = () =>
+    searched.at(-1)?.pages?.flatMap((page) => page.said ?? []);
+  await call("recall", { query: "the stolen lantern" });
+  expect(saidIn()).toEqual([{ chatId: "huddle:pier", from: 7, to: 9 }]);
+  expect(searched.at(-1)?.pages?.map((page) => page.id)).toContain(id);
+  await memory.prefetch(said("Your stolen lantern!"), {
+    episodes: { hours: 24, count: 4, tokens: 900 },
+  });
+  expect(searched).toHaveLength(2);
+  expect(saidIn()).toEqual([]);
 });
