@@ -2882,7 +2882,7 @@
     },
     "simulation": {
       "title": "Simulación",
-      "description": "Cada cuánto piensan y actúan los personajes. Todos los tiempos son del mundo.",
+      "description": "Cada cuánto piensan y actúan los personajes. Todos los tiempos siguen el reloj del mundo.",
       "unavailableTitle": "Los ajustes de simulación requieren un Gateway activo",
       "loadErrorTitle": "No se pudieron cargar los ajustes de simulación",
       "loading": "Cargando ajustes de simulación…",
@@ -2907,7 +2907,7 @@
           "description": "Tiempo sin mensajes de un jugador."
         },
         "slowTurnMinutes": {
-          "label": "Pensar como máximo cada",
+          "label": "Pensar como máximo una vez cada",
           "description": "Mientras tanto, los mensajes de otros personajes secundarios esperan."
         },
         "minActivityMinutes": {

@@ -2900,7 +2900,7 @@
       "fields": {
         "slow": {
           "label": "放慢配角",
-          "hint": "减少思考次数，节省 token。玩家发来消息后会恢复正常。"
+          "hint": "减少思考次数，节省 Token。玩家发来消息后会恢复正常。"
         },
         "slowAfterHours": {
           "label": "多久后放慢",
