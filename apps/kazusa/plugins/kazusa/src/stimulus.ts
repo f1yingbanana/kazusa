@@ -43,6 +43,8 @@ export const STIMULUS = z.object({
   byPlayer: z.boolean().optional(),
   /** With `byPlayer`: said to this character alone, with nobody else there. */
   oneToOne: z.boolean().optional(),
+  /** Among the first lines of a conversation in person. */
+  opening: z.boolean().optional(),
 });
 
 /** Producer-owned identity and original simulation occurrence time. */

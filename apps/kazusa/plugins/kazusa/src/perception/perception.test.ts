@@ -67,6 +67,7 @@ type SetupOptions = Partial<PerceptionConfig> & {
   onstage?: PerceptionDeps["onstage"];
   played?: PerceptionDeps["played"];
   realtime?: PerceptionDeps["realtime"];
+  simulation?: PerceptionDeps["simulation"];
   systemAgentId?: string;
 };
 
@@ -136,6 +137,7 @@ function setup(options: SetupOptions = {}) {
     onstage,
     played,
     realtime,
+    simulation,
     systemAgentId,
     ...configOptions
   } = options;
@@ -206,6 +208,7 @@ function setup(options: SetupOptions = {}) {
     ...(onstage ? { onstage } : {}),
     ...(played ? { played } : {}),
     ...(realtime ? { realtime } : {}),
+    ...(simulation ? { simulation } : {}),
     api: {
       lifecycle: { runInBackgroundContext: backgroundWork },
       runtime: {
@@ -4669,5 +4672,220 @@ describe("Brain runs that keep failing", () => {
     await h.router.noteRunOutcome("bob", undefined, true);
     await h.router.idleWake("erin");
     expect(checkedInOn(h)).toEqual([]);
+  });
+});
+
+describe("Minor characters", () => {
+  const MINUTE = 60_000;
+  const HOUR = 60 * MINUTE;
+  const SETTINGS = {
+    slowAfterHours: 6 as number | "never",
+    slowTurnMinutes: 90,
+    minActivityMinutes: 10,
+  };
+  const fromBob = (id: string, timestamp: number): Stimulus => ({
+    ...texted(stimulus(id)),
+    sender: "bob",
+    timestamp,
+  });
+
+  /** Alice and Bob heard no player for a day; Alice just had a turn. */
+  function slowed(settings = SETTINGS, options: SetupOptions = {}) {
+    const h = setupWake({ simulation: () => settings, ...options });
+    for (const id of ["alice", "bob"])
+      h.states.set(id, {
+        pending: [],
+        playerAt: NOW - 24 * HOUR,
+        turnAt: NOW,
+      });
+    const at = (minutes: number): number => {
+      h.setTime(NOW + minutes * MINUTE);
+      return NOW + minutes * MINUTE;
+    };
+    const drain = () => h.router.drain("alice");
+    return { ...h, at, drain };
+  }
+
+  it("reads what waited in one turn, without asking Jev", async () => {
+    const h = slowed(undefined, { maxBatchSize: 2 });
+    for (const minutes of [5, 30, 60])
+      await h.router.receive(
+        "alice",
+        fromBob(`text-${minutes}`, h.at(minutes)),
+      );
+    h.at(89);
+    await h.drain();
+    expect(h.deliveries).toEqual([]);
+    expect((await h.router.getBrainState("alice")).waits).toBe(true);
+
+    h.at(90);
+    expect((await h.router.getBrainState("alice")).waits).toBeUndefined();
+    await h.drain();
+    expect(h.deliveries.map(({ ids }) => ids)).toEqual([
+      ["text-5", "text-30", "text-60"],
+    ]);
+    expect(h.evaluateDecision).not.toHaveBeenCalled();
+    // The next wait is counted from this turn.
+    expect(h.snapshot().turnAt).toBe(NOW + 90 * MINUTE);
+  });
+
+  it("waits with an ended activity too", async () => {
+    const h = slowed();
+    h.tasks.set("alice", {
+      id: "nap",
+      type: "miscellaneous",
+      description: "Resting",
+      startedAt: new Date(NOW).toISOString(),
+      endAt: new Date(NOW + 10 * MINUTE).toISOString(),
+      duration: 10,
+    });
+    h.at(10);
+    await h.router.deadline("alice");
+    expect(h.deliveries).toEqual([]);
+    h.at(90);
+    await h.drain();
+    expect(h.deliveries).toHaveLength(1);
+  });
+
+  it("takes up an ended activity once a player writes", async () => {
+    const h = slowed();
+    await h.router.receive("alice", {
+      ...stimulus("idle"),
+      sessionKey: "agent:alice:tasks",
+      idle: true,
+      timestamp: h.at(5),
+    });
+    expect(h.deliveries).toEqual([]);
+    h.evaluateDecision.mockResolvedValue({
+      status: "ok",
+      result: {
+        answers: { wake_decision: { type: "choice", choice: "IGNORE" } },
+      },
+    });
+    await h.router.receive("alice", {
+      ...stimulus("player"),
+      byPlayer: true,
+      timestamp: h.at(6),
+    });
+    await vi.waitFor(() => expect(h.deliveries).toHaveLength(1));
+    expect(h.deliveries[0].ids).toContain("idle");
+  });
+
+  it("lets them sleep", async () => {
+    const h = slowed();
+    h.tasks.set("alice", {
+      id: "night",
+      type: "sleeping",
+      description: "Asleep",
+      startedAt: new Date(NOW).toISOString(),
+      endAt: new Date(NOW + 8 * HOUR).toISOString(),
+      duration: 480,
+    });
+    await h.router.receive("alice", fromBob("late", h.at(5)));
+    h.at(200);
+    await h.drain();
+    expect(h.deliveries).toEqual([]);
+    h.at(8 * 60);
+    await h.drain();
+    expect(h.deliveries).toHaveLength(1);
+  });
+
+  it.each([
+    ["the operator", { sender: "user:jo" }],
+    ["a guest", { sender: "guest:discord-abc" }],
+    ["a character a person plays", { sender: "bob", byPlayer: true }],
+  ])("is back at full pace when %s writes", async (_who, line) => {
+    const h = slowed();
+    await h.router.receive("alice", fromBob("waits", h.at(5)));
+    expect(h.deliveries).toEqual([]);
+    await h.router.receive("alice", {
+      ...fromBob("player", h.at(6)),
+      sessionKey: "agent:alice:chat:group:lounge",
+      ...line,
+    });
+    await vi.waitFor(() => expect(h.deliveries).not.toEqual([]));
+    expect(h.deliveries.map(({ ids }) => ids)).toEqual([["player", "waits"]]);
+    expect(h.evaluateDecision).toHaveBeenCalledTimes(1);
+    expect(h.snapshot().playerAt).toBe(NOW + 6 * MINUTE);
+  });
+
+  it.each([
+    [
+      "a character who isn't minor",
+      (h: ReturnType<typeof slowed>) => {
+        h.states.set("bob", { pending: [], playerAt: NOW - HOUR });
+        return fromBob("now", h.at(5));
+      },
+    ],
+    [
+      "the first lines of a conversation in person",
+      (h) => ({
+        ...stimulus("now"),
+        sender: "bob",
+        opening: true,
+        timestamp: h.at(5),
+      }),
+    ],
+  ] as [string, (h: ReturnType<typeof slowed>) => Stimulus][])(
+    "hears %s at once",
+    async (_who, line) => {
+      const h = slowed();
+      await h.router.receive("alice", line(h));
+      expect(h.deliveries.map(({ ids }) => ids)).toEqual([["now"]]);
+      expect(h.evaluateDecision).toHaveBeenCalledTimes(1);
+      expect(h.snapshot().playerAt).toBe(NOW - 24 * HOUR);
+    },
+  );
+
+  it("never slows anyone when the world says so, or who is new", async () => {
+    const never = slowed({ ...SETTINGS, slowAfterHours: "never" });
+    await never.router.receive("alice", fromBob("text", never.at(5)));
+    expect(never.deliveries).toHaveLength(1);
+
+    const h = slowed();
+    h.states.delete("alice");
+    await h.router.receive("alice", fromBob("text", h.at(5)));
+    expect(h.deliveries).toHaveLength(1);
+    expect(h.snapshot().playerAt).toBe(NOW + 5 * MINUTE);
+  });
+
+  it("follows a change of the settings while they wait", async () => {
+    const settings = { ...SETTINGS };
+    const h = slowed(settings);
+    await h.router.receive("alice", fromBob("text", h.at(5)));
+    settings.slowTurnMinutes = 30;
+    h.at(30);
+    await h.drain();
+    expect(h.deliveries).toHaveLength(1);
+  });
+
+  it("tries again at once after a turn that failed", async () => {
+    const h = slowed();
+    await h.router.noteRunOutcome("alice", {
+      error: "no",
+      at: 1,
+      runId: "run",
+    });
+    await h.router.receive("alice", fromBob("text", h.at(5)));
+    expect(h.deliveries).toHaveLength(1);
+  });
+
+  it("doesn't wonder at a slowed friend's silence before their turn", async () => {
+    const h = slowed(undefined, {
+      confirm: async (_agentId, item) => item,
+    });
+    h.states.set("alice", { pending: [], playerAt: NOW });
+    const since = h.at(5);
+    await h.router.receive("alice", {
+      ...fromBob("silence:1:0", since + 3 * MINUTE),
+      text: "nothing new",
+      foreseen: true,
+      silence: { messageId: "1", looks: 0, since },
+    });
+    h.at(8);
+    await h.drain();
+    expect(h.deliveries).toEqual([]);
+    expect(h.evaluateDecision).not.toHaveBeenCalled();
+    expect(h.snapshot().pending[0].timestamp).toBe(NOW + 93 * MINUTE);
   });
 });
