@@ -147,6 +147,10 @@
         "label": "コンテキスト",
         "description": "記憶の範囲とプロンプトの上限"
       },
+      "simulation": {
+        "label": "シミュレーション",
+        "description": "キャラクターが考える頻度"
+      },
       "states": {
         "label": "ステート",
         "description": "キャラクターとワールドの変数"
@@ -229,6 +233,9 @@
       "moveError": "そこへ移動できませんでした"
     },
     "context": {
+      "saveError": "設定を保存できませんでした"
+    },
+    "simulation": {
       "saveError": "設定を保存できませんでした"
     },
     "sceneReplay": {
@@ -2872,9 +2879,9 @@
         }
       },
       "units": {
-        "tokens": "トークン",
-        "characters": "人",
-        "places": "か所"
+        "tokens": "{count, plural, other {トークン}}",
+        "characters": "{count, plural, other {人}}",
+        "places": "{count, plural, other {か所}}"
       },
       "validation": {
         "enterNumber": "数値を入力してください。",
@@ -2890,6 +2897,52 @@
         "off": "オフ",
         "unlimited": "モデルの最大ウィンドウ",
         "tokens": "{count, number}トークン"
+      }
+    },
+    "simulation": {
+      "title": "シミュレーション",
+      "description": "キャラクターが考えて行動する頻度を設定します。時間はすべてワールド内の時間です。",
+      "unavailableTitle": "シミュレーション設定には稼働中のGatewayが必要です",
+      "loadErrorTitle": "シミュレーション設定を読み込めませんでした",
+      "loading": "シミュレーション設定を読み込み中…",
+      "reset": "リセット",
+      "savedToast": "シミュレーション設定を保存しました",
+      "sections": {
+        "minor": {
+          "title": "脇役",
+          "description": "しばらくプレイヤーからメッセージが届いていないキャラクターです。"
+        },
+        "activities": {
+          "title": "行動"
+        }
+      },
+      "fields": {
+        "slow": {
+          "label": "脇役のペースを落とす",
+          "hint": "考える回数を減らしてトークンを節約します。プレイヤーがメッセージを送ると元のペースに戻ります。"
+        },
+        "slowAfterHours": {
+          "label": "ペースを落とすまで",
+          "description": "プレイヤーからメッセージが届かない時間です。"
+        },
+        "slowTurnMinutes": {
+          "label": "考える間隔の下限",
+          "description": "その間、ほかの脇役からのメッセージは後回しになります。"
+        },
+        "minActivityMinutes": {
+          "label": "行動の最短時間",
+          "description": "これより短い行動は予定できません。"
+        }
+      },
+      "units": {
+        "hours": "{count, plural, other {時間}}",
+        "minutes": "{count, plural, other {分}}"
+      },
+      "validation": {
+        "enterNumber": "数値を入力してください。",
+        "wholeNumber": "整数を入力してください。",
+        "atLeast": "{min, number}{unit}以上にしてください。",
+        "atMost": "{max, number}{unit}以下にしてください。"
       }
     },
     "states": {

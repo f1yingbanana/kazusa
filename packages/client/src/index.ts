@@ -516,6 +516,7 @@ export const DomainSchema = z.enum([
   "brain",
   "usage",
   "context",
+  "simulation",
   "scene",
   "stats",
 ]);
@@ -1721,6 +1722,43 @@ export const ContextSettingsSavePayloadSchema = z.object({
 });
 export type ContextSettingsSavePayload = z.infer<
   typeof ContextSettingsSavePayloadSchema
+>;
+
+/** How the whole world's characters are simulated. */
+export const SimulationSettingsSchema = z.object({
+  /**
+   * Hours of world time without hearing from a player before a character slows
+   * down; `"never"` keeps everyone at full pace.
+   */
+  slowAfterHours: z.union([z.number().min(1).max(720), z.literal("never")]),
+  /** World minutes between a slowed character's turns, at the least. */
+  slowTurnMinutes: z.number().int().min(10).max(720),
+  /** The shortest activity anyone can start, in world minutes. */
+  minActivityMinutes: z.number().min(1),
+});
+export type SimulationSettings = z.infer<typeof SimulationSettingsSchema>;
+
+/** The world's own choices; absent fields inherit. */
+export const SimulationOverridesSchema = SimulationSettingsSchema.partial();
+export type SimulationOverrides = z.infer<typeof SimulationOverridesSchema>;
+
+export const SimulationSettingsResponseSchema = z.object({
+  /** The plugin config's. */
+  inherited: SimulationSettingsSchema,
+  overrides: SimulationOverridesSchema,
+  /** What the world runs on: `inherited` with `overrides` on top. */
+  effective: SimulationSettingsSchema,
+});
+export type SimulationSettingsResponse = z.infer<
+  typeof SimulationSettingsResponseSchema
+>;
+
+/** Replaces the world's overrides. */
+export const SimulationSettingsSavePayloadSchema = z.object({
+  overrides: SimulationOverridesSchema,
+});
+export type SimulationSettingsSavePayload = z.infer<
+  typeof SimulationSettingsSavePayloadSchema
 >;
 
 /* ========================================================================== */

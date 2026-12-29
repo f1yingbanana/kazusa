@@ -117,6 +117,8 @@ export function registerPerception(
     /** Whether a person plays them; their input goes to that person. */
     readonly played?: PerceptionDeps["played"];
     readonly realtime?: PerceptionDeps["realtime"];
+    /** The world's Simulation settings, as they are now. */
+    readonly simulation?: PerceptionDeps["simulation"];
     /** Starts a turn's memory embedding at handoff (Memory). */
     readonly warm?: PerceptionDeps["warm"];
     readonly prepare?: PerceptionDeps["prepare"];
@@ -165,6 +167,7 @@ export function registerPerception(
     onDecision,
     serial: sharedPerceptionQueue(),
     slots: sharedBrainSlots(),
+    ...(deps.simulation ? { simulation: deps.simulation } : {}),
     outage: sharedBrainOutage(),
     ...(deps.confirm ? { confirm: deps.confirm } : {}),
     ...(deps.onstage ? { onstage: deps.onstage } : {}),

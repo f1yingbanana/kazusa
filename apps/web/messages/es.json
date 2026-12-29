@@ -147,6 +147,10 @@
         "label": "Contexto",
         "description": "Memoria y límites del prompt"
       },
+      "simulation": {
+        "label": "Simulación",
+        "description": "Cada cuánto piensan los personajes"
+      },
       "states": {
         "label": "Estados",
         "description": "Variables de personajes y mundo"
@@ -229,6 +233,9 @@
       "moveError": "No se pudo ir allí"
     },
     "context": {
+      "saveError": "No se pudo guardar ese ajuste"
+    },
+    "simulation": {
       "saveError": "No se pudo guardar ese ajuste"
     },
     "sceneReplay": {
@@ -2872,9 +2879,9 @@
         }
       },
       "units": {
-        "tokens": "tokens",
-        "characters": "personajes",
-        "places": "lugares"
+        "tokens": "{count, plural, one {token} other {tokens}}",
+        "characters": "{count, plural, one {personaje} other {personajes}}",
+        "places": "{count, plural, one {lugar} other {lugares}}"
       },
       "validation": {
         "enterNumber": "Ingresa un número.",
@@ -2890,6 +2897,52 @@
         "off": "No",
         "unlimited": "Toda la ventana del modelo",
         "tokens": "{count, number} tokens"
+      }
+    },
+    "simulation": {
+      "title": "Simulación",
+      "description": "Cada cuánto piensan y actúan los personajes. Todos los tiempos siguen el reloj del mundo.",
+      "unavailableTitle": "Los ajustes de simulación requieren un Gateway activo",
+      "loadErrorTitle": "No se pudieron cargar los ajustes de simulación",
+      "loading": "Cargando ajustes de simulación…",
+      "reset": "Restablecer",
+      "savedToast": "Ajustes de simulación guardados",
+      "sections": {
+        "minor": {
+          "title": "Personajes secundarios",
+          "description": "Personajes a los que ningún jugador ha escrito en un tiempo."
+        },
+        "activities": {
+          "title": "Actividades"
+        }
+      },
+      "fields": {
+        "slow": {
+          "label": "Ralentizarlos",
+          "hint": "Piensan con menos frecuencia y así se ahorran tokens. Un mensaje de un jugador los acelera de nuevo."
+        },
+        "slowAfterHours": {
+          "label": "Ralentizar tras",
+          "description": "Tiempo sin mensajes de un jugador."
+        },
+        "slowTurnMinutes": {
+          "label": "Pensar como máximo una vez cada",
+          "description": "Mientras tanto, los mensajes de otros personajes secundarios esperan."
+        },
+        "minActivityMinutes": {
+          "label": "Actividad más corta",
+          "description": "Ningún personaje puede planear una más breve."
+        }
+      },
+      "units": {
+        "hours": "{count, plural, one {hora} other {horas}}",
+        "minutes": "{count, plural, one {minuto} other {minutos}}"
+      },
+      "validation": {
+        "enterNumber": "Ingresa un número.",
+        "wholeNumber": "Usa un número entero.",
+        "atLeast": "Al menos {min, number} {unit}.",
+        "atMost": "Como máximo {max, number} {unit}."
       }
     },
     "states": {

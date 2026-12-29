@@ -147,6 +147,10 @@
         "label": "Context",
         "description": "Memory window and prompt limits"
       },
+      "simulation": {
+        "label": "Simulation",
+        "description": "How often characters think"
+      },
       "states": {
         "label": "States",
         "description": "Variables on characters and world"
@@ -229,6 +233,9 @@
       "moveError": "Couldn't go there"
     },
     "context": {
+      "saveError": "Couldn't save that setting"
+    },
+    "simulation": {
       "saveError": "Couldn't save that setting"
     },
     "sceneReplay": {
@@ -2872,9 +2879,9 @@
         }
       },
       "units": {
-        "tokens": "tokens",
-        "characters": "characters",
-        "places": "places"
+        "tokens": "{count, plural, one {token} other {tokens}}",
+        "characters": "{count, plural, one {character} other {characters}}",
+        "places": "{count, plural, one {place} other {places}}"
       },
       "validation": {
         "enterNumber": "Enter a number.",
@@ -2890,6 +2897,52 @@
         "off": "Off",
         "unlimited": "The model's whole window",
         "tokens": "{count, number} tokens"
+      }
+    },
+    "simulation": {
+      "title": "Simulation",
+      "description": "How often characters think and act. All times are world time.",
+      "unavailableTitle": "Simulation settings need a live Gateway",
+      "loadErrorTitle": "Couldn't load simulation settings",
+      "loading": "Loading simulation settings…",
+      "reset": "Reset",
+      "savedToast": "Simulation settings saved",
+      "sections": {
+        "minor": {
+          "title": "Minor characters",
+          "description": "Characters no player has written to in a while."
+        },
+        "activities": {
+          "title": "Activities"
+        }
+      },
+      "fields": {
+        "slow": {
+          "label": "Slow them down",
+          "hint": "They think less often, which saves tokens. A player's message speeds them up again."
+        },
+        "slowAfterHours": {
+          "label": "Slow down after",
+          "description": "Time without a message from a player."
+        },
+        "slowTurnMinutes": {
+          "label": "Think at most once every",
+          "description": "In between, messages from other minor characters wait."
+        },
+        "minActivityMinutes": {
+          "label": "Shortest activity",
+          "description": "No character can plan one shorter than this."
+        }
+      },
+      "units": {
+        "hours": "{count, plural, one {hour} other {hours}}",
+        "minutes": "{count, plural, one {minute} other {minutes}}"
+      },
+      "validation": {
+        "enterNumber": "Enter a number.",
+        "wholeNumber": "Use a whole number.",
+        "atLeast": "At least {min, number} {unit}.",
+        "atMost": "At most {max, number} {unit}."
       }
     },
     "states": {

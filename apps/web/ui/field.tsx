@@ -32,6 +32,9 @@ const CONTROL =
 
 const MONO = "font-[ui-monospace,monospace] text-[0.8125rem]";
 
+const NUMBER =
+  "h-full min-w-0 bg-transparent text-end text-sm font-semibold tabular-nums outline-none";
+
 function FieldHeader({
   label,
   action,
@@ -59,7 +62,10 @@ function FieldFooter({
 }) {
   if (error) {
     return (
-      <FieldError match className="text-xs font-semibold text-ui-danger">
+      <FieldError
+        match
+        className="text-xs leading-normal font-semibold text-ui-danger"
+      >
         {error}
       </FieldError>
     );
@@ -279,26 +285,35 @@ export function NumberField({
       step={step}
       disabled={disabled}
       readOnly={readOnly}
-      className={horizontal ? "shrink-0" : undefined}
+      className={horizontal ? "w-full shrink-0 sm:w-auto" : undefined}
     >
-      <NumberInputGroup className="inline-flex h-10 items-center overflow-hidden rounded-[0.875rem] bg-ui-ground inset-ring inset-ring-ui-line focus-within:inset-ring-2 focus-within:inset-ring-ui-primary data-disabled:opacity-60 data-invalid:inset-ring-ui-danger">
+      <NumberInputGroup
+        className={cx(
+          "h-10 items-center overflow-hidden rounded-[0.875rem] bg-ui-ground inset-ring inset-ring-ui-line focus-within:inset-ring-2 focus-within:inset-ring-ui-primary has-data-invalid:inset-ring-ui-danger data-disabled:opacity-60",
+          // One width whatever the unit, so rows of them line up.
+          horizontal ? "flex w-full sm:w-56" : "inline-flex",
+        )}
+      >
         <NumberInputDecrement
           aria-label={labels.decreaseField(label)}
           className="grid size-8 shrink-0 place-items-center text-ui-soft transition-colors hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-ui-primary data-disabled:opacity-35 [&_svg]:size-3.5"
         >
           <MinusIcon aria-hidden />
         </NumberInputDecrement>
-        <NumberInputControl
-          className={cx(
-            "h-full w-24 min-w-0 bg-transparent px-1.5 text-end font-[ui-monospace,monospace] text-[0.8125rem] tabular-nums outline-none",
-            muted ? "text-ui-soft" : "text-ui-ink",
-          )}
-        />
-        {unit ? (
-          <span className="pe-1.5 text-xs font-semibold text-ui-soft select-none">
-            {unit}
-          </span>
-        ) : null}
+        <div className="flex h-full min-w-0 grow items-baseline">
+          <NumberInputControl
+            className={cx(
+              NUMBER,
+              "w-24 grow px-1.5",
+              muted ? "text-ui-soft" : "text-ui-ink",
+            )}
+          />
+          {unit ? (
+            <span className="shrink-0 pe-1.5 text-xs text-ui-soft select-none">
+              {unit}
+            </span>
+          ) : null}
+        </div>
         <NumberInputIncrement
           aria-label={labels.increaseField(label)}
           className="grid size-8 shrink-0 place-items-center text-ui-soft transition-colors hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-ui-primary data-disabled:opacity-35 [&_svg]:size-3.5"
@@ -379,15 +394,17 @@ export function InlineNumber({
         >
           <MinusIcon aria-hidden />
         </NumberInputDecrement>
-        <NumberInputControl
-          aria-label={label}
-          className="h-full w-10 min-w-0 bg-transparent text-end font-[ui-monospace,monospace] text-[0.8125rem] text-ui-ink tabular-nums outline-none"
-        />
-        {unit ? (
-          <span className="ps-1 text-xs font-semibold text-ui-soft select-none">
-            {unit}
-          </span>
-        ) : null}
+        <div className="flex h-full items-baseline">
+          <NumberInputControl
+            aria-label={label}
+            className={cx(NUMBER, "w-10 text-ui-ink")}
+          />
+          {unit ? (
+            <span className="ps-1 text-xs text-ui-soft select-none">
+              {unit}
+            </span>
+          ) : null}
+        </div>
         <NumberInputIncrement
           aria-label={labels.increaseField(label)}
           className="grid size-7 shrink-0 place-items-center text-ui-soft hover:bg-ui-tint hover:text-ui-ink data-disabled:opacity-35 [&_svg]:size-3.5"

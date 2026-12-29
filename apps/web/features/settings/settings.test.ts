@@ -30,6 +30,7 @@ import { filterAllowedCategories } from "./categories";
 import { ChatAppsSettings } from "./chat-apps-settings";
 import { ConnectionSettings } from "./connection-settings";
 import { ContextSettings } from "./context-settings";
+import { SimulationSettings } from "./simulation-settings";
 import { ModelSettings } from "./model-settings";
 import { GeneralSettings } from "./general-settings";
 import { StateSettings } from "./state-settings";
@@ -68,6 +69,7 @@ const mocks = vi.hoisted(() => ({
   setPicture: vi.fn(),
   pictures: {},
   saveContext: vi.fn(),
+  saveSimulation: vi.fn(),
   saveCatalog: vi.fn(),
   saveVoiceSettings: vi.fn(),
   selectModel: vi.fn(),
@@ -122,6 +124,7 @@ vi.mock("@/lib/source/provider", () => ({
       clock: "live",
       general: "live",
       context: "live",
+      simulation: "live",
       models: "live",
       stats: "live",
       usage: "live",
@@ -193,6 +196,22 @@ vi.mock("@/hooks/use-context-settings", () => {
         save: mocks.saveContext,
       };
     },
+  };
+});
+
+vi.mock("@/hooks/use-simulation-settings", () => {
+  const inherited = {
+    slowAfterHours: 6,
+    slowTurnMinutes: 90,
+    minActivityMinutes: 10,
+  };
+  return {
+    useSimulationSettings: () => ({
+      enabled: true,
+      data: { inherited, overrides: {}, effective: inherited },
+      error: undefined,
+      save: mocks.saveSimulation,
+    }),
   };
 });
 
@@ -606,6 +625,7 @@ describe("settings categories", () => {
       "models",
       "voice",
       "context",
+      "simulation",
       "states",
       "chat-apps",
       "usage",
@@ -986,6 +1006,71 @@ describe("GeneralSettings and ContextSettings", () => {
     expect(result.ok).toBe(true);
     expect(mocks.saveContext).toHaveBeenCalledWith({
       maxContextTokens: "unlimited",
+    });
+  });
+});
+
+describe("SimulationSettings", () => {
+  it("lets an agent change how minor characters slow down", async () => {
+    mocks.saveSimulation.mockResolvedValue(true);
+    render(createElement(SimulationSettings));
+    expect(assertEveryControlNamed()).toEqual(
+      expect.arrayContaining([
+        "Slow them down",
+        "Slow down after",
+        "Think at most once every",
+        "Shortest activity",
+      ]),
+    );
+    const result = await agent.act({
+      steps: [
+        { ref: "Think at most once every", action: "setValue", args: [120] },
+        { ref: "Shortest activity", action: "setValue", args: [15] },
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(result.error).toBeUndefined();
+    expect(mocks.saveSimulation).toHaveBeenCalledWith({
+      slowTurnMinutes: 120,
+      minActivityMinutes: 15,
+    });
+  });
+
+  it("says one hour, not one hours", async () => {
+    render(createElement(SimulationSettings));
+    expect(screen.getByText("hours")).toBeTruthy();
+    await agent.act({
+      steps: [{ ref: "Slow down after", action: "setValue", args: [1] }],
+    });
+    expect(screen.getByText("hour")).toBeTruthy();
+    expect(screen.queryByText("hours")).toBeNull();
+  });
+
+  it("keeps everyone at full pace, whatever was left in the hidden fields", async () => {
+    mocks.saveSimulation.mockResolvedValue(true);
+    render(createElement(SimulationSettings));
+    const result = await agent.act({
+      steps: [
+        { ref: "Slow down after", action: "setValue", args: [null] },
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(result.error).toBeUndefined();
+    expect(screen.getByText("Enter a number.")).toBeTruthy();
+    expect(mocks.saveSimulation).not.toHaveBeenCalled();
+
+    await agent.act({
+      steps: [
+        {
+          ref: "Slow them down",
+          action: "setChecked",
+          args: [false],
+        },
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(mocks.saveSimulation).toHaveBeenCalledWith({
+      slowAfterHours: "never",
     });
   });
 });

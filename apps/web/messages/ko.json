@@ -147,6 +147,10 @@
         "label": "컨텍스트",
         "description": "기억 범위와 프롬프트 한도"
       },
+      "simulation": {
+        "label": "시뮬레이션",
+        "description": "캐릭터가 생각하는 빈도"
+      },
       "states": {
         "label": "상태",
         "description": "캐릭터와 월드의 변수"
@@ -229,6 +233,9 @@
       "moveError": "그곳으로 이동할 수 없습니다"
     },
     "context": {
+      "saveError": "설정을 저장할 수 없습니다"
+    },
+    "simulation": {
       "saveError": "설정을 저장할 수 없습니다"
     },
     "sceneReplay": {
@@ -2872,9 +2879,9 @@
         }
       },
       "units": {
-        "tokens": "토큰",
-        "characters": "명",
-        "places": "곳"
+        "tokens": "{count, plural, other {토큰}}",
+        "characters": "{count, plural, other {명}}",
+        "places": "{count, plural, other {곳}}"
       },
       "validation": {
         "enterNumber": "숫자를 입력하세요.",
@@ -2890,6 +2897,52 @@
         "off": "꺼짐",
         "unlimited": "모델 전체 창",
         "tokens": "{count, number} 토큰"
+      }
+    },
+    "simulation": {
+      "title": "시뮬레이션",
+      "description": "캐릭터가 얼마나 자주 생각하고 행동할지 정합니다. 모든 시간은 월드 시간 기준입니다.",
+      "unavailableTitle": "시뮬레이션 설정을 사용하려면 실행 중인 Gateway가 필요합니다",
+      "loadErrorTitle": "시뮬레이션 설정을 불러올 수 없습니다",
+      "loading": "시뮬레이션 설정 불러오는 중…",
+      "reset": "초기화",
+      "savedToast": "시뮬레이션 설정 저장됨",
+      "sections": {
+        "minor": {
+          "title": "조연 캐릭터",
+          "description": "한동안 플레이어의 메시지를 받지 못한 캐릭터입니다."
+        },
+        "activities": {
+          "title": "활동"
+        }
+      },
+      "fields": {
+        "slow": {
+          "label": "조연 속도 늦추기",
+          "hint": "덜 자주 생각하게 해 토큰을 아낍니다. 플레이어가 메시지를 보내면 원래 속도로 돌아옵니다."
+        },
+        "slowAfterHours": {
+          "label": "속도를 늦추는 시점",
+          "description": "플레이어의 메시지가 없는 시간입니다."
+        },
+        "slowTurnMinutes": {
+          "label": "최소 생각 간격",
+          "description": "그동안 다른 조연이 보낸 메시지는 기다립니다."
+        },
+        "minActivityMinutes": {
+          "label": "가장 짧은 활동",
+          "description": "캐릭터는 이보다 짧은 활동을 계획할 수 없습니다."
+        }
+      },
+      "units": {
+        "hours": "{count, plural, other {시간}}",
+        "minutes": "{count, plural, other {분}}"
+      },
+      "validation": {
+        "enterNumber": "숫자를 입력하세요.",
+        "wholeNumber": "정수를 입력하세요.",
+        "atLeast": "최소 {min, number} {unit} 이상이어야 합니다.",
+        "atMost": "최대 {max, number} {unit} 이하여야 합니다."
       }
     },
     "states": {

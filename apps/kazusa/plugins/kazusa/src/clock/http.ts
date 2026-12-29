@@ -52,6 +52,7 @@ export const DEFAULT_CAPABILITIES: Readonly<
   stage: "live",
   models: "live",
   context: "live",
+  simulation: "live",
   general: "live",
   wiki: "live",
   brain: "live",

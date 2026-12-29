@@ -31,6 +31,7 @@ import { DEFAULT_CAPABILITIES, registerClockHttp } from "./clock/http.ts";
 import { registerContextEngine, turnChats } from "./context-engine/register.ts";
 import { brainRequest } from "./memory/retrieve.ts";
 import { registerContextHttp } from "./context-engine/http.ts";
+import { registerSimulation, simulationNow } from "./simulation/settings.ts";
 import { directDecisions } from "./decisions/direct.ts";
 import {
   configuredRoot,
@@ -375,6 +376,7 @@ export default definePluginEntry({
       player: players.owner,
     });
     registerContextHttp(api);
+    registerSimulation(api);
     registerSkills(api);
     registerUsageHttp(api, decisionUsage);
 
@@ -466,6 +468,7 @@ export default definePluginEntry({
       onstage: async (agentId) =>
         agentId === systemConsole.agent() || (await stage.isOnstage(agentId)),
       played: (agentId) => stage.isPlayed(agentId),
+      simulation: () => simulationNow(api),
       realtime: async (agentId, item) =>
         item.sessionKey.includes(":chat:") &&
         ((await messagingRef.current?.isHuddle(
