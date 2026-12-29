@@ -263,6 +263,8 @@ export default definePluginEntry({
           options?.budget,
         );
       },
+      visitor: (agentId, name) =>
+        messagingRef.current?.visitorNamed(agentId, name),
     });
     // With a key already saved, the world is embedded before the first turns.
     api.on("gateway_start", () => {

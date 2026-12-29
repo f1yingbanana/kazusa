@@ -1712,6 +1712,7 @@
       "counts": {
         "characters": "{count, plural, other {# 位角色}}",
         "concepts": "{count, plural, other {# 个概念}}",
+        "stories": "{count, plural, other {# 个故事}}",
         "days": "{count, plural, other {# 篇日记}}"
       },
       "keptInMindLabel": "记在心里",

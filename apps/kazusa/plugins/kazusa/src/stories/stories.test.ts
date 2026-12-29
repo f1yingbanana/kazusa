@@ -19,6 +19,8 @@ const line = (chatId: string, minute: number, more: Partial<Line> = {}) => {
     chatId,
     at: START + minute * MINUTE,
     own: false,
+    sender: "tobi",
+    senderName: "Tobi",
     text: `Tobi: ${chatId} at ${minute}`,
     medium: chatId.startsWith("huddle:") ? "in person" : "text",
     crowd: false,

@@ -436,6 +436,32 @@ describe("message database", () => {
     expect(store.lastName("nobody")).toBeUndefined();
   });
 
+  it("finds the visitor someone means, by the name they go by now", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    const lines: [string, string, string[]][] = [
+      ["guest:1", "Ann", ["alice"]],
+      ["guest:2", "Ann", ["bob"]],
+      ["guest:3", "Old Name", ["alice"]],
+      ["guest:3", "New Name", ["alice"]],
+      ["carol", "Carol", ["alice"]],
+    ];
+    for (const [index, [sender, senderName, heard]] of lines.entries()) {
+      const said = message(index + 1, sender, "group:a", heard, index + 1);
+      await store.register(said.id, { ...said, senderName });
+    }
+    // Two go by one name: whoever wrote to them.
+    expect(store.visitorNamed("alice", "ann")).toEqual({
+      id: "guest:1",
+      name: "Ann",
+    });
+    expect(store.visitorNamed("bob", "Ann")?.id).toBe("guest:2");
+    expect(store.visitorNamed("alice", "New Name")?.id).toBe("guest:3");
+    expect(store.visitorNamed("alice", "guest:3")?.name).toBe("New Name");
+    expect(store.visitorNamed("alice", "Old Name")).toBeUndefined();
+    expect(store.visitorNamed("bob", "New Name")).toBeUndefined();
+    expect(store.visitorNamed("alice", "Carol")).toBeUndefined();
+  });
+
   it("refuses a write once its owner is no longer current", async () => {
     const store = openMessageDatabase({ path: ":memory:" });
     const first = message(1, "alice", "group:b", ["alice", "bob"]);

@@ -1,5 +1,6 @@
 import {
   CalendarIcon,
+  BookOpenIcon,
   MapPinIcon,
   ShapesIcon,
   UserRoundIcon,
@@ -13,5 +14,6 @@ export const SHELF_ICON: Readonly<Record<Shelf, ReactNode>> = {
   people: <UserRoundIcon aria-hidden />,
   groups: <UsersRoundIcon aria-hidden />,
   concepts: <ShapesIcon aria-hidden />,
+  stories: <BookOpenIcon aria-hidden />,
   days: <CalendarIcon aria-hidden />,
 };

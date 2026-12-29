@@ -1712,6 +1712,7 @@
       "counts": {
         "characters": "{count, plural, one {# character} other {# characters}}",
         "concepts": "{count, plural, one {# concept} other {# concepts}}",
+        "stories": "{count, plural, one {# story} other {# stories}}",
         "days": "{count, plural, one {# day in a diary} other {# days in a diary}}"
       },
       "keptInMindLabel": "Kept in mind",

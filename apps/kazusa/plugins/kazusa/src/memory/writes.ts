@@ -94,9 +94,17 @@ export function plansOn(raw: string, date: string): string[] {
     .filter(Boolean);
 }
 
-/** The whole of a page that does not exist yet. */
-export function newPage(name: string, learned: string): string {
-  return `---\nname: ${JSON.stringify(name)}\nlearned: ${JSON.stringify(learned)}\n---\n\n# ${name}\n`;
+/**
+ * The whole of a page that does not exist yet; `personId` for someone whose id
+ * is not the page's (a visitor's `guest:<id>`).
+ */
+export function newPage(
+  name: string,
+  learned: string,
+  personId?: string,
+): string {
+  const peer = personId ? `peer_id: ${JSON.stringify(personId)}\n` : "";
+  return `---\nname: ${JSON.stringify(name)}\nlearned: ${JSON.stringify(learned)}\n${peer}---\n\n# ${name}\n`;
 }
 
 const OPENING = /^---\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/;

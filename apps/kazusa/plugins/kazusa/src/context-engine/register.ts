@@ -120,6 +120,7 @@ interface ContextEngineDeps {
   readonly memory?: (
     request: RetrievalRequest,
     options?: {
+      readonly turn?: boolean;
       readonly maxTokens?: number;
       readonly rosterLimit?: number;
       readonly exclude?: readonly string[];
@@ -442,6 +443,7 @@ function createContextEngine(
         now,
       }),
       {
+        turn: true,
         maxTokens: chosen.onYourMindTokens,
         rosterLimit: chosen.peopleLimit,
         // Who is in front of them is in With you already.

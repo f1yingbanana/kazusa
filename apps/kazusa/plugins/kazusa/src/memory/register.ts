@@ -27,7 +27,8 @@ import {
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { z } from "zod";
-import { namesOf } from "../context-engine/decision-context.ts";
+import { namesOf, namesThem } from "../context-engine/decision-context.ts";
+import { isGuest, isUser } from "../identity.ts";
 import { currentConfig } from "../current-config.ts";
 import { sharedDir } from "../shared-dir.ts";
 import {
@@ -104,8 +105,10 @@ import {
 import { ACTIVE_RECALL, recollect, type ChatReader } from "./recollect.ts";
 import {
   mentionsIn,
+  pageNames,
   retrieve,
   searchConcerns,
+  sightOf,
   type RetrievalRequest,
 } from "./retrieve.ts";
 import {
@@ -118,6 +121,12 @@ import {
 } from "./writes.ts";
 import { MEMORY_CONFIG } from "./config.ts";
 import {
+  storyId,
+  storyText,
+  type Linkable,
+  type StoryPage,
+} from "./story-page.ts";
+import {
   deleteSource,
   readSource,
   saveSource,
@@ -125,6 +134,7 @@ import {
 } from "./source.ts";
 import {
   createFamiliarity,
+  pageIdOf,
   type FamiliarityRecord,
   type FamiliarityService,
 } from "./familiarity.ts";
@@ -327,6 +337,11 @@ export interface MemoryService {
     options?: {
       readonly maxTokens?: number;
       readonly rosterLimit?: number;
+      /**
+       * A turn they take, not a look at what it would be: what comes to mind in
+       * it has come to mind.
+       */
+      readonly turn?: boolean;
       /** Already shown this turn (who is here): not listed again. */
       readonly exclude?: readonly string[];
       /**
@@ -350,6 +365,20 @@ export interface MemoryService {
     agentId: string,
     now: number,
   ) => Promise<ReadonlyMap<string, number>>;
+  /**
+   * Writes something that happened to them as a page of their own, and a page
+   * for everyone in its telling they had none on. Returns its id.
+   */
+  readonly keepStory: (
+    agentId: string,
+    story: StoryPage & {
+      /** Tells apart two of one day about the same. */
+      readonly n: number;
+      /** Who spoke in it. */
+      readonly cast: readonly { readonly id: string; readonly name: string }[];
+      readonly places: readonly string[];
+    },
+  ) => string;
   /** Whether `agentId` has always known `other`: their page on them says so. */
   readonly alwaysKnew: (agentId: string, other: string) => boolean;
   /** World events at this place since they last saw it, in the world's words. */
@@ -479,6 +508,11 @@ export function registerMemory(
       query: Omit<EpisodeQuery, "hidden">,
       options?: { readonly budget?: number; readonly brain?: string },
     ) => readonly Episode[];
+    /** The visitor from another platform a character means by a name or id. */
+    readonly visitor?: (
+      agentId: string,
+      name: string,
+    ) => { readonly id: string; readonly name: string } | undefined;
   },
 ): MemoryService {
   const config = MEMORY_CONFIG.parse(
@@ -507,6 +541,23 @@ export function registerMemory(
     familiarity.scores(agentId, now, index.personal(agentId).values());
   const warn = (message: string): void => {
     api.logger.warn(message);
+  };
+  const storiesOf = (agentId: string, now: number) =>
+    familiarity.stories(agentId, now, index.personal(agentId).values());
+  /** Those of these pages that are their stories came to mind at `now`. */
+  const cameToMind = (
+    agentId: string,
+    ids: readonly string[],
+    now: number,
+  ): void => {
+    const pages = index.personal(agentId);
+    const stories = ids.filter((id) => pages.get(id)?.kind === "story");
+    if (stories.length)
+      void familiarity.use(agentId, stories, now).catch((error: unknown) => {
+        warn(
+          `Memory: could not count what ${agentId} recalled: ${String(error)}`,
+        );
+      });
   };
 
   const models = registerEmbeddingModels(api, {
@@ -640,11 +691,32 @@ export function registerMemory(
     api.runtime.agent.resolveAgentWorkspaceDir(currentConfig(api), agentId);
   const skills = pluginSkillLoader(api);
   const text = createSkillText(skills);
+  /** The page of theirs called exactly `name`, by any name it goes by. */
+  const ownPageNamed = (pages: Iterable<Page>, name: string) => {
+    const wanted = name.trim().toLowerCase();
+    for (const page of pages)
+      if (
+        [page.name, page.id, ...page.aliases].some(
+          (one) => one.toLowerCase() === wanted,
+        )
+      )
+        return page;
+    return undefined;
+  };
   /** Who or what a character means by `about`, among what they know. */
   const subjectOf = (agentId: string, about: string): Subject => {
     const world = index.world();
     const personal = index.personal(agentId);
+    // A page called exactly this comes first, then a visitor by that name: a
+    // character's name inside theirs must not make them that character.
+    const exact = ownPageNamed(personal.values(), about);
+    const visitor =
+      exact || world.resolve(about)
+        ? undefined
+        : deps.visitor?.(agentId, about.replace(/`/g, "").trim());
     const id =
+      exact?.id ??
+      (visitor && pageIdOf(visitor.id)) ??
       mentionsIn(about, personal.values(), "write")[0] ??
       world.resolve(about) ??
       mentionsIn(about, world.pages.values(), "write")[0] ??
@@ -653,10 +725,14 @@ export function registerMemory(
     const page = personal.get(id);
     return {
       id,
-      kind: page?.kind ?? world.pages.get(id)?.kind ?? "concept",
-      name: world.pages.get(id)?.name ?? page?.name ?? about,
+      kind:
+        page?.kind ??
+        world.pages.get(id)?.kind ??
+        (visitor ? "person" : "concept"),
+      name: world.pages.get(id)?.name ?? page?.name ?? visitor?.name ?? about,
       ...(page ? { page } : {}),
-      unknown: !page && !world.pages.has(id),
+      ...(visitor ? { personId: visitor.id } : {}),
+      unknown: !page && !world.pages.has(id) && !visitor,
     };
   };
   /**
@@ -874,9 +950,10 @@ export function registerMemory(
       const context = options?.episodes?.context?.length
         ? [[...options.episodes.context, spoken[0] ?? ""].join("\n")]
         : [];
-      const [embedded, familiar] = await Promise.all([
+      const [embedded, familiar, stories] = await Promise.all([
         queryVectors(queryTexts(concerns, context)),
         familiarTo(request.agentId, request.now),
+        storiesOf(request.agentId, request.now),
       ]);
       const count = concerns.length;
       // Earlier episodes, alongside the wiki and on the same concerns.
@@ -884,7 +961,7 @@ export function registerMemory(
       const { entities, episodes } = recollect(
         index,
         within ? chatsOf(request.agentId, within.brain) : undefined,
-        { ...planned, familiarity: familiar },
+        { ...planned, familiarity: familiar, stories },
         embedded
           ? {
               model: embedded.model,
@@ -918,6 +995,7 @@ export function registerMemory(
             { agentId: request.agentId },
           ),
       });
+      if (options?.turn) cameToMind(request.agentId, ids, request.now);
       return {
         onYourMind,
         ...(episodes.length ? { episodes } : {}),
@@ -961,6 +1039,65 @@ export function registerMemory(
     fillIn: () => embedInBackground(),
     use: familiarity.use,
     familiarity: familiarTo,
+    keepStory: (agentId, { n, cast, places, ...story }) => {
+      const world = index.world();
+      const personal = index.personal(agentId);
+      const wiki = path.join(workspaceOf(agentId), "wiki");
+      const words = `${story.about}. ${story.ended}. ${story.telling}`;
+      const wanted = storyId(story.date, story.about, n);
+      const id = readSource(wiki, wanted).exists ? `${wanted}-${n}` : wanted;
+      const touched = new Map<string, Linkable>();
+      for (const person of cast) {
+        if (isUser(person.id) || person.id === agentId) continue;
+        const visitor = isGuest(person.id);
+        const names = visitor
+          ? [person.name]
+          : namesOf(person.id, world.pages.get(person.id));
+        if (!namesThem(words, names)) continue;
+        // One noted under their name before they had a page of their own.
+        const page =
+          personal.get(pageIdOf(person.id)) ??
+          (visitor ? ownPageNamed(personal.values(), person.name) : undefined);
+        const pageId = page?.id ?? pageIdOf(person.id);
+        touched.set(pageId, { id: pageId, names });
+        if (page) continue;
+        applyOperation(
+          path.join(wiki, readSource(wiki, pageId, "person").path),
+          (raw) =>
+            raw ??
+            withNote(
+              newPage(
+                world.pages.get(pageId)?.name ?? person.name,
+                "seen it",
+                visitor ? person.id : undefined,
+              ),
+              {
+                date: story.date,
+                source: "seen it",
+                certainty: "sure",
+                text: `[[${id}|${story.about}]]: ${story.ended}`,
+              },
+            ),
+        );
+      }
+      const { candidates } = sightOf(index, {
+        agentId,
+        now: deps.clock.time(),
+      });
+      for (const named of mentionsIn(words, candidates.values())) {
+        const page = candidates.get(named)!;
+        if (named !== agentId && page.kind !== "story" && !touched.has(named))
+          touched.set(named, { id: named, names: pageNames(page) });
+      }
+      for (const place of places)
+        if (world.pages.has(place) && !touched.has(place))
+          touched.set(place, { id: place, names: [] });
+      applyOperation(path.join(wiki, readSource(wiki, id, "story").path), () =>
+        storyText(story, [...touched.values()]),
+      );
+      embedInBackground(agentId);
+      return id;
+    },
     alwaysKnew: (agentId, other) => {
       const kept = alwaysKnown.get(agentId);
       if (kept && Date.now() < kept.until) return kept.ids.has(other);
@@ -1098,8 +1235,12 @@ export function registerMemory(
       // The same recall as what comes to mind by itself, cued by what they
       // chose to look for: one embedding for the wiki and the chats, a
       // timed-out one not asked again; no fading, as they can scroll back.
-      const request = { agentId, stimulus: query, now: deps.clock.time() };
-      const embedded = await queryVectors([query]);
+      const now = deps.clock.time();
+      const [embedded, stories] = await Promise.all([
+        queryVectors([query]),
+        storiesOf(agentId, now),
+      ]);
+      const request = { agentId, stimulus: query, now, stories };
       const { entities: found, episodes } = recollect(
         index,
         chatsOf(agentId),
@@ -1113,6 +1254,11 @@ export function registerMemory(
         ACTIVE_RECALL,
       );
       embedInBackground(agentId);
+      cameToMind(
+        agentId,
+        found.map((entity) => entity.id),
+        now,
+      );
       const said = (ref: string, values: Record<string, string> = {}) =>
         text(`kazusa-results#${ref}`, values, { agentId });
       const render = ledgerRenderer((section) =>
@@ -1193,12 +1339,15 @@ export function registerMemory(
         );
       const world = index.world();
       const person = args.source.match(/^(?:told by|overheard) (.+)$/)?.[1];
-      const teller = person && world.resolve(person);
+      const teller =
+        person &&
+        (world.resolve(person) ??
+          deps.visitor?.(agentId, person.replace(/`/g, "").trim())?.name);
       if (person && !teller)
         throw new Error(`You don't know anyone called ${person}.`);
       const source = teller ? args.source.replace(person, teller) : args.source;
       const subject = subjectOf(agentId, args.about);
-      const { id, kind, name } = subject;
+      const { id, kind, name, personId } = subject;
       const first = await sleep.knownOrNew(
         agentId,
         subject,
@@ -1217,7 +1366,7 @@ export function registerMemory(
         agentId,
         file,
         (raw) =>
-          withNote(raw ?? newPage(name, source), {
+          withNote(raw ?? newPage(name, source, personId), {
             date: sleep.day(agentId) ?? simDate(),
             source,
             certainty,

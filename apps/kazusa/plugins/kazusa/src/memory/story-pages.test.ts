@@ -1,0 +1,291 @@
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { storyActivation } from "./familiarity.ts";
+import { materialize, WORLDS } from "./fixtures/worlds.ts";
+import { parsePage } from "./page.ts";
+import { registerMemory, type MemoryService } from "./register.ts";
+import { storyId, withLinks } from "./story-page.ts";
+
+vi.mock("../current-config.ts", () => ({ currentConfig: () => ({}) }));
+
+const NOW = Date.parse(WORLDS.saltmere.now);
+const DAY = 86_400_000;
+const VISITOR = { id: "guest:discord-abc123", name: "saltyfan" };
+
+let root: string;
+let now: number;
+let memory: MemoryService;
+let stores: Map<string, Map<string, unknown>>;
+type Tool = {
+  name: string;
+  execute: (
+    id: string,
+    input: unknown,
+  ) => Promise<{ content: Array<{ text: string }> }>;
+};
+const tools = new Map<string, (context: { agentId: string }) => Tool>();
+const call = async (name: string, input: unknown): Promise<string> =>
+  (await tools.get(name)!({ agentId: "mara-vell" }).execute("id", input))
+    .content[0].text;
+const wiki = () => path.join(root, "agents/mara-vell/wiki");
+const read = (relative: string) =>
+  readFileSync(path.join(wiki(), relative), "utf8");
+
+beforeEach(() => {
+  for (const shared of [
+    Symbol.for("kazusa.memory"),
+    Symbol.for("kazusa.state-caches"),
+  ])
+    delete (globalThis as Record<symbol, unknown>)[shared];
+  root = materialize(WORLDS.saltmere);
+  now = NOW;
+  tools.clear();
+  stores = new Map();
+  memory = registerMemory(
+    {
+      id: "kazusa",
+      rootDir: fileURLToPath(new URL("../..", import.meta.url)),
+      pluginConfig: {
+        memory: {
+          wikiDir: path.join(root, "world"),
+          embedding: { provider: "kazusa-no-key", model: "m" },
+        },
+      },
+      logger: { warn: () => {} },
+      registerHttpRoute: () => {},
+      registerTool: (tool: unknown) => {
+        if (typeof tool === "function") {
+          const make = tool as (context: { agentId: string }) => Tool;
+          tools.set(make({ agentId: "x" }).name, make);
+        }
+      },
+      runtime: {
+        agent: {
+          resolveAgentWorkspaceDir: (_config: unknown, id: string) =>
+            path.join(root, "agents", id),
+        },
+        state: {
+          openKeyedStore: ({ namespace }: { namespace: string }) => {
+            const values = stores.get(namespace) ?? new Map<string, unknown>();
+            stores.set(namespace, values);
+            return {
+              lookup: async (key: string) => values.get(key),
+              register: async (key: string, value: unknown) => {
+                values.set(key, value);
+              },
+            };
+          },
+        },
+        modelAuth: { isProviderApiKeyConfigured: () => false },
+      },
+    } as never,
+    {
+      clock: { time: () => now },
+      visitor: (_agentId, name) =>
+        [VISITOR.id, VISITOR.name].includes(name.toLowerCase())
+          ? VISITOR
+          : undefined,
+    },
+  );
+});
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+const keep = (more: Partial<Parameters<MemoryService["keepStory"]>[1]> = {}) =>
+  memory.keepStory("mara-vell", {
+    n: 1,
+    about: "Mara after the stolen lantern",
+    ended: "won it back on the pier",
+    telling:
+      "saltyfan bet me I'd never catch the thief. I chased him down the pier with Tobin Vell and won the lantern back.",
+    date: "2026-03-08",
+    strength: 60,
+    cast: [VISITOR, { id: "tobin-vell", name: "Tobin Vell" }],
+    places: ["lamp_hall"],
+    ...more,
+  });
+
+const said = (text: string) => ({
+  agentId: "mara-vell",
+  stimulus: `- [Hope \`hope-marrow\` 09:00] (chat:direct:hope-marrow): ${text}`,
+  now,
+});
+
+describe("a story's page", () => {
+  it("tells it with links, and dates it", () => {
+    const id = keep();
+    expect(id).toBe("2026-03-08-mara-after-the-stolen-lantern");
+    const text = read(`stories/${id}.md`);
+    expect(text).toContain("[[discord-abc123|saltyfan]] bet me");
+    expect(text).toContain("with [[tobin-vell|Tobin Vell]] and");
+    expect(parsePage(text, `stories/${id}.md`)).toMatchObject({
+      kind: "story",
+      summary: "won it back on the pier",
+      date: "2026-03-08",
+      strength: 60,
+      touched: ["discord-abc123", "tobin-vell", "lamp_hall"],
+      problems: [],
+    });
+    // Another that day about the same is another page.
+    expect(keep({ n: 2 })).toBe(`${id}-2`);
+  });
+
+  it("makes a page for whoever is in it and had none", () => {
+    const before = read("characters/tobin-vell.md");
+    const id = keep({
+      cast: [
+        VISITOR,
+        { id: "tobin-vell", name: "Tobin Vell" },
+        { id: "guest:discord-zzz", name: "lurker" },
+      ],
+    });
+    expect(
+      parsePage(read("characters/discord-abc123.md"), "characters/x.md"),
+    ).toMatchObject({
+      kind: "person",
+      name: "saltyfan",
+      personId: VISITOR.id,
+      learned: "seen it",
+      notes: [{ date: "2026-03-08" }],
+      links: [id],
+      problems: [],
+    });
+    expect(read("characters/tobin-vell.md")).toBe(before);
+    // Someone the telling leaves out was only around.
+    expect(existsSync(path.join(wiki(), "characters/discord-zzz.md"))).toBe(
+      false,
+    );
+    // A visitor has no page in the world, which is no mistake.
+    expect(
+      memory.lint("mara-vell").filter(({ page }) => page.includes("discord")),
+    ).toEqual([]);
+  });
+
+  it("goes by its date where its words have no Latin letters", () => {
+    expect(storyId("2026-03-08", "盗まれた灯り", 7)).toBe("2026-03-08-7");
+  });
+
+  it("links whole names only, each once, the longest it goes by", () => {
+    expect(
+      withLinks("Marathon day. Mara Vell ran, Mara won.", [
+        { id: "mara", names: ["Mara", "Mara Vell"] },
+        { id: "vell", names: ["Vell"] },
+      ]),
+    ).toBe("Marathon day. [[mara|Mara Vell]] ran, Mara won.");
+  });
+});
+
+describe("recalling a story", () => {
+  it("comes to mind when what is said is near it, told as they'd tell it", async () => {
+    keep();
+    const { onYourMind } = await memory.prefetch(
+      said("Did anyone catch that lantern thief on the pier?"),
+      { turn: true },
+    );
+    expect(onYourMind).toContain("Mara after the stolen lantern (Mar 8)");
+    expect(onYourMind).toContain("saltyfan bet me I'd never catch the thief.");
+    const other = await memory.prefetch(said("What about the Tide Tax?"));
+    expect(other.onYourMind).not.toContain("lantern");
+    expect(await call("recall", { query: "stolen lantern" })).toContain(
+      "chased him down the pier",
+    );
+  });
+
+  it("puts the strong before the weak, and shows two at most", async () => {
+    for (const [n, strength] of [40, 95, 41, 70].entries())
+      keep({ n, about: `lantern chase number ${n}`, strength });
+    const { ids } = await memory.prefetch(
+      said("Remember the lantern chase with the thief on the pier?"),
+    );
+    expect(ids.filter((id) => id.startsWith("2026-"))).toEqual([
+      "2026-03-08-lantern-chase-number-1",
+      "2026-03-08-lantern-chase-number-3",
+    ]);
+  });
+
+  it("brings back first what was recalled since, of two as strong", async () => {
+    const dawn = keep({ about: "the lantern in the dawn frost" });
+    const dusk = keep({ n: 2, about: "the lantern in the dusk rain" });
+    const first = async () =>
+      (await memory.prefetch(said("the lantern on the pier?"))).ids.find((id) =>
+        [dawn, dusk].includes(id),
+      );
+    expect(await first()).toBe(dusk);
+    for (let day = 1; day <= 3; day += 1) {
+      now = NOW + day * DAY;
+      const found = await call("recall", { query: "dawn frost" });
+      expect(found).toContain("the lantern in the dawn frost (Mar 8)");
+      expect(found).not.toContain("dusk");
+    }
+    expect(await first()).toBe(dawn);
+  });
+
+  it("counts what came to mind in a turn, not what was only looked at", async () => {
+    const id = keep();
+    const cue = said("Did anyone catch that lantern thief on the pier?");
+    const counted = () =>
+      (
+        stores.get("familiarity")?.get("mara-vell") as
+          Record<string, { count: number }> | undefined
+      )?.[id]?.count;
+    expect((await memory.prefetch(cue)).ids).toContain(id);
+    expect(counted()).toBeUndefined();
+    await memory.prefetch(cue, { turn: true });
+    await vi.waitFor(() => expect(counted()).toBe(1));
+    // Once a day, however often it comes up.
+    now = NOW + 3_600_000;
+    await memory.prefetch({ ...cue, now }, { turn: true });
+    now = NOW + 2 * DAY;
+    await memory.prefetch({ ...cue, now }, { turn: true });
+    await vi.waitFor(() => expect(counted()).toBe(2));
+  });
+
+  it("fades by how strong it was, and holds when it is thought of again", () => {
+    const at = (days: number) => NOW + days * DAY;
+    const how = (strength: number, days: number, again?: number) =>
+      storyActivation(
+        { date: new Date(NOW).toISOString().slice(0, 10), strength },
+        again === undefined
+          ? undefined
+          : {
+              recent: [at(again)],
+              count: 1,
+              first: at(again),
+              since: at(again),
+            },
+        at(days),
+        0.5,
+      );
+    // 25 points more last ten times as long.
+    expect(how(65, 100)).toBeCloseTo(how(40, 10), 1);
+    expect(how(40, 30, 28)).toBeGreaterThan(how(40, 10));
+  });
+});
+
+describe("a visitor", () => {
+  it("gets a person's page under their id, never someone else's", async () => {
+    expect(
+      await call("remember", {
+        about: "saltyfan",
+        note: "Bets on everything.",
+        source: "told by saltyfan",
+      }),
+    ).toBe("Noted, about saltyfan.");
+    expect(read("characters/discord-abc123.md")).toContain(
+      'peer_id: "guest:discord-abc123"',
+    );
+    // They come to mind when they write, and are nobody to go looking for.
+    const { onYourMind, roster } = await memory.prefetch({
+      agentId: "mara-vell",
+      stimulus: `- [saltyfan \`${VISITOR.id}\` 09:00] (chat:group:dock): Bets?`,
+      seeds: [VISITOR.id],
+      now,
+    });
+    expect(onYourMind).toContain("Bets on everything.");
+    expect(onYourMind).toContain(VISITOR.id);
+    expect(roster).not.toContain("saltyfan");
+  });
+});

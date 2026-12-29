@@ -22,17 +22,26 @@ export interface Story {
   readonly answers?: Answers;
   /** What it started out at, 0 to 100 (`strengthOf`). */
   readonly strength?: number;
+  /** Its page in their wiki, when it was strong enough for one. */
+  readonly page?: string;
 }
 
-export type NewStory = Omit<Story, "n" | "answers" | "strength"> & {
-  /** Its lines, for the questions; forgotten once they are answered. */
+/** What its questions and its page need; forgotten once they are answered. */
+export interface StorySource {
+  /** Its lines. */
   readonly excerpt: string;
-};
+  /** Who spoke in it, themselves aside. */
+  readonly cast: readonly { readonly id: string; readonly name: string }[];
+  /** Where it happened, by id. */
+  readonly places: readonly string[];
+}
+
+export type NewStory = Omit<Story, "n" | "page" | "answers" | "strength"> &
+  StorySource;
 
 /** A kept story still to be asked about. */
-export interface Unrated {
+export interface Unrated extends StorySource {
   readonly story: Story;
-  readonly excerpt: string;
 }
 
 /** What someone has set aside since they last looked back. */
@@ -76,7 +85,7 @@ export interface StoryStore {
   unrated(agentIds: Iterable<string>, tries: number, limit: number): Unrated[];
   /** Counts a time a story was asked about with no usable answer. */
   unanswered(n: number): void;
-  rate(n: number, answers: Answers, strength: number): void;
+  rate(n: number, answers: Answers, strength: number, page?: string): void;
   /** Someone's kept stories, newest first. */
   stories(agentId: string, limit: number): Story[];
 }
@@ -107,10 +116,11 @@ CREATE TABLE IF NOT EXISTS stories (
   over INTEGER NOT NULL,
   telling TEXT NOT NULL,
   own_lines INTEGER NOT NULL,
-  excerpt TEXT,
+  source TEXT,
   tries INTEGER NOT NULL DEFAULT 0,
   answers TEXT,
-  strength INTEGER
+  strength INTEGER,
+  page TEXT
 ) STRICT;
 CREATE INDEX IF NOT EXISTS stories_by_agent ON stories (agent_id, n);
 CREATE INDEX IF NOT EXISTS stories_unrated ON stories (tries, n)
@@ -149,9 +159,10 @@ interface StoryRow {
   readonly over: number;
   readonly telling: string;
   readonly own_lines: number;
-  readonly excerpt: string | null;
+  readonly source: string | null;
   readonly answers: string | null;
   readonly strength: number | null;
+  readonly page: string | null;
 }
 
 const decode = (row: StoryRow): Story => ({
@@ -169,6 +180,7 @@ const decode = (row: StoryRow): Story => ({
     ? {}
     : { answers: JSON.parse(row.answers) as Answers }),
   ...(row.strength === null ? {} : { strength: row.strength }),
+  ...(row.page === null ? {} : { page: row.page }),
 });
 
 /** What a line's JSON keeps; the columns hold the rest. */
@@ -222,7 +234,7 @@ function createStore(file: string): StoryStore {
   const keep = db.prepare(
     `INSERT INTO stories
        (agent_id, first_at, last_at, kept_at, about, ended, over, telling,
-        own_lines, excerpt)
+        own_lines, source)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const unrated = db.prepare(
@@ -232,7 +244,7 @@ function createStore(file: string): StoryStore {
   );
   const tried = db.prepare("UPDATE stories SET tries = tries + 1 WHERE n = ?");
   const rate = db.prepare(
-    "UPDATE stories SET answers = ?, strength = ?, excerpt = NULL WHERE n = ?",
+    "UPDATE stories SET answers = ?, strength = ?, page = ?, source = NULL WHERE n = ?",
   );
   const newest = db.prepare(
     "SELECT * FROM stories WHERE agent_id = ? ORDER BY n DESC LIMIT ?",
@@ -310,7 +322,11 @@ function createStore(file: string): StoryStore {
             story.over ? 1 : 0,
             story.telling,
             story.ownLines,
-            story.excerpt,
+            JSON.stringify({
+              excerpt: story.excerpt,
+              cast: story.cast,
+              places: story.places,
+            } satisfies StorySource),
           );
         for (const sequence of read)
           if (waiting.has(sequence))
@@ -329,13 +345,13 @@ function createStore(file: string): StoryStore {
         ) as unknown as StoryRow[]
       ).map((row) => ({
         story: decode(row),
-        excerpt: row.excerpt ?? "",
+        ...(JSON.parse(row.source!) as StorySource),
       })),
     unanswered(n) {
       tried.run(n);
     },
-    rate(n, answers, strength) {
-      rate.run(JSON.stringify(answers), strength, n);
+    rate(n, answers, strength, page) {
+      rate.run(JSON.stringify(answers), strength, page ?? null, n);
     },
     stories: (agentId, limit) =>
       (newest.all(agentId, limit) as unknown as StoryRow[]).map(decode),

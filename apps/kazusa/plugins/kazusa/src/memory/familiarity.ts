@@ -44,8 +44,9 @@ const HOUR_MS = 3_600_000;
 /** A use a moment ago counts as a minute old, not as infinitely strong. */
 const MIN_AGE_HOURS = 1 / 60;
 
-/** The page id an entity has in a wiki: the player's without `user:`. */
-export const pageIdOf = (id: string): string => id.replace(/^user:/, "");
+/** The page id someone has in a wiki: an outsider's without `user:`/`guest:`. */
+export const pageIdOf = (id: string): string =>
+  id.replace(/^(?:user|guest):/, "");
 
 /** A chat this small is people you talk with, not an audience you post to. */
 const FAMILIAR_CHAT_SIZE = 6;
@@ -121,6 +122,34 @@ export function activation(uses: Uses, now: number, decay: number): number {
   return Math.log(sum);
 }
 
+/** At this starting strength a story is worth one use of its day. */
+const ONE_USE = 15;
+/** Every this many points more, it stays as easy to recall ten times as long. */
+const TENFOLD = 25;
+
+/**
+ * How easily a story comes to mind at `now`, on the scale of `activation`: what
+ * happened counts as many uses as it was strong, and every time it came to mind
+ * since (`uses`) as one more. So a big day stays for months, a small one goes
+ * in days unless it is thought of again, and one thought of often stays.
+ */
+export function storyActivation(
+  page: Pick<Page, "date" | "strength">,
+  uses: Uses | undefined,
+  now: number,
+  decay: number,
+): number {
+  const at = Date.parse(`${(page.date ?? "").slice(0, 10)}T12:00:00Z`);
+  // An undated one (written by hand) is as if it happened a day ago.
+  const age = Math.max(1, Number.isNaN(at) ? 24 : (now - at) / HOUR_MS);
+  const weight =
+    10 ** ((decay * ((page.strength ?? ONE_USE) - ONE_USE)) / TENFOLD);
+  return Math.log(
+    weight * age ** -decay +
+      (uses ? Math.exp(activation(uses, now, decay)) : 0),
+  );
+}
+
 /**
  * When their own page last moved (seen, or its newest note), as one use: so a
  * world with no history yet still ranks what they last touched first.
@@ -149,6 +178,12 @@ export interface FamiliarityService {
    * their own pages by when they last moved. Unknown ids are absent.
    */
   readonly scores: (
+    agentId: string,
+    now: number,
+    pages: Iterable<Page>,
+  ) => Promise<ReadonlyMap<string, number>>;
+  /** How easily each of their stories comes to mind at `now`, by page id. */
+  readonly stories: (
     agentId: string,
     now: number,
     pages: Iterable<Page>,
@@ -202,6 +237,17 @@ export function createFamiliarity(
         if (own) scores.set(id, activation(own, now, config.decay));
       }
       return scores;
+    },
+    stories: async (agentId, now, pages) => {
+      const stories = [...pages].filter((page) => page.kind === "story");
+      if (!stories.length) return new Map<string, number>();
+      const record = (await records.lookup(agentId)) ?? {};
+      return new Map(
+        stories.map((page) => [
+          page.id,
+          storyActivation(page, record[page.id], now, config.decay),
+        ]),
+      );
     },
   };
 }

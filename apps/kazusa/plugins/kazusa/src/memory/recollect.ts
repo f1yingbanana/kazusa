@@ -4,6 +4,7 @@ import type {
   PageLink,
   RecallWeights,
 } from "../messaging/episodes.ts";
+import { pageIdOf } from "./familiarity.ts";
 import type { MemoryIndex } from "./index.ts";
 import {
   linkedPages,
@@ -130,7 +131,7 @@ export const ACTIVE_RECALL: RecallMode = {
     weights: { text: 1 },
     diversity: 1,
   },
-  signals: ["mention", "keyword", "semantic"],
+  signals: ["mention", "keyword", "semantic", "story"],
   maxEntities: 5,
 };
 
@@ -206,9 +207,7 @@ export function recollect(
       : wikiCues(index, wiki([])).slice(0, MAX_NOTE_SOURCES);
 
   const searched = concerns.map((concern) => concern.text);
-  const seeds = new Set(
-    (request.seeds ?? []).map((id) => id.replace(/^user:/, "")),
-  );
+  const seeds = new Set((request.seeds ?? []).map(pageIdOf));
   // Only pages they can see: a name or alias of a page they don't know
   // never searches their chats, and its passages never rank them.
   const pages = linkedPages(index, request, searched.join("\n"), seeds);
@@ -231,7 +230,7 @@ export function recollect(
               index.personal(agentId).get(page.id)
             )?.kind === "person",
         )
-        .flatMap((page) => [page.id, `user:${page.id}`]);
+        .flatMap((page) => [page.id, `user:${page.id}`, `guest:${page.id}`]);
   const context = mode.episodes.context?.length
     ? [...mode.episodes.context, concerns[0]?.named ?? ""].join("\n")
     : undefined;

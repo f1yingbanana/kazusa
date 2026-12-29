@@ -12,6 +12,8 @@ export const STORIES_CONFIG = z.strictObject({
   lookAfterChars: z.number().int().min(1_000).max(40_000).default(18_000),
   /** And at least this often (sim hours), when there is anything new. */
   lookAfterHours: z.number().positive().default(24),
+  /** A story this strong (0 to 100) gets a page of its own in their wiki. */
+  pageFrom: z.number().min(0).max(100).default(40),
   /** Looks an unfinished story waits before it is kept as it stands. */
   patience: z.number().int().min(0).max(20).default(4),
 });

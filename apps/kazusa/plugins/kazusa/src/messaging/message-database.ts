@@ -266,6 +266,14 @@ export interface MessageStore {
   companyOf(participant: string): string[];
   /** The name `sender` last spoke under. */
   lastName(sender: string): string | undefined;
+  /**
+   * The visitor who wrote to `participant` under `name` last, or whose id it is
+   * (`guest:<id>`), by the name they last used.
+   */
+  visitorNamed(
+    participant: string,
+    name: string,
+  ): { readonly id: string; readonly name: string } | undefined;
   /** Whether both received one same message in the chat from `since` on. */
   together(
     participants: readonly [string, string],
@@ -1093,6 +1101,28 @@ function createStore({
     `SELECT sender_name AS name FROM messages
      WHERE sender = ? ORDER BY timestamp DESC LIMIT 1`,
   );
+  // From one visitor to the next by index: reading all their messages for a
+  // name took 110 ms of the main thread (41,000 messages, 2026-12-28).
+  const visitorsCalled = db.prepare(
+    `WITH RECURSIVE visitor(id) AS (
+       SELECT min(sender) FROM messages
+         WHERE sender >= 'guest:' AND sender < 'guest;'
+       UNION ALL
+       SELECT (SELECT min(sender) FROM messages
+         WHERE sender > visitor.id AND sender < 'guest;')
+       FROM visitor WHERE visitor.id IS NOT NULL)
+     SELECT m.sender AS id, m.sender_name AS name
+     FROM visitor JOIN messages m ON m.n = (
+       SELECT n FROM messages WHERE sender = visitor.id
+       ORDER BY timestamp DESC LIMIT 1)
+     WHERE m.sender = :name OR m.sender_name = :name COLLATE NOCASE
+     ORDER BY m.timestamp DESC`,
+  );
+  const heardThem = db.prepare(
+    `SELECT 1 FROM messages m CROSS JOIN received r
+     WHERE m.sender = :id AND r.participant = :who AND r.chat = m.chat
+       AND r.sequence = m.sequence AND r.n = m.n LIMIT 1`,
+  );
   const vectorsHeard = db.prepare(
     `SELECT ${CHUNK}, v.vector FROM chunk_audience a
        JOIN chunks k ON k.n = a.chunk JOIN chats c ON c.n = k.chat
@@ -1613,6 +1643,10 @@ function createStore({
       ),
     lastName: (sender) =>
       (named.get(sender) as { name: string } | undefined)?.name,
+    visitorNamed: (participant, name) =>
+      (visitorsCalled.all({ name }) as { id: string; name: string }[]).find(
+        ({ id }) => heardThem.get({ id, who: participant }),
+      ),
     together([one, other], chatId, since) {
       const chat = numberOf(chatId);
       return (

@@ -3,6 +3,7 @@ import { heardAs } from "../messaging/conversations.ts";
 import type { MessageStore } from "../messaging/message-database.ts";
 import { mediumOf } from "../messaging/chunks.ts";
 import type { MessageDelivery } from "../messaging/messaging.ts";
+import type { MemoryService } from "../memory/register.ts";
 import type { SkillText } from "../skill-text.ts";
 import type { StoriesConfig } from "./config.ts";
 import type { StoryStore, Unrated } from "./story-database.ts";
@@ -22,7 +23,8 @@ import {
  * Looking back (memory.md §7.8): lines are set aside as they are said, and once
  * enough of them wait, a cheap model says which stories are in them. One that
  * is over is kept and asked about; the lines of one still going wait for the
- * next look, so it is told once, whole. Characters read none of it.
+ * next look, so it is told once, whole. One strong enough becomes a page of
+ * their wiki, and comes to mind as the rest of it does.
  */
 export interface LookDeps {
   readonly store: StoryStore;
@@ -32,7 +34,7 @@ export interface LookDeps {
   >;
   readonly config: Pick<
     StoriesConfig,
-    "lookAfterChars" | "lookAfterHours" | "patience"
+    "lookAfterChars" | "lookAfterHours" | "patience" | "pageFrom"
   >;
   /** Whose stories are kept, now. */
   readonly characters: () => ReadonlySet<string>;
@@ -47,6 +49,8 @@ export interface LookDeps {
     maxTokens: number,
     signal?: AbortSignal,
   ) => Promise<string>;
+  /** Writes a story as a page of their wiki, and returns its id. */
+  readonly keepPage: MemoryService["keepStory"];
   /** Sim time. */
   readonly now: () => number;
 }
@@ -106,7 +110,7 @@ function linesOf(
     medium === "in person"
       ? deps.messages.chunkHolding(message, { open: true })?.place
       : undefined;
-  const place = held ? { place: deps.placeName(held) } : {};
+  const place = held ? { placeId: held, place: deps.placeName(held) } : {};
   const members = crowd
     ? []
     : audience
@@ -119,6 +123,8 @@ function linesOf(
       chatId,
       at: message.timestamp,
       own: agentId === sender,
+      sender,
+      senderName: message.senderName,
       text: `${agentId === sender ? "you" : speaker}: ${said}`,
       medium,
       crowd,
@@ -239,6 +245,11 @@ export async function lookBack(
     const ownLines = all.filter(({ own }) => own).length;
     if (ownLines < OWN_LINES) return [];
     const times = all.map((line) => line.at);
+    const cast = new Map(
+      all
+        .filter(({ own }) => !own)
+        .map(({ sender, senderName }) => [sender, senderName]),
+    );
     return [
       {
         agentId,
@@ -253,6 +264,8 @@ export async function lookBack(
         excerpt: excerptOf(its, (line) =>
           namesThem(line, deps.namesOf(agentId)),
         ),
+        cast: [...cast].map(([id, name]) => ({ id, name })),
+        places: [...new Set(all.flatMap(({ placeId }) => placeId ?? []))],
       },
     ];
   });
@@ -260,12 +273,13 @@ export async function lookBack(
 }
 
 /**
- * Asks the plain questions about one kept story, and adds the answers up. A
- * story nobody would answer about is kept without a strength.
+ * Asks the plain questions about one kept story, and adds the answers up: a
+ * strong one becomes a page. A story nobody would answer about is kept without
+ * a strength.
  */
 export async function rate(
-  { store, text, nameOf, ask }: LookDeps,
-  { story, excerpt }: Unrated,
+  { store, config, text, nameOf, ask, keepPage }: LookDeps,
+  { story, excerpt, cast, places }: Unrated,
   signal?: AbortSignal,
 ): Promise<void> {
   const context = { agentId: story.agentId };
@@ -287,5 +301,19 @@ export async function rate(
     store.unanswered(story.n);
     throw error;
   }
-  store.rate(story.n, answers, strengthOf(answers, story.ownLines));
+  const strength = strengthOf(answers, story.ownLines);
+  const page =
+    strength < config.pageFrom
+      ? undefined
+      : keepPage(story.agentId, {
+          n: story.n,
+          about,
+          ended,
+          telling: story.telling,
+          date: new Date(story.from).toISOString().slice(0, 10),
+          strength,
+          cast,
+          places,
+        });
+  store.rate(story.n, answers, strength, page);
 }

@@ -2,8 +2,11 @@ import path from "node:path";
 import YAML from "yaml";
 import { z } from "zod";
 
-/** A character, everything else, or a day of a character's diary. */
-export type PageKind = "person" | "concept" | "day";
+/**
+ * A character, everything else, or in a character's own wiki a day of their
+ * diary or something that happened to them.
+ */
+export type PageKind = "person" | "concept" | "day" | "story";
 export type Certainty = "sure" | "think so" | "suspect" | "doubt it";
 /** How well a group knows a page: who has heard of it, knows it, or is close. */
 export type Level = "heard of" | "knows" | "close";
@@ -94,6 +97,9 @@ export interface Page {
   readonly personId?: string;
   readonly seen?: string;
   readonly touched: readonly string[];
+  /** On a story: the day it began, and how strong a memory it was then. */
+  readonly date?: string;
+  readonly strength?: number;
   /** Every page it links to, in any part. */
   readonly links: readonly string[];
   readonly linksAt: TieredLinks;
@@ -199,6 +205,8 @@ const FRONTMATTER = z.looseObject({
   peer_id: text,
   seen: text,
   touched: texts,
+  date: text,
+  strength: z.number().min(0).max(100).optional().catch(undefined),
   connections: z.array(z.looseObject({ to: z.string() })).optional(),
 });
 const PERSON_FRONTMATTER = FRONTMATTER.extend({
@@ -281,6 +289,7 @@ function everyoneOf(list: readonly Group[]): { everyone?: Level } {
 export function pageKind(relative: string): PageKind {
   const parts = relative.split(/[\\/]/);
   if (parts[0] === "days") return "day";
+  if (parts[0] === "stories") return "story";
   if (parts[0] === "characters") return "person";
   if (parts[0] === "entities" && parts[1] === "characters") return "person";
   return "concept";
@@ -502,6 +511,10 @@ export function parsePage(raw: string, relative: string): Page {
     ...(data.peer_id && data.peer_id !== id ? { personId: data.peer_id } : {}),
     ...(data.seen ? { seen: data.seen } : {}),
     touched: data.touched ?? [],
+    ...(kind === "story" && data.date ? { date: data.date } : {}),
+    ...(kind === "story" && data.strength !== undefined
+      ? { strength: data.strength }
+      : {}),
     links: [...links],
     linksAt,
     problems,

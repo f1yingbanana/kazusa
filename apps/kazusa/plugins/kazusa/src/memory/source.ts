@@ -17,6 +17,7 @@ export const PAGE_DIRECTORY: Readonly<Record<WikiKind, string>> = {
   person: "characters",
   concept: "concepts",
   day: "days",
+  story: "stories",
 };
 
 /** Deprecated: where a world not yet upgraded keeps new pages. */
@@ -24,6 +25,7 @@ const OLDER_DIRECTORY: Readonly<Record<WikiKind, string>> = {
   person: path.join("entities", "characters"),
   concept: "concepts",
   day: "days",
+  story: "stories",
 };
 
 /**

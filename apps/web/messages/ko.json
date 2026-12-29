@@ -1712,6 +1712,7 @@
       "counts": {
         "characters": "{count, plural, other {캐릭터 #명}}",
         "concepts": "{count, plural, other {개념 #개}}",
+        "stories": "{count, plural, other {이야기 #개}}",
         "days": "{count, plural, other {일기 #일}}"
       },
       "keptInMindLabel": "핵심 기억",

@@ -111,8 +111,7 @@ export async function askModel(
 
 /**
  * Keeps the stories of the characters `stories.characters` names (memory.md
- * §7.8), beside the memory they read and without their knowing. With nobody
- * named it does nothing at all.
+ * §7.8), as pages of their wikis. With nobody named it does nothing at all.
  */
 export function registerStories(
   api: OpenClawPluginApi,
@@ -124,7 +123,10 @@ export function registerStories(
     readonly clock: ReturnType<typeof registerClock>;
     /** The world's chat model, when no other is set. */
     readonly worldModel: () => Promise<string | undefined>;
-    readonly memory: Pick<MemoryService, "pageName" | "callNames">;
+    readonly memory: Pick<
+      MemoryService,
+      "pageName" | "callNames" | "keepStory"
+    >;
   },
 ): void {
   const config = STORIES_CONFIG.parse(api.pluginConfig?.stories ?? {});
@@ -171,6 +173,7 @@ export function registerStories(
           throw error;
         }
       },
+      keepPage: memory.keepStory,
       now: () => clock.time(),
     },
     warn,

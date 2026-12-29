@@ -1712,6 +1712,7 @@
       "counts": {
         "characters": "{count, plural, other {キャラクター#人}}",
         "concepts": "{count, plural, other {概念#件}}",
+        "stories": "{count, plural, other {出来事#件}}",
         "days": "{count, plural, other {日記#日分}}"
       },
       "keptInMindLabel": "心に留めていること",

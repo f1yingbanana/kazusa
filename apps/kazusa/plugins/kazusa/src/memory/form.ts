@@ -57,6 +57,8 @@ const hasOwnVoice = ({ kind, personal }: PageSpot): boolean =>
 const KEPT = new Set([
   "seen",
   "touched",
+  "date",
+  "strength",
   "peer_id",
   // Deprecated: kept as written until the world is upgraded (`legacy.ts`).
   "groups",

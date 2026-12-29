@@ -21,6 +21,7 @@ function world(config: Partial<LookDeps["config"]> = {}) {
   const store = openStoryDatabase({ path: ":memory:" });
   const prompts: string[] = [];
   const replies: unknown[] = [];
+  const pages: Parameters<LookDeps["keepPage"]>[] = [];
   let now = START;
   let sequence = 0;
   const cast = new Set(["mara"]);
@@ -31,6 +32,7 @@ function world(config: Partial<LookDeps["config"]> = {}) {
       lookAfterChars: 18_000,
       lookAfterHours: 24,
       patience: 4,
+      pageFrom: 40,
       ...config,
     },
     characters: () => cast,
@@ -42,6 +44,10 @@ function world(config: Partial<LookDeps["config"]> = {}) {
       prompts.push(prompt);
       const reply = replies.shift();
       return typeof reply === "string" ? reply : JSON.stringify(reply);
+    },
+    keepPage: (...page) => {
+      pages.push(page);
+      return `page-${pages.length}`;
     },
     now: () => now,
   };
@@ -98,7 +104,7 @@ function world(config: Partial<LookDeps["config"]> = {}) {
     over,
     telling: `I was after it: ${after}.`,
   });
-  return { deps, store, cast, prompts, replies, say, pass, story };
+  return { deps, store, cast, prompts, replies, pages, say, pass, story };
 }
 
 const about = (stories: readonly { about: string }[]) =>
@@ -294,9 +300,10 @@ describe("looking back", () => {
   });
 });
 
-it("asks plain questions about a kept story and adds them up", async () => {
-  const { deps, store, prompts, replies, say, pass, story } = world();
+it("adds up plain answers about a story, and gives a strong one a page", async () => {
+  const { deps, store, prompts, replies, pages, say, pass, story } = world();
   for (let i = 0; i < 3; i += 1) await say("mara", "Mine!");
+  await say("guest:1", "Run!", { name: "Ann" });
   pass();
   replies.push({ stories: [story("Mara after the key", [1])] });
   await lookBack(deps, "mara");
@@ -308,8 +315,33 @@ it("asks plain questions about a kept story and adds them up", async () => {
   expect(prompts[1]).toContain("you: Mine!");
   expect(prompts[1]).not.toMatch(/\{me\}/);
   // 7·2 + 5·3 + 4·(3 + 2 + 1 + 2) − 14, and two doublings of their lines.
-  expect(store.stories("mara", 9)).toMatchObject([{ answers, strength: 52 }]);
+  expect(store.stories("mara", 9)).toMatchObject([
+    { answers, strength: 52, page: "page-1" },
+  ]);
+  expect(pages).toMatchObject([
+    [
+      "mara",
+      {
+        about: "Mara after the key",
+        ended: "got it",
+        date: "2026-01-05",
+        strength: 52,
+        cast: [{ id: "guest:1", name: "Ann" }],
+        places: ["roof"],
+      },
+    ],
+  ]);
   expect(store.unrated(["mara"], 4, 9)).toEqual([]);
+
+  // A small one is only counted.
+  for (let i = 0; i < 3; i += 1) await say("mara", "Tea.");
+  pass();
+  replies.push({ stories: [story("Mara after tea", [1])] });
+  await lookBack(deps, "mara");
+  replies.push({ ...answers, body: 0, stake: 0, rare: 0, tell: 0 });
+  await rate(deps, store.unrated(["mara"], 4, 9)[0]);
+  expect(store.stories("mara", 1)[0]).not.toHaveProperty("page");
+  expect(pages).toHaveLength(1);
 });
 
 it("tries again later what failed, and goes on with the rest", async () => {

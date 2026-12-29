@@ -15,12 +15,16 @@ export interface Line {
   /** Sim time. */
   readonly at: number;
   readonly own: boolean;
+  /** Who said it, and the name they went by. */
+  readonly sender: string;
+  readonly senderName: string;
   /** Who said it and what was heard, as the model reads it. */
   readonly text: string;
   readonly medium: Medium;
   /** Said to more people than could be talking together. */
   readonly crowd: boolean;
-  /** Where, face to face. */
+  /** Where, face to face: its id, and its name. */
+  readonly placeId?: string;
   readonly place?: string;
   /** The others who heard it, by name; nobody listed for a crowd. */
   readonly company: readonly string[];

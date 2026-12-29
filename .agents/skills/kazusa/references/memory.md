@@ -21,8 +21,7 @@ others know goes in each of their own wikis.
 - **One memory: the wiki.** A character's memory is their personal wiki plus
   `MEMORY.md`. Days are wiki pages too. There is no second memory system
   (memory-core, `memory/` diaries, vector store as truth). Stories (§7.8) are
-  being tried beside it, unread by characters; whether they take its place is
-  still to be decided.
+  wiki pages too, kept so far only for the characters a world names.
 - **Markdown is the only source of truth.** The search index is a cache in
   `.state/`, rebuilt from file hashes. Deleting it is always safe.
 - **Knowledge is graded, not binary.** What a character knows about a world page
@@ -52,6 +51,7 @@ others know goes in each of their own wikis.
 | Guesses what others think of them, and is often wrong                            | **What they think of me** on every people page: a guess with a certainty word, never a mirror of their own view (§3.5).                   |
 | Writes down what would hurt to forget: a promise, someone new, a change of heart | `remember`, in the moment; small talk is left to sleep.                                                                                   |
 | Sleeps on it: keeps the gist, revises opinions, dreams                           | **Sleep consolidation**: the turn that goes to bed goes over the day: rewrites views, adds notes, writes the day page and a dream (§7.5). |
+| Remembers the big days, and what they keep telling                               | **Stories**: pages of what happened to them, that come to mind by how strong they were and how often they were recalled (§7.8).           |
 | Forgets details, keeps a general sense                                           | Notes per page are capped; sleep folds the oldest into the page's current view.                                                           |
 | Always has family, friends and home in mind; a café seen once fades              | **People you know** and **Places you know**, ranked by familiarity: recency and frequency over sim time (§7.7).                           |
 | Woken at 3 am, sleeps badly                                                      | What they had gone over by then is kept; back in bed the same night, the day is not gone over again (§7.5).                               |
@@ -93,8 +93,10 @@ workspaces/<agent_id>/                PERSONAL (the character's mind)
 ├── MEMORY.md                         always loaded: who I am lately, goals, plans
 ├── .start/                           both as before their first night, for publishing
 └── wiki/
-    ├── characters/<id>.md            people (same id as the world page)
+    ├── characters/<id>.md            people (same id as the world page; a visitor's is
+    │                                 their id without `guest:`, kept in `peer_id`)
     ├── concepts/<id>.md              places and views on world concepts, or their own
+    ├── stories/<date>-<about>.md     what happened to them, one page each (§7.8)
     └── days/<YYYY-MM-DD>.md          one per sim day, written in sleep
 
 .state/kazusa/memory-vectors.sqlite   embeddings (cache, rebuildable)
@@ -751,7 +753,8 @@ prefetch runs before Location's whereabouts so the two can exclude each other.
 
 **Familiarity** (`familiarity.ts`, keyed store `familiarity`, one record per
 character) is how much they have to do with each person and place. A _use_ is
-something they did, never something they were shown, which would feed itself:
+something they did, never something they were shown, which would feed itself (a
+story is the exception, §7.8):
 
 - a message: every recipient uses the sender, and in a chat of six or fewer the
   sender uses each member (`usesOfMessage`, from Messaging's events);
@@ -789,9 +792,12 @@ query or an ineligible candidate.
 promise, someone new, or something that changes how they see someone; a person
 it doesn't know yet gets a page. At night, sleep (§7.5) rewrites views, guesses
 and threads from the day's records, and once a page passes
-`memory.sleep.notesPerPage` folds the oldest notes into the view. So when a page
-comes up in front of them or by name, they see every retained note with its
-source; otherwise the notes the moment reached and today's (§7.2 step 4).
+`memory.sleep.notesPerPage` folds the oldest notes into the view. A visitor
+(`guest:<id>`) they were written to by gets a person's page like anyone else,
+found by the name that visitor goes by now (`visitorNamed`); they are never in
+People you know, since nobody can go and look for them. So when a page comes up
+in front of them or by name, they see every retained note with its source;
+otherwise the notes the moment reached and today's (§7.2 step 4).
 
 **Checking it**: the 104 cases in `fixtures/cases.ts` run with the unit tests
 (keywords) and need real embeddings for the `semantic` ones. A change to
@@ -801,13 +807,13 @@ familiar, and from a stranger, which should bring up nothing about the stranger.
 `world_audit` checks the seeding: `knowNobody` empty, one society in
 `socialGroups`.
 
-### 7.8 Stories, kept beside it (`src/stories/`)
+### 7.8 Stories (`src/stories/`, `memory/story-page.ts`)
 
-A second way to remember, built to be compared with the one above before anyone
-relies on it. **It is silent**: it changes no file, prompt, tool or turn, and a
-character never sees any of it. `stories.characters` names whose stories are
-kept (ids, or `everyone`); it is empty by default, and then no database is
-opened, no timer runs and no model is asked.
+What happened to a character is kept as pages of their own wiki, which come to
+mind like the rest. `stories.characters` names whose stories are kept (ids, or
+`everyone`); it is empty by default, and then no database is opened, no timer
+runs and no model is asked. So the two can be compared side by side: characters
+who are named, and those who aren't.
 
 **Looking back.** Each line someone said, saw or heard is set aside for them in
 `<stateDir>/kazusa/stories.sqlite`. Once `lookAfterChars` (18,000) of new ones
@@ -839,11 +845,37 @@ is) and code adds them up:
 
 A story whose questions got no usable answer four times is kept without a
 strength. The weights were fitted on 200 stories from a saved world and agree
-with one reader's own marks on 22 of them at 0.72 (correlation). Strength
-doesn't fade yet, and nothing links, strengthens or concludes from stories yet.
+with one reader's own marks on 22 of them at 0.72 (correlation).
+
+**The page.** One of at least `pageFrom` (40) becomes
+`wiki/stories/<date>-<about>.md`, told as they'd tell it, with `date`,
+`strength`, how it ended as its `summary`, and who and what is in it as links
+and `touched`. Anyone the telling names who has no page of theirs gets one, with
+the story as its first note, visitors included. Weaker ones are only counted. In
+the lab week that is about 5 pages a day for the busiest two characters and
+under 1 for a calm one. Sleep never rewrites a story, and none is published.
+
+**How easily it is recalled** (`storyActivation`), on the scale of familiarity
+(§7.7): what happened counts as many uses as it was strong, and each time it
+came to mind since as one more, one a day at most; all fade with sim time.
+
+`ln( 10^(0.5·(strength − 15)/25) · hours^−0.5 + Σ hours since each recall^−0.5 )`
+
+So 25 points more last ten times as long. A recall is a story shown in a real
+turn, or found with `recall`; a look at the prompt counts for nothing.
+
+**Which comes to mind** (`STORY` in `retrieve.ts`, the one place to tune it):
+
+`cosine + 0.05·shared words + 0.03·activation + 0.03 if someone in it is there`
+
+A story has to be about the moment (0.38 before the rest is added), however big
+it was. With no vectors, words stand in for the cosine: two at least and 40% of
+those searched for, or the only one. At most `MAX_STORIES` (2) from 0.45 up are
+shown, whole. Stories never take the places of other pages: they are left out of
+the keyword, semantic and link signals and ranked among themselves.
 
 **Comparing**: `GET /kazusa/memory/stories?agent=` (who may manage the world)
-gives someone's stories, newest first, with their answers and strength;
+gives someone's stories, newest first, with their answers, strength and page;
 `GET /kazusa/memory/runs?agent=` gives what sleep wrote for the same days.
 
 **What the lab showed** (saved days, Gemma 4 31B): with the lines cut in the
@@ -853,6 +885,16 @@ over. The wording and the JSON asked for in words have changed since and are not
 yet measured. Of 29 memories checked against the lines, 19 were right, 6 had
 small errors, 1 was wrong and 3 told a visitor's rumour as fact, which `telling`
 now asks to name as a claim.
+
+**What recall showed** (no model asked): 63 pages from the lab week, 22
+questions about the big ones in other words, matched by words alone. The right
+story came to mind for 21 the next day and 20 a month on, and on 2 of 120
+unrelated moments some story did. With real vectors (90 of each character's own
+dated notes standing in for stories) one showed on 41 of 180 ordinary moments,
+prompts stayed as long, and 36 of 1,184 other entries made room. Over twelve
+days, counting recalls didn't let a few take over: the most shown one had 13, 27
+and 35% of the showings, against 15, 27 and 34% uncounted. No model has yet
+answered a turn with stories in it.
 
 **Cost**: with everyone's stories kept, a saved day of 171 characters and 49,800
 messages gave 518 looks of about 21,500 characters each. Setting 200 messages
@@ -942,3 +984,7 @@ note format.
   long something will be remembered is a hard question for a small model. Six
   things it can see in the lines are not, and their weights can be fitted again
   without asking it anything.
+- **Stories are pages, not a store beside the wiki** (2026-12-28): they are
+  linked, searched, shown and edited like everything else a character knows. How
+  strong one was and how often it was recalled only rank it among what fits the
+  moment, in code, so it can be tuned without writing any page again.

@@ -553,6 +553,20 @@ describe("readRelease", () => {
     );
   });
 
+  it("never sends a story, or the page it made of who was in it", () => {
+    put("workspaces/ana/wiki/stories/2027-01-02-a-bet.md", "A secret bet.\n");
+    put(
+      "workspaces/ana/wiki/characters/discord-1.md",
+      '---\nname: "Visitor"\nlearned: "seen it"\npeer_id: "guest:discord-1"\n---\n\n# Visitor\n',
+    );
+    for (const current of [false, true])
+      expect(
+        readRelease(world, { current }).files.filter(({ path }) =>
+          /stories|discord/.test(path),
+        ),
+      ).toEqual([]);
+  });
+
   it("leaves out whoever's transcript can't be read", () => {
     put(".state/agents/ana/agent/openclaw-agent.sqlite", "broken".repeat(1000));
     expect(readRelease(world).lived).toEqual(["ana"]);

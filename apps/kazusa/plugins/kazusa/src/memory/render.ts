@@ -1,3 +1,4 @@
+import { isGuest } from "../identity.ts";
 import { DEPTHS } from "./knowledge.ts";
 import { PASSAGE_FLOOR, type Entity, type Signal } from "./retrieve.ts";
 import { plainLinks, type Note, type Page } from "./page.ts";
@@ -20,6 +21,8 @@ const shortDate = (date: string): string => {
 
 const label = (entity: Entity): string => {
   const page = (entity.personal ?? entity.world)!;
+  if (page.kind === "story")
+    return page.date ? `${page.name} (${shortDate(page.date)})` : page.name;
   const name = entity.world?.name ?? page.name;
   const id = page.personId ?? entity.world?.personId ?? entity.id;
   return `${name} \`${id}\``;
@@ -322,6 +325,13 @@ export function inFocus(
         )
         .map((part) => part.text),
     );
+  // Something that happened to them, as they tell it: only what comes to mind
+  // easily enough (`STORY`), or was named.
+  if (
+    entity.personal?.kind === "story" &&
+    (front || (entity.recalled ?? 0) >= PASSAGE_FLOOR)
+  )
+    return new Set(parts.map((part) => part.text));
   // The newest notes a cue reached: by day 7 a friend's entry showed a dozen.
   const notes = new Set(
     parts
@@ -378,6 +388,9 @@ export { PASSAGE_FLOOR };
  */
 export const MAX_PASSAGES = 3;
 
+/** Stories a turn shows at most. */
+export const MAX_STORIES = 2;
+
 /** The name a page goes by, for `recall` on it. */
 export const entityName = (entity: Entity): string =>
   (entity.world ?? entity.personal)!.name;
@@ -407,6 +420,7 @@ export function renderOnYourMind(
   // showed five and a half whole days, each with its dream.
   let recentDayLeft = 1;
   let olderDayLeft = 1;
+  let storiesLeft = MAX_STORIES;
   for (const entity of entities) {
     if (options.focus && entity.personal?.kind === "day") {
       if (isRecentDay(entity, options.focus)) {
@@ -417,6 +431,8 @@ export function renderOnYourMind(
         olderDayLeft -= 1;
       }
     }
+    const isStory = entity.personal?.kind === "story";
+    if (options.focus && isStory && storiesLeft <= 0) continue;
     const shown = options.focus
       ? inFocus(entity, options.nameOf, options.focus)
       : undefined;
@@ -424,7 +440,7 @@ export function renderOnYourMind(
     // The passage the moment is most about, as it was cut: not for a day's
     // page, which shows whole, nor one already shown.
     const passage =
-      shown && passagesLeft > 0 && entity.personal?.kind !== "day"
+      shown && passagesLeft > 0 && !isStory && entity.personal?.kind !== "day"
         ? (entity.passages ?? [])
             .filter((candidate) => candidate.score >= PASSAGE_FLOOR)
             .map((candidate) =>
@@ -452,6 +468,7 @@ export function renderOnYourMind(
     ids.push(entity.id);
     remaining -= tokens;
     if (passage) passagesLeft -= 1;
+    if (isStory) storiesLeft -= 1;
   }
   return { text: parts.join("\n"), ids };
 }
@@ -473,6 +490,8 @@ export function renderRoster(
     .filter(
       (page) =>
         page.kind === "person" &&
+        // A visitor is known when they speak, but is nobody to go and find.
+        !isGuest(page.personId ?? page.id) &&
         !exclude.has(page.id) &&
         !(page.personId !== undefined && exclude.has(page.personId)),
     )

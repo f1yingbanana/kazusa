@@ -279,9 +279,10 @@ All are plain files, no links or programs. What comes in from a registry is held
 to these rules, but to none of its `limits`: once it lowered one, worlds it had
 taken before would stop working.
 
-**Never**, whatever the table says: diaries (`wiki/days/`), `shared/stats.json`,
-databases and `openclaw.json`. `shared/memory-vectors.sqlite` is the one
-database that may, since it only saves embedding the pages again.
+**Never**, whatever the table says: diaries (`wiki/days/`), stories
+(`wiki/stories/`), `shared/stats.json`, databases and `openclaw.json`.
+`shared/memory-vectors.sqlite` is the one database that may, since it only saves
+embedding the pages again.
 
 Pictures go out as only the parts of their files that draw them
 (`src/world/plain-picture.ts`): where a photo was taken or the words an image
