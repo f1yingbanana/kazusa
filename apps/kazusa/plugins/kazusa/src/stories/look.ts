@@ -418,6 +418,9 @@ async function read(
       ...(found ?? { notes: [], stories: [] }),
       ...(last ? { stay: last } : {}),
     });
+    // The next is waited for, and longer each time: it may be the model.
+    if (!found)
+      throw new Unreadable(`${lines.length} lines let go, no usable answer`);
     return;
   }
 }
@@ -428,7 +431,10 @@ const isStrong = (
   { strength = 0, answers }: Pick<Story, "strength" | "answers">,
 ): boolean => strength >= config.pageFrom && (answers?.part ?? 0) >= OWN_PART;
 
-/** Judges every story that got notes, as a whole. */
+/**
+ * Judges every story that got notes, as a whole. One that gets no usable answer
+ * is asked about alone, and then stays as it was judged before.
+ */
 async function judge(
   deps: LookDeps,
   agentId: string,
@@ -440,18 +446,25 @@ async function judge(
     .map((story) => ({ story, notes: store.notes(story.n) }));
   if (!stories.length) return;
   const rubric = await deps.rubric(agentId);
-  for (const some of together(stories)) {
+  const answersOn = async (some: typeof stories) => {
     const { batch, version } = questionsAbout(
       some,
       deps.nameOf(agentId),
       rubric,
     );
     const said = await deps.decide(agentId, batch, version, signal);
-    const judged = said ? judgedIn(said, some.length) : [];
-    for (const [i, { story }] of some.entries()) {
-      const answers = judged[i];
+    return said ? judgedIn(said, some.length) : [];
+  };
+  let unjudged = 0;
+  for (const some of together(stories)) {
+    const judged = await answersOn(some);
+    for (const [i, one] of some.entries()) {
+      const { story } = one;
+      const answers =
+        judged[i] ??
+        (some.length > 1 ? (await answersOn([one]))[0] : undefined);
       if (!answers) {
-        // As it was judged before.
+        unjudged += 1;
         store.next(story.n, isStrong(deps, story) ? "write" : undefined);
         continue;
       }
@@ -464,6 +477,8 @@ async function judge(
       store.judged(story.n, now, isStrong(deps, now) ? "write" : undefined);
     }
   }
+  if (unjudged)
+    throw new Unreadable(`${unjudged} stories got no usable judgment`);
 }
 
 /** Tells what is new of a story. */
@@ -472,7 +487,7 @@ async function write(
   story: Story,
   signal?: AbortSignal,
 ): Promise<void> {
-  const { store, config } = deps;
+  const { store } = deps;
   const { n, agentId, sections } = story;
   const fresh = store.notes(n).filter(({ told }) => !told);
   const others = new Map(
@@ -481,11 +496,11 @@ async function write(
   // A moment of two stories is told once: in the one that has a page, else in
   // the first that gets one.
   const tellsIt = (other: number): boolean => {
-    const { page, strength = 0 } = others.get(other) ?? {};
-    if (other === n) return false;
+    const its = others.get(other);
+    if (!its || other === n) return false;
     return story.page
-      ? page !== undefined && other < n
-      : page !== undefined || (strength >= config.pageFrom && other < n);
+      ? its.page !== undefined && other < n
+      : its.page !== undefined || (isStrong(deps, its) && other < n);
   };
   const blocks = store
     .blocks(

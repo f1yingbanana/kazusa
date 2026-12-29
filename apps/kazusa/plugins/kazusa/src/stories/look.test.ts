@@ -507,6 +507,29 @@ describe("looking back", () => {
     expect(prompts.at(-1)).toContain("you: boat 0");
   });
 
+  it("tells a moment itself that another story has but will never tell", async () => {
+    const { deps, replies, verdicts, pages, lived } = world();
+    await lived("both");
+    replies.push(
+      look(
+        notes(
+          "Tobi climbed.",
+          "Tobi fell.",
+          "I clapped.",
+          "I fell.",
+          "I ran.",
+          "I hid.",
+        ),
+        goes("N1", "1-3", "Tobi's crane"),
+        goes("N2", "4-6", "My fall"),
+      ),
+      "All of it.",
+    );
+    verdicts.push([big({ part: 1 }), big()]);
+    await lookBack(deps, "mara");
+    expect(pages).toMatchObject([{ title: "My fall" }]);
+  });
+
   it("gives a big story of other people's no page", async () => {
     const { deps, store, replies, verdicts, pages, lived } = world();
     await lived("crane");
@@ -539,6 +562,24 @@ describe("looking back", () => {
     expect(store.stories("mara", 99).map(({ strength }) => strength)).toEqual(
       Array(9).fill(10),
     );
+  });
+
+  it("asks about each story alone where an answer about several can't be used", async () => {
+    const { deps, store, replies, batches, verdicts, lived } = world();
+    await lived("busy");
+    replies.push(
+      look(
+        notes(...Array.from({ length: 6 }, (_, i) => `Turn ${i}.`)),
+        goes("N1", "1-3", "One"),
+        goes("N2", "4-6", "Two"),
+      ),
+    );
+    verdicts.push(undefined, [small], [small]);
+    await lookBack(deps, "mara");
+    expect(batches).toHaveLength(3);
+    expect(store.stories("mara", 9).map(({ strength }) => strength)).toEqual([
+      10, 10,
+    ]);
   });
 
   it("asks no one about a day they only watched", async () => {
@@ -671,7 +712,8 @@ describe("looking back", () => {
     // The rest is next, and one small enough is given up on.
     expect(due(deps)).toEqual(["mara"]);
     replies.push(no, no, no);
-    await lookBack(deps, "mara");
+    // It says so, so that a model which never answers is asked less and less.
+    await expect(lookBack(deps, "mara")).rejects.toThrow("12 lines let go");
     expect(store.lines("mara", 9_999)).toEqual([]);
     expect(replies).toEqual([]);
   });
@@ -813,7 +855,7 @@ describe("looking back", () => {
       ),
     );
     verdicts.push(undefined);
-    await lookBack(deps, "mara");
+    await expect(lookBack(deps, "mara")).rejects.toThrow("no usable judgment");
     expect(due(deps)).toEqual([]);
     expect(store.stories("mara", 9)[0]).not.toHaveProperty("strength");
     await lived("more");

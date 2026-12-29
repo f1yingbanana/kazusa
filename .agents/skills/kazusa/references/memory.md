@@ -836,8 +836,10 @@ kept with each story, and when is read from the times of its notes; nothing is
 only in memory. A telling is kept before the page is written, so a page is never
 begun twice. A test stops it at every call and every write of two days and comes
 to the same stories, pages and people, asking again only what was on its way. An
-answer that can't be read is asked for three times and then let be; when a model
-can't be reached, nothing changes and it is tried later, less and less often.
+answer that can't be read is asked for three times and then let be, with a line
+in the log and a longer wait each time before the next look, so a model that
+only talks nonsense isn't paid for all day; when a model can't be reached,
+nothing changes and it is tried later, less and less often.
 
 - A line is set aside ten sim minutes after it was said, if they took it in
   (read, for a text), cut to 150 characters. A text read later than that is
@@ -943,8 +945,8 @@ gives someone's stories, the last to move first, with their answers, strength
 and page; `GET /kazusa/memory/runs?agent=` gives what sleep wrote for the same
 days.
 
-The two parts that follow are from before the decision model judged, when the
-chat model scored each story in a call of its own.
+The part that follows is from before the decision model judged, when the chat
+model scored each story in a call of its own.
 
 **What the lab showed** (one character's two busiest saved days, Gemma 4 31B,
 five runs over the same notes): 31 to 35 stories a run, 4 to 7 of them pages.
@@ -956,16 +958,16 @@ has a page in some and not in others. Nine people's pages over those days: 15
 updates, 11 of them "a little new"; one took a shout of victory for a fact,
 which `notes` now warns of.
 
-**What this code did with the same character** (the busiest day and the night
-before it, two runs, each with notes of its own): 16 stories and 4 pages from
-the day, no event on two pages; a chase after one gold card over seven hours is
-one story of 53 notes that rightly ends without the card. Of the night's three
-biggest moments the takeover is one story with one page (78). **A heist that had
-a page in all five lab runs got none**: those runs shared one set of notes, and
-with new ones it fell into "dodging the guards" and "taking the key", 61 and 59.
-A car crash came to 69. Both are kept, and are scored again if more comes of
-them. So how the notes fall decides more than the lab showed; it is the first
-thing to improve.
+**What this code did with the same character** (her busiest day and the night
+before it, 32 hours, three runs with notes of their own; the first two still
+looked for a second story in each): 25 to 28 calls to the chat model and 13 or
+14 to the decision model, where one question at a time took 259, and about 4
+cents. 16 to 19 stories, 6 to 9 of them pages. Her six biggest moments (a theft,
+a takeover, a chase, a day's hunt for a gold card, a narrow escape, a car crash)
+had a page in all three; the theft had none before. What is still wrong: an
+escape and a failed surprise stayed just under 70 in all three (61 to 67). In
+the last run the chase began in a second story, too weak for a page, so its page
+starts partway, and under the day of an older note that was put in with it.
 
 **What recall showed**, with stories of an earlier version (no model asked): 63
 pages from the lab week, 22 questions about the big ones in other words, matched
@@ -1077,6 +1079,10 @@ note format.
   keep events apart by themselves. A step that then looked for a second story
   made seven cuts in two saved days, and five of them broke up one event: a
   heist, a takeover, a delivery.
+- **One answer a look, and a page once a story pauses** (2026-12-29): notes,
+  stories and titles come in one answer, at most every three hours, and a page
+  is written when nothing more comes of its story. A busy day and night went
+  from 259 calls to 25, and more of the big moments held together.
 - **Stories are made of notes** (2026-12-29): a look that found the stories in
   the lines, joined parts and read unfinished ones again told some events twice
   and gave dull ones pages. Short notes are placed instead, and every story is
