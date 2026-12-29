@@ -469,7 +469,7 @@ export class MemoryIndex {
         weight,
         rows: statement.all(
           match,
-          WORLD_SCOPE,
+          stories ? personalScope(agentId) : WORLD_SCOPE,
           personalScope(agentId),
           stories ? 1 : 0,
           limit,

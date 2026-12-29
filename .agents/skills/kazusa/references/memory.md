@@ -874,15 +874,15 @@ in two or three sentences (20 to 49 words in the lab, for the biggest too).
 **The page.** One of at least `pageFrom` (40) becomes
 `wiki/stories/<date>-<about>-<n>.md`, told in short, then in full, as they'd
 tell it, with `date`, `strength`, how it ended as its `summary`, and who and
-what is in it as links and `touched`. Anyone the telling names who has no page
-of theirs gets one, with the story as its first note, visitors included, known
-also by the short of their name ("ann" for "ann (night courier)"). Each later
-part becomes a section under its day (`## Mar 10: lost it to Hope`); `summary`
-is then how it stands now, `seen` that day, and what people wrote on the page
-stays. `## Linked stories`, on both pages, says what it came out of and led to.
-Weaker ones are only counted. In the lab week that is about 5 pages a day for
-the busiest two characters and under 1 for a calm one. Sleep never rewrites a
-story, and none is published.
+what is in it as links and `touched`. Anyone who speaks in it, is named in the
+telling and has no page of theirs gets one, with the story as its first note,
+visitors included, known also by the short of their name ("ann" for "ann (night
+courier)"). Each later part becomes a section under its day
+(`## Mar 10: lost it to Hope`); `summary` is then how it stands now, `seen` that
+day, and what people wrote on the page stays. `## Linked stories`, on both
+pages, says what it came out of and led to. Weaker ones are only counted. In the
+lab week that is about 5 pages a day for the busiest two characters and under 1
+for a calm one. Sleep never rewrites a story, and none is published.
 
 **How easily it is recalled** (`storyActivation`), on the scale of familiarity
 (§7.7): what happened counts as many uses as it was strong, and each time it

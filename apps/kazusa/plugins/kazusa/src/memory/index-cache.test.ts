@@ -154,6 +154,12 @@ describe("the wiki index's kept answers", () => {
         `agents/ann/wiki/stories/2026-03-08-harbor-${n}.md`,
         `---\nname: Ann at the harbor\ndate: 2026-03-08\n---\n\nHarbor wall, harbor boats, harbor ${n}.\n`,
       );
+    // One in the world's wiki is nobody's own.
+    write(
+      "world/stories/2026-03-08-wall.md",
+      page("Wall", "The harbor wall.", "Harbor wall, harbor wall."),
+    );
+    index.world();
     index.personal("ann");
     index.addVectors(
       index
