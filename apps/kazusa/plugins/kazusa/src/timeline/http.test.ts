@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { JournalEventSchema } from "@kazusa/client";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import {
   readSessionTranscriptCatalogPage,
@@ -594,5 +595,26 @@ describe("withJournalSeq", () => {
       withJournalSeq({ ...event, simTime: event.simTime + 1 }).seq,
     ).toBeGreaterThan(withJournalSeq(event).seq);
     expect(Number.isSafeInteger(withJournalSeq(event).seq)).toBe(true);
+  });
+
+  it("numbers events of any century as the client reads them", () => {
+    for (const year of ["1200", "3000"]) {
+      const at = {
+        ...event,
+        simTime: Date.parse(`${year}-05-20T12:00Z`),
+        kind: "message.sent",
+        payload: {
+          messageId: "m",
+          sequence: 1,
+          senderId: "blaidd",
+          preview: "Hm.",
+        },
+      };
+      const numbered = withJournalSeq(at);
+      expect(JournalEventSchema.safeParse(numbered).error).toBeUndefined();
+      expect(
+        withJournalSeq({ ...at, simTime: at.simTime + 1 }).seq,
+      ).toBeGreaterThan(numbered.seq);
+    }
   });
 });

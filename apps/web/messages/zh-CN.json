@@ -2500,7 +2500,24 @@
         "startsActiveChangeAriaLabel": "更改初始登场角色",
         "startsActiveCount": "{count, plural, other {# 位角色}}",
         "startsActiveDetail": "其余角色保持退场，直到你手动让他们登场。",
-        "startsActiveDescription": "新游戏开始时就会自主生活和交谈的角色。"
+        "startsActiveDescription": "新游戏开始时就会自主生活和交谈的角色。",
+        "startDate": {
+          "label": "开局日期",
+          "kinds": {
+            "today": {
+              "label": "今天",
+              "hint": "日期和时间取自玩家的时钟。"
+            },
+            "year": {
+              "label": "年份",
+              "hint": "月日和时间取自玩家的时钟。"
+            },
+            "date": {
+              "label": "日期",
+              "hint": "时间取自玩家的时钟。"
+            }
+          }
+        }
       }
     },
     "models": {
@@ -3460,8 +3477,7 @@
     "startTimePicker": {
       "date": "日期",
       "time": "时间",
-      "timeOfDay": "一天中的时间",
-      "tooEarly": "请选择 1970 年或之后的日期。"
+      "timeOfDay": "一天中的时间"
     },
     "accessGate": {
       "title": "这个世界是私密的",

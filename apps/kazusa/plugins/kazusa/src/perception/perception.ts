@@ -1761,7 +1761,7 @@ export class Perception {
           const owed = (state.owed ??= {});
           // An older line may come late: the newest is what they owe.
           owed[chat] = Math.max(
-            owed[chat] ?? 0,
+            owed[chat] ?? -Infinity,
             item.burstAt ?? item.timestamp,
           );
         }

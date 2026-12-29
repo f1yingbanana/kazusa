@@ -2500,7 +2500,24 @@
         "startsActiveChangeAriaLabel": "Cambiar quién empieza activo",
         "startsActiveCount": "{count, plural, one {# personaje} other {# personajes}}",
         "startsActiveDetail": "El resto queda inactivo hasta que los actives.",
-        "startsActiveDescription": "Quién vive y habla por su cuenta al empezar una partida nueva."
+        "startsActiveDescription": "Quién vive y habla por su cuenta al empezar una partida nueva.",
+        "startDate": {
+          "label": "Empieza el",
+          "kinds": {
+            "today": {
+              "label": "Hoy",
+              "hint": "La fecha y la hora salen del reloj del jugador."
+            },
+            "year": {
+              "label": "Año",
+              "hint": "El mes, el día y la hora salen del reloj del jugador."
+            },
+            "date": {
+              "label": "Fecha",
+              "hint": "La hora sale del reloj del jugador."
+            }
+          }
+        }
       }
     },
     "models": {
@@ -3460,8 +3477,7 @@
     "startTimePicker": {
       "date": "Fecha",
       "time": "Hora",
-      "timeOfDay": "Hora del día",
-      "tooEarly": "Elige 1970 o después."
+      "timeOfDay": "Hora del día"
     },
     "accessGate": {
       "title": "Este mundo es privado",

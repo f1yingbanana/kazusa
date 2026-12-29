@@ -49,6 +49,8 @@ export type Reflection = z.infer<typeof REFLECT>;
 const ME = new Set(["me", "myself"]);
 /** However they name the day; a date counts too (`reflect`). */
 const TODAY = new Set(["today", "the day", "day", "my day", "tonight"]);
+/** Before any sim time: a world may start long before 1970, below 0. */
+const NEVER = -8_640_000_000_000_000;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
@@ -390,19 +392,19 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
   const lastNight = async (agentId: string): Promise<number> => {
     await settle(agentId);
     return Math.max(
-      (await deps.store.lookup(agentId))?.runs[0]?.at ?? 0,
-      owed.get(agentId)?.at ?? 0,
+      (await deps.store.lookup(agentId))?.runs[0]?.at ?? NEVER,
+      owed.get(agentId)?.at ?? NEVER,
     );
   };
   /** When they last slept on things: a look back awake is no night. */
   const lastSlept = async (agentId: string): Promise<number> => {
     await settle(agentId);
     const slept = (run: SleepRun | undefined) =>
-      run && !run.review ? run.at : 0;
+      run && !run.review ? run.at : NEVER;
     return Math.max(
       ((await deps.store.lookup(agentId))?.runs ?? []).find(
         (run) => !run.review,
-      )?.at ?? 0,
+      )?.at ?? NEVER,
       slept(owed.get(agentId)),
     );
   };

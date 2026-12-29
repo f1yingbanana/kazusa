@@ -682,8 +682,11 @@ export default definePluginEntry({
       handBack: createHandBack({
         messageLog: (window) => messaging.messageLog(window),
         nameOf: (id) => characterName(api, getConfig(), id).catch(() => id),
-        movedSince: async (id, since) =>
-          ((await location.record(id))?.since ?? 0) > since,
+        movedSince: async (id, since) => {
+          // 0: at home since nobody knows when.
+          const at = (await location.record(id))?.since;
+          return !!at && at > since;
+        },
         idleWake: (id) => perception.idleWake(id),
         lookBack: (id, lines) => memory.sleep.lookBack(id, lines),
       }),

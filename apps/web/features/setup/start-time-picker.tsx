@@ -9,16 +9,22 @@ import { MonthCalendar } from "@/ui/month-calendar";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
-/** This moment on the viewer's own clock, as a world's start is written. */
-export function startNow(now = new Date()): string {
-  const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
-  return `${date.map(pad).join("-")}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+/**
+ * This moment on the viewer's own clock, as a world's start is written: on
+ * `day`, the date or only the year its creator chose, when there is one.
+ */
+export function startNow(day?: string, now = new Date()): string {
+  const time = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  if (day && day.length > 4) return `${day}T${time}`;
+  const year = day ? Number(day) : now.getFullYear();
+  const month = now.getMonth() + 1;
+  // February 29 only comes in some years.
+  const last = new Date(0);
+  // `Date.UTC` reads the years 0 to 99 as the 1900s.
+  last.setUTCFullYear(year, month, 0);
+  const years = String(year).padStart(4, "0");
+  return `${years}-${pad(month)}-${pad(Math.min(now.getDate(), last.getUTCDate()))}T${time}`;
 }
-
-/** Characters can't be told of anything at or before this moment. */
-const EPOCH = "1970-01-01T00:00";
-
-export const canStartAt = (value: string) => value > EPOCH;
 
 /** When a new world's time begins, as `YYYY-MM-DDTHH:mm` on its own clock. */
 export function StartTimePicker({
@@ -36,12 +42,7 @@ export function StartTimePicker({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-7">
       <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
-        <DateField
-          label={t("date")}
-          value={date}
-          onValueChange={setDate}
-          error={canStartAt(value) ? undefined : t("tooEarly")}
-        />
+        <DateField label={t("date")} value={date} onValueChange={setDate} />
         <TimeField label={t("time")} value={time} onValueChange={setTime} />
       </div>
       <div className="flex flex-col gap-3 sm:grid sm:min-h-0 sm:flex-1 sm:grid-cols-[minmax(0,1fr)_21rem] sm:gap-4">
@@ -58,7 +59,6 @@ export function StartTimePicker({
         <MonthCalendar
           value={date}
           onValueChange={setDate}
-          min={EPOCH.slice(0, 10)}
           className="rounded-[1.25rem] p-3 inset-ring inset-ring-ui-line/70"
         />
       </div>

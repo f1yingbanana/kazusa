@@ -2500,7 +2500,24 @@
         "startsActiveChangeAriaLabel": "시작 시 활성 캐릭터 변경",
         "startsActiveCount": "{count, plural, other {캐릭터 #명}}",
         "startsActiveDetail": "나머지 캐릭터는 직접 활성화하기 전까지 비활성 상태로 유지됩니다.",
-        "startsActiveDescription": "새 게임 시작과 동시에 스스로 살아가고 대화할 캐릭터들입니다."
+        "startsActiveDescription": "새 게임 시작과 동시에 스스로 살아가고 대화할 캐릭터들입니다.",
+        "startDate": {
+          "label": "시작 날짜",
+          "kinds": {
+            "today": {
+              "label": "오늘",
+              "hint": "날짜와 시간은 플레이어의 시계를 따릅니다."
+            },
+            "year": {
+              "label": "연도",
+              "hint": "월일과 시간은 플레이어의 시계를 따릅니다."
+            },
+            "date": {
+              "label": "날짜",
+              "hint": "시간은 플레이어의 시계를 따릅니다."
+            }
+          }
+        }
       }
     },
     "models": {
@@ -3460,8 +3477,7 @@
     "startTimePicker": {
       "date": "날짜",
       "time": "시간",
-      "timeOfDay": "하루 중 시간",
-      "tooEarly": "1970년 이후로 선택하세요."
+      "timeOfDay": "하루 중 시간"
     },
     "accessGate": {
       "title": "비공개 월드입니다",

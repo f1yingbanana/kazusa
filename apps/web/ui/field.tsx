@@ -400,36 +400,43 @@ export function InlineNumber({
 }
 
 const SEGMENTS =
-  "inline-flex h-9 items-center rounded-[0.875rem] bg-ui-ground px-2.5 text-sm font-bold text-ui-ink tabular-nums inset-ring inset-ring-ui-line focus-within:inset-ring-2 focus-within:inset-ring-ui-primary data-disabled:opacity-60 in-data-invalid:inset-ring-ui-danger";
+  "inline-flex h-10 items-center rounded-[0.875rem] bg-ui-ground px-2.5 text-sm font-bold text-ui-ink tabular-nums inset-ring inset-ring-ui-line focus-within:inset-ring-2 focus-within:inset-ring-ui-primary data-disabled:opacity-60";
 const SEGMENT =
-  "w-[2ch] rounded-[0.3rem] bg-transparent text-center whitespace-pre outline-none focus:bg-ui-primary focus:text-ui-on-primary data-empty:text-ui-soft data-[type=literal]:w-auto data-[type=year]:w-[4ch]";
+  "-mx-0.5 box-content w-[2ch] rounded-[0.3rem] bg-transparent px-0.5 text-center whitespace-pre outline-none selection:bg-transparent focus:bg-ui-primary focus:text-ui-on-primary data-empty:text-ui-soft data-[type=literal]:mx-0 data-[type=literal]:w-auto data-[type=literal]:px-0 data-[type=year]:w-[4ch]";
 
 /** A date (`YYYY-MM-DD`), typed a part at a time in the language's own order. */
 export function DateField({
   label,
+  labelHidden = false,
   value,
   onValueChange,
-  error,
+  disabled,
+  yearOnly = false,
 }: {
   label: string;
+  /** For a row whose title already says what this is. */
+  labelHidden?: boolean;
   value: string | null;
   onValueChange: (value: string | null) => void;
-  /** Drawn under the field without moving what is around it: leave it a line. */
-  error?: string | undefined;
+  disabled?: boolean;
+  /** Shows the year alone; the month and day of `value` stay as they are. */
+  yearOnly?: boolean;
 }) {
   return (
-    <Field
-      invalid={error ? true : undefined}
-      className="relative flex items-center gap-2.5"
-    >
-      <FieldLabel className="text-sm font-bold">{label}</FieldLabel>
+    <Field disabled={disabled} className="flex items-center gap-2.5">
+      <FieldLabel className={labelHidden ? "sr-only" : "text-sm font-bold"}>
+        {label}
+      </FieldLabel>
       <DateInput
         value={value}
         onValueChange={(next) => onValueChange(next)}
         className={SEGMENTS}
       >
         {({ segments }) =>
-          segments.map((segment) => (
+          (yearOnly
+            ? segments.filter(({ type }) => type === "year")
+            : segments
+          ).map((segment) => (
             <DateInputSegment
               key={segment.key}
               segment={segment}
@@ -438,11 +445,6 @@ export function DateField({
           ))
         }
       </DateInput>
-      {error ? (
-        <FieldError className="absolute inset-s-1/2 top-full mt-1 -translate-x-1/2 text-xs whitespace-nowrap text-ui-danger rtl:translate-x-1/2">
-          {error}
-        </FieldError>
-      ) : null}
     </Field>
   );
 }

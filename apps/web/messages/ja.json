@@ -2500,7 +2500,24 @@
         "startsActiveChangeAriaLabel": "開始時にアクティブなキャラクターを変更",
         "startsActiveCount": "{count, plural, other {#人のキャラクター}}",
         "startsActiveDetail": "それ以外のキャラクターはアクティブにするまで停止したままになります。",
-        "startsActiveDescription": "新しいゲームが始まったときに自律して生活・会話するキャラクターです。"
+        "startsActiveDescription": "新しいゲームが始まったときに自律して生活・会話するキャラクターです。",
+        "startDate": {
+          "label": "開始日",
+          "kinds": {
+            "today": {
+              "label": "今日",
+              "hint": "日付と時刻はプレイヤーの時計に合わせます。"
+            },
+            "year": {
+              "label": "年",
+              "hint": "月日と時刻はプレイヤーの時計に合わせます。"
+            },
+            "date": {
+              "label": "日付",
+              "hint": "時刻はプレイヤーの時計に合わせます。"
+            }
+          }
+        }
       }
     },
     "models": {
@@ -3460,8 +3477,7 @@
     "startTimePicker": {
       "date": "日付",
       "time": "時刻",
-      "timeOfDay": "時間帯",
-      "tooEarly": "1970年以降を選んでください。"
+      "timeOfDay": "時間帯"
     },
     "accessGate": {
       "title": "このワールドは非公開です",

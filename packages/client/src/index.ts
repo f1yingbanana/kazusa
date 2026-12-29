@@ -644,6 +644,16 @@ export const WorldPluginsSchema = z.object({
     .optional(),
 });
 
+/**
+ * The day a new game starts on: a date (`2031-04-08`), or only its year
+ * (`2031`), which leaves the day to the player's own calendar. Never the time:
+ * that is always the player's.
+ */
+export const StartDateSchema = z.union([
+  z.string().regex(/^\d{4}$/),
+  z.iso.date(),
+]);
+
 export const WorldPackageSchema = z.looseObject({
   /** Npm's name: a lowercase slug, and the world's lasting identity. */
   name: z.string().trim().min(1),
@@ -700,6 +710,8 @@ export const WorldPackageSchema = z.looseObject({
      * another, or nobody). Saved as `config.user.defaultCharacter`.
      */
     defaultUserCharacter: z.string().optional(),
+    /** What the setup guide's Time step opens on; absent, the player's today. */
+    defaultStartDate: StartDateSchema.optional().catch(undefined),
     /** Place ids the creator renamed, `{ "old_id": "new_id" }`, for updates. */
     renames: z.record(z.string(), z.string()).optional(),
     /**
@@ -1582,6 +1594,8 @@ export const GeneralSettingsSchema = z.object({
   defaultGroups: z.array(z.string()),
   /** Who else starts active in a new game. */
   defaultCharacters: z.array(z.string()),
+  /** The day a new game starts on; `null`, the player's own. */
+  defaultStartDate: StartDateSchema.nullable(),
   /**
    * The world's pictures that exist, each by its version, for `GET
    * /kazusa/general/picture?kind=&v=`: `kazusa.cover` and `kazusa.avatar`.
@@ -2436,8 +2450,11 @@ export type BackdropQuery = z.infer<typeof BackdropQuerySchema>;
 /* ========================================================================== */
 
 const JournalBase = {
-  /** Orders events: sim time first, stable for the same event live and reread. */
-  seq: z.number().int().nonnegative(),
+  /**
+   * Orders events: sim time first, stable for the same event live and reread.
+   * Negative before 1970, and past what `int()` takes centuries from it.
+   */
+  seq: z.number(),
   /** Epoch-ms sim time at the mutation. */
   simTime: z.number(),
   /** Character ids involved (filter key). */

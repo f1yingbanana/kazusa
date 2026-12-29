@@ -161,6 +161,7 @@ vi.mock("@/hooks/use-general", () => ({
       defaultUserCharacter: "sensei",
       defaultGroups: [],
       defaultCharacters: [],
+      defaultStartDate: null,
       pictures: mocks.pictures,
     },
     error: undefined,
@@ -786,6 +787,73 @@ describe("GeneralSettings and ContextSettings", () => {
     });
     expect(result.ok).toBe(true);
     expect(mocks.saveGeneral).toHaveBeenCalledWith({ language: "zh-Hans" });
+  });
+
+  it("lets an agent choose the day new games start on, or its year alone", async () => {
+    mocks.saveGeneral.mockResolvedValue(undefined);
+    render(wrapSWR(createElement(GeneralSettings)));
+
+    const byDate = await agent.act({
+      steps: [
+        { ref: "Starts on", action: "setValue", args: ["date"] },
+        { ref: "Date", action: "setValue", args: ["2031-04-08"] },
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(byDate.error).toBeUndefined();
+    expect(mocks.saveGeneral).toHaveBeenLastCalledWith({
+      defaultStartDate: "2031-04-08",
+    });
+
+    const byYear = await agent.act({
+      steps: [
+        { ref: "Starts on", action: "setValue", args: ["year"] },
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(byYear.error).toBeUndefined();
+    expect(mocks.saveGeneral).toHaveBeenLastCalledWith({
+      defaultStartDate: "2031",
+    });
+  });
+
+  it("takes a start date in any year", async () => {
+    mocks.saveGeneral.mockResolvedValue(undefined);
+    render(wrapSWR(createElement(GeneralSettings)));
+    await agent.act({
+      steps: [
+        { ref: "Starts on", action: "setValue", args: ["date"] },
+        { ref: "Date", action: "setValue", args: ["1200-12-24"] },
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(mocks.saveGeneral).toHaveBeenCalledWith({
+      defaultStartDate: "1200-12-24",
+    });
+  });
+
+  it("keeps the day picked while looking at the other kinds", async () => {
+    mocks.saveGeneral.mockResolvedValue(undefined);
+    render(wrapSWR(createElement(GeneralSettings)));
+    const pick = (kind: string) => ({
+      ref: "Starts on",
+      action: "setValue",
+      args: [kind],
+    });
+    const result = await agent.act({
+      steps: [
+        pick("date"),
+        { ref: "Date", action: "setValue", args: ["1200-05-03"] },
+        pick("year"),
+        pick("today"),
+        pick("date"),
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(result.error).toBeUndefined();
+    expect(mocks.saveGeneral).toHaveBeenLastCalledWith({
+      defaultStartDate: "1200-05-03",
+    });
   });
 
   it("shows the world's cover and takes a display picture dropped in", async () => {

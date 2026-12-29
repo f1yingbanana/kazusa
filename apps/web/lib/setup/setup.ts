@@ -203,11 +203,6 @@ export const SetupRequestSchema = z.object({
 });
 export type SetupRequest = z.infer<typeof SetupRequestSchema>;
 
-/** A world's own `clock.startAt`, as the wall clock the guide picks from. */
-const WorldStartSchema = z
-  .object({ clock: z.object({ startAt: z.iso.datetime() }) })
-  .transform(({ clock }) => new Date(clock.startAt).toISOString().slice(0, 16));
-
 export interface CharacterGroup {
   readonly name: string;
   readonly ids: readonly string[];
@@ -252,8 +247,8 @@ export interface WorldOption {
   readonly defaultCast: readonly string[];
   /** The template's `defaultUserCharacter`, when it is one of `characters`. */
   readonly defaultUserCharacter?: string;
-  /** When its creator starts it (`config.clock.startAt`), as `startAt` above. */
-  readonly startAt?: string;
+  /** The template's `defaultStartDate`: a date, or only its year. */
+  readonly startDate?: string;
 }
 
 /** A world on offer: `scripts/world.mjs list` gives one per source. */
@@ -658,7 +653,7 @@ export function createSetup(
     if (systemAgent && !defaultCast.includes(systemAgent))
       defaultCast.push(systemAgent);
     const playAs = world.kazusa.defaultUserCharacter?.trim();
-    const startAt = WorldStartSchema.safeParse(world.kazusa.config).data;
+    const startDate = world.kazusa.defaultStartDate;
     const files = await Promise.all(
       ["shared", "workspaces"].map(async (folder) =>
         (
@@ -695,7 +690,7 @@ export function createSetup(
       ...(playAs && characters.some(({ id: one }) => one === playAs)
         ? { defaultUserCharacter: playAs }
         : {}),
-      ...(startAt ? { startAt } : {}),
+      ...(startDate ? { startDate } : {}),
     };
   }
 

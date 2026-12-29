@@ -152,11 +152,11 @@ export function TimelineStage() {
 
   const openedSeqRef = useRef<number | null>(null);
   if (openedSeqRef.current === null && !timeline.isLoading) {
-    openedSeqRef.current = timeline.events[0]?.seq ?? 0;
+    openedSeqRef.current = timeline.events[0]?.seq ?? -Infinity;
   }
   const openedSeq = openedSeqRef.current;
 
-  const newest = timeline.events[0]?.seq ?? 0;
+  const newest = timeline.events[0]?.seq ?? -Infinity;
   const unpaused = useMemo(
     () =>
       atTop

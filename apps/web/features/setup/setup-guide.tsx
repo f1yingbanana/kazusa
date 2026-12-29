@@ -23,7 +23,7 @@ import { CastPicker } from "./cast-picker";
 import { CastReveal } from "./cast-reveal";
 import { Intro } from "./intro";
 import { OBSERVER, PlayAsPicker } from "./play-as-picker";
-import { canStartAt, StartTimePicker, startNow } from "./start-time-picker";
+import { StartTimePicker, startNow } from "./start-time-picker";
 import {
   COVER_TRANSITION,
   PickedWorld,
@@ -229,7 +229,8 @@ export function SetupGuide({
   const [worldId, setWorldId] = useState(preset?.id ?? null);
   const [cast, setCast] = useState<ReadonlySet<string>>(new Set());
   const [playAs, setPlayAs] = useState(OBSERVER);
-  const [startAt, setStartAt] = useState(() => startNow());
+  /** The start they picked; until then it is now, on the world's own day. */
+  const [pickedStart, setPickedStart] = useState<string | null>(null);
   // Offered in `models.providers` order (`apps/kazusa/base.json`).
   const [providerId, setProviderId] = useState(status.providers[0]?.id ?? "");
   const provider = status.providers.find(({ id }) => id === providerId);
@@ -252,6 +253,7 @@ export function SetupGuide({
   const downloadAbort = useRef<AbortController | null>(null);
   const downloadProgress = useSetupDownload(downloading);
   const world = worlds.find(({ id }) => id === worldId);
+  const startAt = pickedStart ?? startNow(world?.startDate);
   // One picked already isn't asked about again, unless it can't be downloaded
   // and they'd rather have another.
   const [picking, setPicking] = useState(!preset);
@@ -309,17 +311,13 @@ export function SetupGuide({
 
   const isFirst = stepIndex === 0;
   const isLast = stepIndex === steps.length - 1;
-  const canAdvance =
-    Boolean(world?.downloaded) &&
-    !downloading &&
-    !revealing &&
-    (activeStep !== "time" || canStartAt(startAt));
+  const canAdvance = Boolean(world?.downloaded) && !downloading && !revealing;
 
   const startWorld = async (option: WorldOption) => {
     setWorldId(option.id);
     setCast(new Set(option.defaultCast));
     setPlayAs(option.defaultUserCharacter ?? OBSERVER);
-    setStartAt(option.startAt ?? startNow());
+    setPickedStart(null);
     setWorldError(null);
     if (option.downloaded) return;
     downloadAbort.current?.abort();
@@ -365,7 +363,6 @@ export function SetupGuide({
       setWorldId(ready.id);
       setCast(new Set(ready.defaultCast));
       setPlayAs(ready.defaultUserCharacter ?? OBSERVER);
-      setStartAt(ready.startAt ?? startNow());
     } else setWorldError(body?.error ?? "");
   };
 
@@ -497,7 +494,8 @@ export function SetupGuide({
         world: world.id,
         cast: [...cast],
         ...(pickingCast && playAs !== OBSERVER ? { play: playAs } : {}),
-        startAt,
+        // Now is when they press Start, not when they last saw the time.
+        startAt: pickedStart ?? startNow(world.startDate),
         ...(provider && typed
           ? { key: { provider: provider.id, value: typed } }
           : {}),
@@ -699,7 +697,7 @@ export function SetupGuide({
           <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
             <h1 className={STORY_TITLE}>{t("time.title")}</h1>
             <div className="flex flex-col sm:h-[min(58dvh,38rem)] sm:min-h-108">
-              <StartTimePicker value={startAt} onChange={setStartAt} />
+              <StartTimePicker value={startAt} onChange={setPickedStart} />
             </div>
           </div>
         ) : null}

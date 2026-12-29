@@ -594,23 +594,23 @@ describe("setup", () => {
     expect(kazusa.clock).toEqual({ startAt: "2027-01-01T06:30:00.000Z" });
   });
 
-  it("offers the start a world's creator chose, and keeps it unless another is picked", async () => {
+  it("offers the start date a world's creator chose, if it is one", async () => {
     const template = path.join(app, "worlds", "cast-world", "package.json");
     const pkg = JSON.parse(readFileSync(template, "utf8")) as {
-      kazusa: { config?: Record<string, unknown> };
+      kazusa: { defaultStartDate?: string };
     };
-    const startAt = "2031-04-08T07:30:00.000Z";
-    pkg.kazusa.config = { ...pkg.kazusa.config, clock: { startAt } };
-    writeFileSync(template, JSON.stringify(pkg));
-    const setup = createSetupHere(app, folderCatalog(app));
-    expect((await setup.prepare("cast-world")).startAt).toBe(
-      "2031-04-08T07:30",
-    );
-    await setup.apply({ world: "cast-world", cast: ["ann"] });
-    expect(config().plugins.entries.kazusa.config.clock).toEqual({
-      speed: 0,
-      startAt,
-    });
+    const offered = async (defaultStartDate: string) => {
+      pkg.kazusa.defaultStartDate = defaultStartDate;
+      writeFileSync(template, JSON.stringify(pkg));
+      const setup = createSetupHere(app, folderCatalog(app));
+      return (await setup.prepare("cast-world")).startDate;
+    };
+    expect(await offered("2031-04-08")).toBe("2031-04-08");
+    expect(await offered("2031")).toBe("2031");
+    // No such day, too early to reach anyone, and a time, which is never set.
+    expect(await offered("2031-02-30")).toBeUndefined();
+    expect(await offered("1890")).toBeUndefined();
+    expect(await offered("2031-04-08T07:30")).toBeUndefined();
   });
 
   it("saves the key for whichever offered provider was picked", async () => {

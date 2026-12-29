@@ -57,6 +57,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 const WORLD_WITH_DEFAULT: WorldOption = {
@@ -81,7 +82,7 @@ const WORLD_WITH_DEFAULT: WorldOption = {
   ],
   defaultCast: ["airi", "kazusa"],
   defaultUserCharacter: "kazusa",
-  startAt: "2027-04-08T07:30",
+  startDate: "2027-04-08",
   characters: [
     {
       id: "airi",
@@ -148,6 +149,7 @@ describe("SetupGuide", () => {
       },
     );
     vi.stubGlobal("fetch", fetchMock);
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 28, 7, 30) });
 
     render(createElement(SetupGuide, { status: makeStatus(), intro: false }));
 
@@ -216,7 +218,7 @@ describe("SetupGuide", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    // Step 4: Time (the world's own start, until another is picked)
+    // Step 4: Time (the world's own day at the player's own time)
     expect(screen.getByText("When does the story begin?")).toBeTruthy();
     const sun = screen.getByRole("slider", { name: "Time of day" });
     expect(sun.getAttribute("aria-valuetext")).toBe("07:30");
@@ -335,7 +337,7 @@ describe("SetupGuide", () => {
     });
   });
 
-  it("starts no world before 1970, where nothing would reach its characters", () => {
+  it("opens on a year long past when the creator chose one", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => Response.json({ progress: null })),
@@ -348,7 +350,7 @@ describe("SetupGuide", () => {
             {
               ...WORLD_WITH_DEFAULT,
               characters: [],
-              startAt: "1890-12-24T08:15",
+              startDate: "1200-12-24",
             },
           ],
         }),
@@ -356,10 +358,10 @@ describe("SetupGuide", () => {
     );
     fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(screen.getByText("Pick 1970 or later.")).toBeTruthy();
+    expect(screen.getByRole("grid", { name: /December 1200/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Continue" })).toHaveProperty(
       "disabled",
-      true,
+      false,
     );
   });
 

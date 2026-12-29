@@ -301,11 +301,12 @@ apps/kazusa/
 
 - **A world's first moments** come from config the guide writes: `stage.cast`
   and `stage.defaultOnstage: false` for who is simulated, `clock.startAt` and
-  `clock.speed: 0` so a chosen cast starts paused. A template's own
-  `config.clock.startAt` is what the guide's Time step opens on; it refuses a
-  start before 1970, since a stimulus can't be timed below 0. The cast picker's
-  tags are the groups its characters are in (what their World Wiki pages'
-  `groups` say knows them or is close to them).
+  `clock.speed: 0` so a chosen cast starts paused. The guide's Time step opens
+  on now by the player's own clock, on the template's `defaultStartDate` when it
+  has one. A world may start in any year, so sim time can be negative: never use
+  0 for "never" or "not yet". The cast picker's tags are the groups its
+  characters are in (what their World Wiki pages' `groups` say knows them or is
+  close to them).
 
 ## Module contracts
 

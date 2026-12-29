@@ -23,12 +23,10 @@ const TURN =
 export function MonthCalendar({
   value,
   onValueChange,
-  min,
   className,
 }: {
   value: string;
   onValueChange: (value: string) => void;
-  min?: string;
   className?: string;
 }) {
   const labels = useUiLabels();
@@ -41,7 +39,6 @@ export function MonthCalendar({
       onValueChange={(next) => {
         if (typeof next === "string") onValueChange(next);
       }}
-      min={min}
       month={shown.month}
       onMonthChange={(month) => setShown({ value, month })}
       fixedWeeks

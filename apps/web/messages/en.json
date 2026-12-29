@@ -2500,7 +2500,24 @@
         "startsActiveChangeAriaLabel": "Change starts active",
         "startsActiveCount": "{count, plural, one {# character} other {# characters}}",
         "startsActiveDetail": "The rest stay inactive until you make them active.",
-        "startsActiveDescription": "Who lives and talks on their own when a new game starts."
+        "startsActiveDescription": "Who lives and talks on their own when a new game starts.",
+        "startDate": {
+          "label": "Starts on",
+          "kinds": {
+            "today": {
+              "label": "Today",
+              "hint": "The date and time come from the player's clock."
+            },
+            "year": {
+              "label": "Year",
+              "hint": "The month, day and time come from the player's clock."
+            },
+            "date": {
+              "label": "Date",
+              "hint": "The time comes from the player's clock."
+            }
+          }
+        }
       }
     },
     "models": {
@@ -3460,8 +3477,7 @@
     "startTimePicker": {
       "date": "Date",
       "time": "Time",
-      "timeOfDay": "Time of day",
-      "tooEarly": "Pick 1970 or later."
+      "timeOfDay": "Time of day"
     },
     "accessGate": {
       "title": "This world is private",
