@@ -15,11 +15,12 @@ export interface Pace {
 
 /**
  * Minor characters, whom no player has written to in a while, are simulated
- * less: what reaches them waits, unjudged, for one turn every so often. They go
- * on living, so their friends still hear from them.
+ * less: what reaches them waits, unjudged, for one turn every so often, or for
+ * the end of their activity. They go on living, so their friends still hear
+ * from them.
  *
- * The sim time of a slowed character's next turn, past when it is due, or
- * undefined at full pace. Asleep, they sleep on.
+ * The sim time when what waits wakes a slowed character, past when it is due,
+ * or undefined at full pace. Asleep, they sleep on.
  */
 export function slowedUntil(
   { playerAt, turnAt }: Pace,
