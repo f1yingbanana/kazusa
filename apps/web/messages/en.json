@@ -36,7 +36,9 @@
     "looking": "Looking…",
     "showField": "Show {label}",
     "decreaseField": "Decrease {label}",
-    "increaseField": "Increase {label}"
+    "increaseField": "Increase {label}",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month"
   },
   "time": {
     "today": "Today",
@@ -3455,6 +3457,12 @@
       "worldDefault": "World default",
       "charactersGroup": "Characters"
     },
+    "startTimePicker": {
+      "date": "Date",
+      "time": "Time",
+      "timeOfDay": "Time of day",
+      "tooEarly": "Pick 1970 or later."
+    },
     "accessGate": {
       "title": "This world is private",
       "hint": "Ask the owner for a link. If you own this world, use the Gateway token.",
@@ -3491,6 +3499,7 @@
         "world": "World",
         "cast": "Characters",
         "play": "Your role",
+        "time": "Time",
         "keys": "Model"
       },
       "world": {
@@ -3508,6 +3517,9 @@
       },
       "play": {
         "title": "Choose your role"
+      },
+      "time": {
+        "title": "When does the story begin?"
       },
       "keys": {
         "title": "Connect a model provider",

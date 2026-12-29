@@ -36,7 +36,9 @@
     "looking": "確認中…",
     "showField": "{label}を表示",
     "decreaseField": "{label}を減らす",
-    "increaseField": "{label}を増やす"
+    "increaseField": "{label}を増やす",
+    "previousMonth": "前の月",
+    "nextMonth": "次の月"
   },
   "time": {
     "today": "今日",
@@ -3455,6 +3457,12 @@
       "worldDefault": "ワールド既定",
       "charactersGroup": "キャラクター"
     },
+    "startTimePicker": {
+      "date": "日付",
+      "time": "時刻",
+      "timeOfDay": "時間帯",
+      "tooEarly": "1970年以降を選んでください。"
+    },
     "accessGate": {
       "title": "このワールドは非公開です",
       "hint": "所有者にリンクをもらってください。所有者は Gateway トークンを使います。",
@@ -3491,6 +3499,7 @@
         "world": "ワールド",
         "cast": "キャラクター",
         "play": "役割",
+        "time": "日時",
         "keys": "モデル"
       },
       "world": {
@@ -3508,6 +3517,9 @@
       },
       "play": {
         "title": "役割を選んでください"
+      },
+      "time": {
+        "title": "物語はいつ始まる？"
       },
       "keys": {
         "title": "モデルプロバイダーを接続",

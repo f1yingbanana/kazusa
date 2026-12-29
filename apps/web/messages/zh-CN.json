@@ -36,7 +36,9 @@
     "looking": "正在查看…",
     "showField": "显示{label}",
     "decreaseField": "减少{label}",
-    "increaseField": "增加{label}"
+    "increaseField": "增加{label}",
+    "previousMonth": "上个月",
+    "nextMonth": "下个月"
   },
   "time": {
     "today": "今天",
@@ -3455,6 +3457,12 @@
       "worldDefault": "世界默认",
       "charactersGroup": "角色"
     },
+    "startTimePicker": {
+      "date": "日期",
+      "time": "时间",
+      "timeOfDay": "一天中的时间",
+      "tooEarly": "请选择 1970 年或之后的日期。"
+    },
     "accessGate": {
       "title": "这个世界是私密的",
       "hint": "请向所有者索取链接。如果这是你的世界，请使用 Gateway Token。",
@@ -3491,6 +3499,7 @@
         "world": "世界",
         "cast": "角色",
         "play": "你的身份",
+        "time": "时间",
         "keys": "模型"
       },
       "world": {
@@ -3508,6 +3517,9 @@
       },
       "play": {
         "title": "选择你的身份"
+      },
+      "time": {
+        "title": "故事从什么时候开始？"
       },
       "keys": {
         "title": "连接模型服务商",

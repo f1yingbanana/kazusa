@@ -36,7 +36,9 @@
     "looking": "Mirando…",
     "showField": "Mostrar {label}",
     "decreaseField": "Disminuir {label}",
-    "increaseField": "Aumentar {label}"
+    "increaseField": "Aumentar {label}",
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente"
   },
   "time": {
     "today": "Hoy",
@@ -3455,6 +3457,12 @@
       "worldDefault": "Predeterminado del mundo",
       "charactersGroup": "Personajes"
     },
+    "startTimePicker": {
+      "date": "Fecha",
+      "time": "Hora",
+      "timeOfDay": "Hora del día",
+      "tooEarly": "Elige 1970 o después."
+    },
     "accessGate": {
       "title": "Este mundo es privado",
       "hint": "Pide un enlace a su propietario. Si el mundo es tuyo, usa el token del Gateway.",
@@ -3491,6 +3499,7 @@
         "world": "Mundo",
         "cast": "Personajes",
         "play": "Tu rol",
+        "time": "Fecha",
         "keys": "Modelo"
       },
       "world": {
@@ -3508,6 +3517,9 @@
       },
       "play": {
         "title": "Elige tu rol"
+      },
+      "time": {
+        "title": "¿Cuándo empieza la historia?"
       },
       "keys": {
         "title": "Conecta un proveedor de modelos",

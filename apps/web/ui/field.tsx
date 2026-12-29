@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput, DateInputSegment } from "@ui-sdk/react/date-input";
 import {
   Field,
   FieldDescription,
@@ -398,6 +399,54 @@ export function InlineNumber({
   );
 }
 
+const SEGMENTS =
+  "inline-flex h-9 items-center rounded-[0.875rem] bg-ui-ground px-2.5 text-sm font-bold text-ui-ink tabular-nums inset-ring inset-ring-ui-line focus-within:inset-ring-2 focus-within:inset-ring-ui-primary data-disabled:opacity-60 in-data-invalid:inset-ring-ui-danger";
+const SEGMENT =
+  "w-[2ch] rounded-[0.3rem] bg-transparent text-center whitespace-pre outline-none focus:bg-ui-primary focus:text-ui-on-primary data-empty:text-ui-soft data-[type=literal]:w-auto data-[type=year]:w-[4ch]";
+
+/** A date (`YYYY-MM-DD`), typed a part at a time in the language's own order. */
+export function DateField({
+  label,
+  value,
+  onValueChange,
+  error,
+}: {
+  label: string;
+  value: string | null;
+  onValueChange: (value: string | null) => void;
+  /** Drawn under the field without moving what is around it: leave it a line. */
+  error?: string | undefined;
+}) {
+  return (
+    <Field
+      invalid={error ? true : undefined}
+      className="relative flex items-center gap-2.5"
+    >
+      <FieldLabel className="text-sm font-bold">{label}</FieldLabel>
+      <DateInput
+        value={value}
+        onValueChange={(next) => onValueChange(next)}
+        className={SEGMENTS}
+      >
+        {({ segments }) =>
+          segments.map((segment) => (
+            <DateInputSegment
+              key={segment.key}
+              segment={segment}
+              className={SEGMENT}
+            />
+          ))
+        }
+      </DateInput>
+      {error ? (
+        <FieldError className="absolute inset-s-1/2 top-full mt-1 -translate-x-1/2 text-xs whitespace-nowrap text-ui-danger rtl:translate-x-1/2">
+          {error}
+        </FieldError>
+      ) : null}
+    </Field>
+  );
+}
+
 /**
  * A time of day, typed a part at a time on a 24-hour clock: the sim's clock
  * reads that way whatever the viewer's own uses. `after` sits beside the input,
@@ -424,14 +473,14 @@ export function TimeField({
         onValueChange={(next) => onValueChange(next)}
         hourCycle={24}
         disabled={disabled}
-        className="inline-flex h-9 items-center rounded-[0.875rem] bg-ui-ground px-2.5 text-sm font-bold text-ui-ink tabular-nums inset-ring inset-ring-ui-line focus-within:inset-ring-2 focus-within:inset-ring-ui-primary data-disabled:opacity-60"
+        className={SEGMENTS}
       >
         {({ segments }) =>
           segments.map((segment) => (
             <TimeInputSegment
               key={segment.key}
               segment={segment}
-              className="w-[2ch] rounded-[0.3rem] bg-transparent text-center outline-none focus:bg-ui-primary focus:text-ui-on-primary data-empty:text-ui-soft data-[type=literal]:w-auto"
+              className={SEGMENT}
             />
           ))
         }

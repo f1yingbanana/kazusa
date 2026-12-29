@@ -584,10 +584,33 @@ describe("setup", () => {
   });
 
   it("leaves a world without a cast running with everyone onstage", async () => {
-    await createSetupHere(app).apply({ world: "starter", cast: [] });
+    await createSetupHere(app).apply({
+      world: "starter",
+      cast: [],
+      startAt: "2027-01-01T06:30",
+    });
     const kazusa = config().plugins.entries.kazusa.config;
     expect(kazusa.stage).toBeUndefined();
-    expect(kazusa.clock).toBeUndefined();
+    expect(kazusa.clock).toEqual({ startAt: "2027-01-01T06:30:00.000Z" });
+  });
+
+  it("offers the start a world's creator chose, and keeps it unless another is picked", async () => {
+    const template = path.join(app, "worlds", "cast-world", "package.json");
+    const pkg = JSON.parse(readFileSync(template, "utf8")) as {
+      kazusa: { config?: Record<string, unknown> };
+    };
+    const startAt = "2031-04-08T07:30:00.000Z";
+    pkg.kazusa.config = { ...pkg.kazusa.config, clock: { startAt } };
+    writeFileSync(template, JSON.stringify(pkg));
+    const setup = createSetupHere(app, folderCatalog(app));
+    expect((await setup.prepare("cast-world")).startAt).toBe(
+      "2031-04-08T07:30",
+    );
+    await setup.apply({ world: "cast-world", cast: ["ann"] });
+    expect(config().plugins.entries.kazusa.config.clock).toEqual({
+      speed: 0,
+      startAt,
+    });
   });
 
   it("saves the key for whichever offered provider was picked", async () => {

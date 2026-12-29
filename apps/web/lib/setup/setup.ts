@@ -203,6 +203,11 @@ export const SetupRequestSchema = z.object({
 });
 export type SetupRequest = z.infer<typeof SetupRequestSchema>;
 
+/** A world's own `clock.startAt`, as the wall clock the guide picks from. */
+const WorldStartSchema = z
+  .object({ clock: z.object({ startAt: z.iso.datetime() }) })
+  .transform(({ clock }) => new Date(clock.startAt).toISOString().slice(0, 16));
+
 export interface CharacterGroup {
   readonly name: string;
   readonly ids: readonly string[];
@@ -247,6 +252,8 @@ export interface WorldOption {
   readonly defaultCast: readonly string[];
   /** The template's `defaultUserCharacter`, when it is one of `characters`. */
   readonly defaultUserCharacter?: string;
+  /** When its creator starts it (`config.clock.startAt`), as `startAt` above. */
+  readonly startAt?: string;
 }
 
 /** A world on offer: `scripts/world.mjs list` gives one per source. */
@@ -651,6 +658,7 @@ export function createSetup(
     if (systemAgent && !defaultCast.includes(systemAgent))
       defaultCast.push(systemAgent);
     const playAs = world.kazusa.defaultUserCharacter?.trim();
+    const startAt = WorldStartSchema.safeParse(world.kazusa.config).data;
     const files = await Promise.all(
       ["shared", "workspaces"].map(async (folder) =>
         (
@@ -687,6 +695,7 @@ export function createSetup(
       ...(playAs && characters.some(({ id: one }) => one === playAs)
         ? { defaultUserCharacter: playAs }
         : {}),
+      ...(startAt ? { startAt } : {}),
     };
   }
 
@@ -882,8 +891,7 @@ export function createSetup(
       ...(kazusa.memory as object),
       ...(world.config.memory as object | undefined),
     };
-    // A chosen cast starts paused, so nobody spends anything before the player
-    // is ready. Whoever they play is onstage with it, played from the start.
+    // Whoever they play is onstage with the chosen cast, played from the start.
     const played =
       request.play && agents.includes(request.play) ? request.play : undefined;
     // The world's system agent is always active, whatever was picked.
@@ -905,14 +913,16 @@ export function createSetup(
                 ]),
               ],
             },
-            clock: {
-              speed: 0,
-              ...(request.startAt
-                ? { startAt: `${request.startAt}:00.000Z` }
-                : {}),
-            },
           }
         : {};
+    const own = { ...kazusa, ...world.config };
+    const clock = {
+      ...(own.clock as object | undefined),
+      // A chosen cast starts paused, so nobody spends anything before the
+      // player is ready.
+      ...(agents.length > 1 ? { speed: 0 } : {}),
+      ...(request.startAt ? { startAt: `${request.startAt}:00.000Z` } : {}),
+    };
     const config = {
       ...base.config,
       agents: {
@@ -930,9 +940,9 @@ export function createSetup(
           kazusa: {
             ...plugins.entries?.kazusa,
             config: {
-              ...kazusa,
-              ...world.config,
+              ...own,
               memory,
+              ...(Object.keys(clock).length ? { clock } : {}),
               ...chosen,
               // Who is played comes from the pick alone: nobody clears any
               // the template's config named.

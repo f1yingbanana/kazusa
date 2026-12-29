@@ -36,7 +36,9 @@
     "looking": "살펴보는 중…",
     "showField": "{label} 표시",
     "decreaseField": "{label} 줄이기",
-    "increaseField": "{label} 늘리기"
+    "increaseField": "{label} 늘리기",
+    "previousMonth": "이전 달",
+    "nextMonth": "다음 달"
   },
   "time": {
     "today": "오늘",
@@ -3455,6 +3457,12 @@
       "worldDefault": "월드 기본값",
       "charactersGroup": "캐릭터"
     },
+    "startTimePicker": {
+      "date": "날짜",
+      "time": "시간",
+      "timeOfDay": "하루 중 시간",
+      "tooEarly": "1970년 이후로 선택하세요."
+    },
     "accessGate": {
       "title": "비공개 월드입니다",
       "hint": "소유자에게 링크를 요청하세요. 소유자라면 Gateway 토큰을 사용하세요.",
@@ -3491,6 +3499,7 @@
         "world": "월드",
         "cast": "캐릭터",
         "play": "역할",
+        "time": "시간",
         "keys": "모델"
       },
       "world": {
@@ -3508,6 +3517,9 @@
       },
       "play": {
         "title": "역할을 선택하세요"
+      },
+      "time": {
+        "title": "이야기는 언제 시작되나요?"
       },
       "keys": {
         "title": "모델 공급자 연결",
