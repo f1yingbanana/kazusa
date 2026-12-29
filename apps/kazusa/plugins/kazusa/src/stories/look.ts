@@ -507,16 +507,13 @@ async function write(
   );
   const say = promptText(deps, agentId);
   const more = sections.length > 0;
+  const account = sections.map((section) => section.text).join("\n\n");
   const text = await or(
     answer(
       deps,
       paragraphs(
         say("diary", { title, what }),
-        more
-          ? say("so-far", {
-              account: sections.map((section) => section.text).join("\n\n"),
-            })
-          : undefined,
+        more ? say("so-far", { account }) : undefined,
         say(more ? "since" : "in-short", {
           notes: fresh.map((note) => `- ${note.what}`).join("\n"),
         }),
@@ -534,7 +531,7 @@ async function write(
         say("how-to-write"),
       ),
       WRITE_TOKENS,
-      accountIn,
+      (reply) => accountIn(reply, account),
       signal,
     ),
     undefined,

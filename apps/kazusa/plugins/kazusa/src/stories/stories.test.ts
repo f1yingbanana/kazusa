@@ -290,6 +290,15 @@ it("takes a telling as plain text, with no section of its own", () => {
   expect([1, 40, 900].map(paragraphsFor)).toEqual([1, 2, 10]);
 });
 
+it("leaves out what a telling copies from the page", () => {
+  const before = "I ran to the pier. She was there first, as she always is.";
+  const copied = "She was there first, as she always is!";
+  expect(accountIn(`${copied}\n\nThen she swam.`, before)).toBe(
+    "Then she swam.",
+  );
+  expect(() => accountIn(copied, before)).toThrow("tells nothing");
+});
+
 it("changes on someone's page only what they changed", () => {
   const said = {
     new: 1,

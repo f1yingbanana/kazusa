@@ -529,12 +529,32 @@ const LINES_A_PARAGRAPH = 20;
 export const paragraphsFor = (ownLines: number): number =>
   Math.min(10, Math.max(1, Math.round(ownLines / LINES_A_PARAGRAPH)));
 
-/** A telling as it goes on a page: nothing in it may begin a section. */
-export const accountIn = (reply: string): string => {
+/** Words in a row that two tellings only share when one copies the other. */
+const RUN = 6;
+
+/** Every run of `RUN` words in a text. */
+const runsIn = (text: string): Set<string> => {
+  const words = text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return new Set(
+    words.slice(RUN - 1).map((_, i) => words.slice(i, i + RUN).join(" ")),
+  );
+};
+
+/**
+ * A telling as it goes on a page: nothing in it may begin a section, and a
+ * paragraph that mostly copies what the page says already (`before`) is left
+ * out. Shown a long page to go on from, a small model may begin with its end.
+ */
+export const accountIn = (reply: string, before = ""): string => {
+  const known = runsIn(before);
   const account = reply
     .split("\n")
     .map((line) => line.trim().replace(/^(?:```.*|(?:#+\s+)+)/, ""))
     .filter(Boolean)
+    .filter((paragraph) => {
+      const runs = [...runsIn(paragraph)];
+      return runs.filter((run) => known.has(run)).length * 2 <= runs.length;
+    })
     .join("\n\n");
   if (!account) throw new Error("The reply tells nothing.");
   return account;

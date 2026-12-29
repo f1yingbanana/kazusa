@@ -856,9 +856,11 @@ can't be reached, nothing changes and it is tried later, less and less often.
   two, the model missed it in 4 of 5 runs; so, it found it in 11 of 12 and cut
   none of 16 that were one.
 - **Write.** One of at least `pageFrom` (70) is told on a page, from its first
-  note on, whenever it gets there. After that only what is new is added. Weaker
-  ones keep their title, two sentences, notes and strength, and don't come to
-  mind. The words of the lines are let go once told, or after seven sim days.
+  note on, whenever it gets there. After that only what is new is added; a
+  paragraph that mostly copies the page is left out in code, since shown a long
+  page the model once began with its last two again. Weaker ones keep their
+  title, two sentences, notes and strength, and don't come to mind. The words of
+  the lines are let go once told, or after seven sim days.
 
 **Strength** (0 to 100). No model is asked how long something will be
 remembered. It answers plain questions about each story from 0 to 4
@@ -932,7 +934,18 @@ in 3 of 5. A story's strength differs by 5 to 10 between runs, so one near 70
 has a page in some and not in others. Nine people's pages over those days: 15
 updates, 11 of them "a little new"; one took a shout of victory for a fact,
 which `notes` now warns of.
-{{RUN}}
+
+**What this code did with the same character** (the busiest day and the night
+before it, two runs, each with notes of its own): 16 stories and 4 pages from
+the day, no event on two pages; a chase after one gold card over seven hours is
+one story of 53 notes that rightly ends without the card. Of the night's three
+biggest moments the takeover is one story with one page (78). **A heist that had
+a page in all five lab runs got none**: those runs shared one set of notes, and
+with new ones it fell into "dodging the guards" and "taking the key", 61 and 59.
+A car crash came to 69. Both are kept, and are scored again if more comes of
+them. So how the notes fall decides more than the lab showed; it is the first
+thing to improve.
+
 **What recall showed**, with stories of an earlier version (no model asked): 63
 pages from the lab week, 22 questions about the big ones in other words, matched
 by words alone. The right story came to mind for 21 the next day and 20 a month
@@ -945,7 +958,10 @@ No model has yet answered a turn with stories in it.
 
 **Cost**: with everyone's stories kept, a saved day of 171 characters and 49,800
 messages gave 518 looks of about 21,500 characters each. Setting 200 messages
-aside takes 22 ms of the main thread. {{COST}}
+aside takes 22 ms of the main thread. One of the busiest days there is (18
+looks) took 187 calls, 366,000 tokens in and 29,000 out: 5 cents with Gemma 4
+31B. By the number of looks that is about 1 cent for an average character's day,
+and $1.50 for everyone's.
 
 ## 10. What's hard
 

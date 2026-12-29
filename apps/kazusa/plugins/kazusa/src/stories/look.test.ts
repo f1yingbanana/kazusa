@@ -582,7 +582,6 @@ it("tries again later what failed, and goes on with the rest", async () => {
   expect(prompts).toHaveLength(2);
   expect(warnings).toHaveLength(1);
   expect(warnings[0]).toContain("mara's look back failed");
-  expect(prompts).toHaveLength(2);
   expect(store.lines("mara", 9_999)).toHaveLength(3);
   expect(store.lines("tobi", 9_999)).toHaveLength(1);
 });
