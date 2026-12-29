@@ -868,13 +868,14 @@ with one reader's own marks on 22 of them at 0.72 (correlation).
 `wiki/stories/<date>-<about>.md`, told as they'd tell it, with `date`,
 `strength`, how it ended as its `summary`, and who and what is in it as links
 and `touched`. Anyone the telling names who has no page of theirs gets one, with
-the story as its first note, visitors included. Each later part becomes a
-section under its day (`## Mar 10: lost it to Hope`); `summary` is then how it
-stands now, `seen` that day, and what people wrote on the page stays.
-`## Linked stories`, on both pages, says what it came out of and led to. Weaker
-ones are only counted. In the lab week that is about 5 pages a day for the
-busiest two characters and under 1 for a calm one. Sleep never rewrites a story,
-and none is published.
+the story as its first note, visitors included, known also by the short of their
+name ("ann" for "ann (night courier)"). Each later part becomes a section under
+its day (`## Mar 10: lost it to Hope`); `summary` is then how it stands now,
+`seen` that day, and what people wrote on the page stays. `## Linked stories`,
+on both pages, says what it came out of and led to. Weaker ones are only
+counted. In the lab week that is about 5 pages a day for the busiest two
+characters and under 1 for a calm one. Sleep never rewrites a story, and none is
+published.
 
 **How easily it is recalled** (`storyActivation`), on the scale of familiarity
 (§7.7): what happened counts as many uses as it was strong, and each time it
@@ -914,12 +915,11 @@ now asks to name as a claim.
 links): 156 stories, 82 of them pages, 6 to 28 each. Readers of the same lines
 first listed the 49 biggest moments without seeing the pages. 31 had a page (6
 of the 7 greatest), 7 were kept but too weak for one, 2 were still going, and 9
-were missing. At least 7 of those had been told, then joined into another story,
-which no longer happens. Known faults: pages about what others did while they
-only watched, visitors' claims told as fact, one story told as two. By words
-alone 9 of the 156 would now be parts of another, all rightly. How well Gemma
-answers `partOf` and `cameFrom` is not yet measured, nor is a run without the
-joining.
+were missing. 8 of those 9 had been told, then joined into another story, which
+no longer happens. Known faults: pages about what others did while they only
+watched, visitors' claims told as fact, one story told as two. By words alone 9
+of the 156 would now be parts of another, all rightly. How well Gemma answers
+`partOf` and `cameFrom` is not yet measured, nor is a run without the joining.
 
 **What recall showed** (no model asked): 63 pages from the lab week, 22
 questions about the big ones in other words, matched by words alone. The right

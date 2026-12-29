@@ -246,6 +246,22 @@ describe("a story's page", () => {
     ).toEqual([]);
   });
 
+  it("knows a visitor by the short of the name they go by", () => {
+    const as = (name: string, telling: string) => {
+      rmSync(path.join(wiki(), "characters/discord-abc123.md"), {
+        force: true,
+      });
+      keep({ telling, cast: [{ id: VISITOR.id, name }] });
+      return existsSync(path.join(wiki(), "characters/discord-abc123.md"));
+    };
+    expect(as("ann (night courier) 🌙", "Thanks to Ann-san's key!")).toBe(true);
+    expect(as("Ann 🌙 | Chess Club", "Ann laughed.")).toBe(true);
+    // Not in another name or word, nor as a character's.
+    expect(as("ann (night courier)", "Mary-Ann ran by Annex 2.")).toBe(false);
+    expect(as("Safe", "I got home safe.")).toBe(false);
+    expect(as("Tobin | fan", "Tobin laughed.")).toBe(false);
+  });
+
   it("never takes a visitor for the character whose name they go by", () => {
     const before = read("characters/tobin-vell.md");
     const id = keep({ cast: [{ id: VISITOR.id, name: "Tobin Vell" }] });

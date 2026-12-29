@@ -46,8 +46,51 @@ export function storyId(date: string, about: string, n: number): string {
 export const linkTo = (id: string, label: string): string =>
   `[[${id}|${flat(label.replace(/[[\]|]+/g, " "))}]]`;
 
-const LETTER = /[\p{L}\p{N}_-]/u;
+const LETTER = /[\p{L}\p{N}_]/u;
 const LINKS = /\[\[[^\]]*\]\]/g;
+
+/**
+ * Where `name` stands in `text` as a whole word, outside `taken`; -1 for
+ * nowhere. "Ann" is in "Ann-san" and not in "Mary-Ann".
+ */
+function nameAt(
+  text: string,
+  name: string,
+  taken: readonly (readonly [number, number])[] = [],
+): number {
+  const latin = /^\p{Script=Latin}/u.test(name);
+  let at = name.length > 1 ? text.indexOf(name) : -1;
+  while (
+    at >= 0 &&
+    ((latin &&
+      (/[\p{L}\p{N}_-]/u.test(text[at - 1] ?? " ") ||
+        LETTER.test(text[at + name.length] ?? " "))) ||
+      taken.some(([from, to]) => at >= from && at < to))
+  )
+    at = text.indexOf(name, at + 1);
+  return at;
+}
+
+/** Whether one of these names is in it. */
+export const hasName = (text: string, names: readonly string[]): boolean =>
+  names.some((name) => nameAt(text, name) >= 0);
+
+/**
+ * What a visitor is called: the name they go by, and without what they add to
+ * it ("ann (night courier)", "Ann | Chess Club"), each also as it begins a
+ * sentence.
+ */
+export function visitorNames(name: string): string[] {
+  const short = name.split(/[|([（【]/)[0].replace(/[^\p{L}\p{N}]+$/u, "");
+  return [
+    ...new Set(
+      [name, ...(short.length > 1 ? [short] : [])].flatMap((one) => [
+        one,
+        `${one[0].toUpperCase()}${one.slice(1)}`,
+      ]),
+    ),
+  ];
+}
 
 /** `text` with the first mention of each page made a link to it. */
 export function withLinks(text: string, pages: readonly Linkable[]): string {
@@ -56,18 +99,9 @@ export function withLinks(text: string, pages: readonly Linkable[]): string {
     const taken = [...linked.matchAll(LINKS)].map(
       ({ 0: link, index }) => [index, index + link.length] as const,
     );
-    const spaced = (at: number, name: string): boolean =>
-      !/^\p{Script=Latin}/u.test(name) ||
-      (!LETTER.test(linked[at - 1] ?? " ") &&
-        !LETTER.test(linked[at + name.length] ?? " "));
     // The longest name first: "Mara Vell" is not "Mara" and a "Vell".
     for (const name of names.toSorted((a, b) => b.length - a.length)) {
-      let at = name.length > 1 ? linked.indexOf(name) : -1;
-      while (
-        at >= 0 &&
-        (!spaced(at, name) || taken.some(([from, to]) => at >= from && at < to))
-      )
-        at = linked.indexOf(name, at + 1);
+      const at = nameAt(linked, name, taken);
       if (at < 0) continue;
       linked = `${linked.slice(0, at)}${linkTo(id, name)}${linked.slice(at + name.length)}`;
       break;

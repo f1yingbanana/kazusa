@@ -27,7 +27,7 @@ import {
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { z } from "zod";
-import { namesOf, namesThem } from "../context-engine/decision-context.ts";
+import { namesOf } from "../context-engine/decision-context.ts";
 import { isGuest, isUser } from "../identity.ts";
 import { currentConfig } from "../current-config.ts";
 import { sharedDir } from "../shared-dir.ts";
@@ -121,11 +121,13 @@ import {
 } from "./writes.ts";
 import { MEMORY_CONFIG } from "./config.ts";
 import {
+  hasName,
   linkTo,
   storyId,
   storyText,
   type Linkable,
   type StoryPart,
+  visitorNames,
   withPart,
   withStory,
   withStrength,
@@ -1071,6 +1073,12 @@ export function registerMemory(
         agentId,
         now: deps.clock.time(),
       });
+      const characters = new Set(
+        [...world.pages.values()]
+          .filter((page) => page.kind === "person")
+          .flatMap((page) => namesOf(page.id, page))
+          .map((name) => name.toLowerCase()),
+      );
       /** Who and what a part has in it; whoever had no page gets one. */
       const inIt = ({ cast, places, ...part }: (typeof parts)[number]) => {
         const personal = index.personal(agentId);
@@ -1079,13 +1087,17 @@ export function registerMemory(
         for (const person of cast) {
           if (isUser(person.id) || person.id === agentId) continue;
           const visitor = isGuest(person.id);
+          const names = visitor
+            ? visitorNames(person.name)
+            : namesOf(person.id, world.pages.get(person.id));
           // A visitor who goes by a character's name isn't them, and the
           // telling can't say which of the two it means.
-          if (visitor && world.resolve(person.name)) continue;
-          const names = visitor
-            ? [person.name]
-            : namesOf(person.id, world.pages.get(person.id));
-          if (!namesThem(words, names)) continue;
+          if (
+            visitor &&
+            names.some((name) => characters.has(name.toLowerCase()))
+          )
+            continue;
+          if (!hasName(words, names)) continue;
           // One noted under their name before they had a page of their own.
           const page =
             personal.get(pageIdOf(person.id)) ??
