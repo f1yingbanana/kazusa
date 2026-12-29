@@ -2860,9 +2860,9 @@
         }
       },
       "units": {
-        "tokens": "トークン",
-        "characters": "人",
-        "places": "か所"
+        "tokens": "{count, plural, other {トークン}}",
+        "characters": "{count, plural, other {人}}",
+        "places": "{count, plural, other {か所}}"
       },
       "validation": {
         "enterNumber": "数値を入力してください。",
@@ -2916,8 +2916,8 @@
         }
       },
       "units": {
-        "hours": "時間",
-        "minutes": "分"
+        "hours": "{count, plural, other {時間}}",
+        "minutes": "{count, plural, other {分}}"
       },
       "validation": {
         "enterNumber": "数値を入力してください。",

@@ -2860,9 +2860,9 @@
         }
       },
       "units": {
-        "tokens": "토큰",
-        "characters": "명",
-        "places": "곳"
+        "tokens": "{count, plural, other {토큰}}",
+        "characters": "{count, plural, other {명}}",
+        "places": "{count, plural, other {곳}}"
       },
       "validation": {
         "enterNumber": "숫자를 입력하세요.",
@@ -2916,8 +2916,8 @@
         }
       },
       "units": {
-        "hours": "시간",
-        "minutes": "분"
+        "hours": "{count, plural, other {시간}}",
+        "minutes": "{count, plural, other {분}}"
       },
       "validation": {
         "enterNumber": "숫자를 입력하세요.",

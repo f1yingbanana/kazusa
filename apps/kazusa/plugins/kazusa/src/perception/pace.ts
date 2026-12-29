@@ -8,7 +8,7 @@ export interface Pace {
    * from, so a fresh world starts at full pace.
    */
   playerAt?: number;
-  /** Their last turn began, unless it failed. */
+  /** Their last turn began, unless it failed or was cut off. */
   turnAt?: number;
 }
 

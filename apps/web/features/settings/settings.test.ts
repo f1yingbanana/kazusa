@@ -968,6 +968,16 @@ describe("SimulationSettings", () => {
     });
   });
 
+  it("says one hour, not one hours", async () => {
+    render(createElement(SimulationSettings));
+    expect(screen.getByText("hours")).toBeTruthy();
+    await agent.act({
+      steps: [{ ref: "Slow down after", action: "setValue", args: [1] }],
+    });
+    expect(screen.getByText("hour")).toBeTruthy();
+    expect(screen.queryByText("hours")).toBeNull();
+  });
+
   it("keeps everyone at full pace, whatever was left in the hidden fields", async () => {
     mocks.saveSimulation.mockResolvedValue(true);
     render(createElement(SimulationSettings));

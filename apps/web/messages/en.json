@@ -2860,9 +2860,9 @@
         }
       },
       "units": {
-        "tokens": "tokens",
-        "characters": "characters",
-        "places": "places"
+        "tokens": "{count, plural, one {token} other {tokens}}",
+        "characters": "{count, plural, one {character} other {characters}}",
+        "places": "{count, plural, one {place} other {places}}"
       },
       "validation": {
         "enterNumber": "Enter a number.",
@@ -2916,8 +2916,8 @@
         }
       },
       "units": {
-        "hours": "hours",
-        "minutes": "minutes"
+        "hours": "{count, plural, one {hour} other {hours}}",
+        "minutes": "{count, plural, one {minute} other {minutes}}"
       },
       "validation": {
         "enterNumber": "Enter a number.",

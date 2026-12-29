@@ -58,9 +58,15 @@ function SimulationForm({
     if (value === null) return t("validation.enterNumber");
     if (!Number.isInteger(value)) return t("validation.wholeNumber");
     if (value < min)
-      return t("validation.atLeast", { min, unit: t(`units.${unit}`) });
+      return t("validation.atLeast", {
+        min,
+        unit: t(`units.${unit}`, { count: min }),
+      });
     if (value > max)
-      return t("validation.atMost", { max, unit: t(`units.${unit}`) });
+      return t("validation.atMost", {
+        max,
+        unit: t(`units.${unit}`, { count: max }),
+      });
     return undefined;
   };
 
@@ -104,7 +110,7 @@ function SimulationForm({
         horizontal
         label={t(`fields.${name}.label`)}
         description={t(`fields.${name}.description`)}
-        unit={t(`units.${unit}`)}
+        unit={t(`units.${unit}`, { count: draft[name] ?? 0 })}
         {...range}
         value={draft[name]}
         error={tried ? problemOf(name) : undefined}

@@ -2860,9 +2860,9 @@
         }
       },
       "units": {
-        "tokens": "Token",
-        "characters": "位角色",
-        "places": "个地点"
+        "tokens": "{count, plural, other {Token}}",
+        "characters": "{count, plural, other {位角色}}",
+        "places": "{count, plural, other {个地点}}"
       },
       "validation": {
         "enterNumber": "请输入数字。",
@@ -2916,8 +2916,8 @@
         }
       },
       "units": {
-        "hours": "小时",
-        "minutes": "分钟"
+        "hours": "{count, plural, other {小时}}",
+        "minutes": "{count, plural, other {分钟}}"
       },
       "validation": {
         "enterNumber": "请输入数字。",

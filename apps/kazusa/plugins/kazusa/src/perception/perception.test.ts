@@ -4916,6 +4916,22 @@ describe("Minor characters", () => {
     expect(h.deliveries[1].ids).toContain("mid-turn");
   });
 
+  it.each(["stopped", "left open by a restart"])(
+    "doesn't count a turn that was %s",
+    async (how) => {
+      const h = slowed();
+      await h.router.receive("alice", fromBob("first", h.at(90)));
+      await h.router.started("alice", "run");
+      expect(h.snapshot().turnAt).toBe(NOW + 90 * MINUTE);
+      if (how === "stopped") await h.router.ended("alice", "run", true);
+      const again = h.restart();
+      await again.recover();
+      h.at(91);
+      await again.idleWake("alice");
+      expect(h.deliveries).toHaveLength(2);
+    },
+  );
+
   it("doesn't count a turn that never began", async () => {
     const h = slowed();
     await h.router.receive("alice", fromBob("text", h.at(5)));

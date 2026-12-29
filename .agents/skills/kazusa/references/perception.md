@@ -980,8 +980,8 @@ fewer turns and 61% fewer Jev calls.
   silence means nothing before it, and for their own when they are slowed. It is
   then judged as usual, which is what ends the looking.
 - Turned off, everything that waited is judged at once.
-- A turn that failed, or never began, doesn't count: they are tried again as
-  usual.
+- A turn that failed, was cut off or never began doesn't count: they are tried
+  again as usual.
 
 ### 12.4 Scenarios
 

@@ -1087,6 +1087,8 @@ export class Perception {
           delete state.carried;
         }
         state.stopped = stopped;
+        // Cut off: the next need not wait.
+        if (stopped) delete state.turnAt;
         queued = state.pending.length;
         changed = true;
       } else return;
@@ -1237,6 +1239,7 @@ export class Perception {
                 `Unconfirmed brain handoff retained for ${agentId}: ${state.deliveries.map((delivery) => delivery.id).join(", ")}`,
               );
             }
+            if (state.brainRun) delete state.turnAt;
             delete state.brainRun;
             delete state.brainContext;
             delete state.guidance;
