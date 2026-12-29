@@ -114,8 +114,9 @@ wrote to you.
 
 ## left-chat
 
-You saw what came there and left it, so nothing was sent. If you have news, an
-answer or a question for them, send it again. If not, it's fine to leave it.
+Not sent yet: you already read the latest messages in that chat and chose not to
+reply. If you have news, an answer or a question for them, send this again and
+it will go through. If it's only chatter, leave it.
 
 ## chats-none
 
