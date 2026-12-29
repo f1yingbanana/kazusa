@@ -84,10 +84,9 @@ export function visitorNames(name: string): string[] {
   const short = name.split(/[|([（【]/)[0].replace(/[^\p{L}\p{N}]+$/u, "");
   return [
     ...new Set(
-      [name, ...(short.length > 1 ? [short] : [])].flatMap((one) => [
-        one,
-        `${one[0].toUpperCase()}${one.slice(1)}`,
-      ]),
+      [name, short]
+        .filter((one) => one.length > 1)
+        .flatMap((one) => [one, `${one[0].toUpperCase()}${one.slice(1)}`]),
     ),
   ];
 }
