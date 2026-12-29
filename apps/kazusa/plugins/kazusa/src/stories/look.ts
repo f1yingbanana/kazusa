@@ -588,7 +588,7 @@ async function write(
         say("diary", { title: story.title, what: story.what }),
         more ? say("so-far", { account }) : undefined,
         before && isTold(before)
-          ? say("came-out-of", { title: before.title, what: before.what })
+          ? say("came-out-of", { title: before.title })
           : undefined,
         ledUp.length
           ? say("led-up", {

@@ -129,8 +129,8 @@ how it came to it.
 
 ## came-out-of
 
-Before that was "{title}", which has a page of its own: {what} Say in half a
-sentence that this comes after it, and tell nothing of it again.
+Before that was "{title}", which has a page of its own. Say in half a sentence
+that this comes after it, and tell nothing of it again.
 
 ## in-short
 
