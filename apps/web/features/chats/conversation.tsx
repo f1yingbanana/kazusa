@@ -186,7 +186,7 @@ export function Conversation({
         )}
         <AiNotice
           members={chat.members}
-          className="pt-1.5 text-center text-balance"
+          className="pt-1.5 pb-2 text-center text-balance"
         />
       </div>
     </section>

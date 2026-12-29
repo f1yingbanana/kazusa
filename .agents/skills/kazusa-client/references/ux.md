@@ -255,10 +255,11 @@ Each chat conversation opens inside its dedicated view (`features/chats/`).
 - Filter both by **All** (default), **DMs**, **Group Chats** or **Favorites**.
 - **Who writes the messages:** `features/chats/ai-notice.tsx` says under the
   reply box, in the scene's panel, in the observing note and in the visitor
-  welcome that AI does. Laws on AI companions ask for it to be easy to see from
-  before the first message, on worlds people host themselves too: keep it in
-  view and at full `text-ui-soft` contrast, never in a placeholder or a tooltip.
-  Its other wording is for chats a person may be speaking in.
+  welcome that AI does. Only a hosted world shows it (Kazusa Cloud), or one
+  started with `KAZUSA_AI_NOTICE=1`; the rest draw nothing in its place. Laws on
+  AI companions ask for it to be easy to see from before the first message: keep
+  it in view and at full `text-ui-soft` contrast, never in a placeholder or a
+  tooltip. Its other wording is for chats a person may be speaking in.
 - **Observed chats look different:** an "Observing, read-only" banner, no
   composer, and a muted surface. Nobody should mistake observing for
   participating.

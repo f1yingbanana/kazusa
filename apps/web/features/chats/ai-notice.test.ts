@@ -3,7 +3,7 @@ import { cleanup, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "@/lib/i18n/testing";
-import { AiNotice } from "./ai-notice";
+import { AiNotice, AiNoticeProvider } from "./ai-notice";
 
 interface Mocks {
   played: string;
@@ -26,12 +26,22 @@ afterEach(() => {
 });
 
 const notice = (...members: string[]) =>
-  render(createElement(AiNotice, { members }));
+  render(
+    createElement(AiNoticeProvider, {
+      shown: true,
+      children: createElement(AiNotice, { members }),
+    }),
+  );
 
 const BY_AI = "Messages are written by AI, not a human.";
 const WITH_PEOPLE = "Characters are written by AI unless a person plays them.";
 
 describe("the AI notice", () => {
+  it("draws nothing in a world that doesn't show it", () => {
+    const { container } = render(createElement(AiNotice, { members: [] }));
+    expect(container.textContent).toBe("");
+  });
+
   it("says a chat's messages are written by AI", () => {
     notice("user:you", "kazusa");
     expect(screen.getByText(BY_AI)).toBeDefined();

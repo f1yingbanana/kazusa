@@ -7,12 +7,11 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { cx } from "./cx";
 
 /**
- * Where a reply box and the line under it sit at the foot of a conversation. A
- * scene's panel holds both and pads that line by 0.5rem, so its margin is that
- * much smaller: switching between the two leaves the box where it was.
+ * Where a reply box sits at the foot of a conversation: the same margins under
+ * a transcript and under a scene's dialogue, so switching between them leaves
+ * the box where it was.
  */
-export const COMPOSER_DOCK = "px-3 pb-4 sm:px-6 sm:pb-7";
-export const SCENE_DOCK = "px-3 pb-2 sm:px-6 sm:pb-5";
+export const COMPOSER_DOCK = "px-3 pb-3 sm:px-6 sm:pb-5";
 
 /**
  * Where a reply is written: a pill that grows with its text to about six lines,

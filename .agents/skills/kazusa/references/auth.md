@@ -161,7 +161,9 @@ preferences. Extend registries and hooks rather than fork the UI.
 - **Whoever hosts the world** may read it as a visitor with
   `Authorization: Bearer <Gateway token>`, as `/status` asks.
   `KAZUSA_SIGN_IN_URL` is where such a host signs its owner in: the private page
-  links there, since its owner was never shown a token.
+  links there, since its owner was never shown a token. It also turns on the AI
+  notice in chats (`lib/ai-notice.ts`), which other worlds show only with
+  `KAZUSA_AI_NOTICE=1`.
 
 ## Several players
 

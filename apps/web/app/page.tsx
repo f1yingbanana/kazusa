@@ -2,9 +2,11 @@ import { Suspense } from "react";
 import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import { AccessGate } from "@/features/setup/access-gate";
+import { AiNoticeProvider } from "@/features/chats/ai-notice";
 import { SetupGuide } from "@/features/setup/setup-guide";
 import { StartOver } from "@/features/setup/start-over";
 import { Shell } from "@/features/shell/shell";
+import { showsAiNotice } from "@/lib/ai-notice";
 import { LOCALE_COOKIE, localeFor } from "@/lib/i18n/locales";
 import { messagesFor } from "@/lib/i18n/messages";
 import { I18nProvider } from "@/lib/i18n/provider";
@@ -78,5 +80,9 @@ async function Entry({
     if (setup.outdated()) return <StartOver />;
     return <SetupGuide status={await setup.status()} />;
   }
-  return <Shell />;
+  return (
+    <AiNoticeProvider shown={showsAiNotice()}>
+      <Shell />
+    </AiNoticeProvider>
+  );
 }

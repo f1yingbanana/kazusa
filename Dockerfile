@@ -30,6 +30,9 @@
 #   private world links there instead of asking for a token.
 # - `KAZUSA_UPDATE_URL`, read all along: the page where a host lets its owner
 #   update Kazusa. The owner is then told of new versions, with a link there.
+# - `KAZUSA_AI_NOTICE=1`, read all along: chats say that AI writes the messages,
+#   as laws on AI companions ask of whoever runs one for others. On anyway in a
+#   world with `KAZUSA_SIGN_IN_URL`.
 #
 # OpenClaw's debug trace of every run (its prompt, answer and tool calls) is
 # off: up to 512 MB a character fills a small disk, and Kazusa never reads it.
