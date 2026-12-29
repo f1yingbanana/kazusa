@@ -37,6 +37,10 @@ export function storyId(date: string, about: string, n: number): string {
   return `${date}-${slug || n}`;
 }
 
+/** A link to a page under `label`, whatever a visitor's name has in it. */
+export const linkTo = (id: string, label: string): string =>
+  `[[${id}|${flat(label.replace(/[[\]|]+/g, " "))}]]`;
+
 const LETTER = /[\p{L}\p{N}_-]/u;
 const LINKS = /\[\[[^\]]*\]\]/g;
 
@@ -60,7 +64,7 @@ export function withLinks(text: string, pages: readonly Linkable[]): string {
       )
         at = linked.indexOf(name, at + 1);
       if (at < 0) continue;
-      linked = `${linked.slice(0, at)}[[${id}|${name}]]${linked.slice(at + name.length)}`;
+      linked = `${linked.slice(0, at)}${linkTo(id, name)}${linked.slice(at + name.length)}`;
       break;
     }
   }

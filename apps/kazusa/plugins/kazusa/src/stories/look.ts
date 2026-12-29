@@ -8,7 +8,6 @@ import type { SkillText } from "../skill-text.ts";
 import type { StoriesConfig } from "./config.ts";
 import type { StoryStore, Unrated } from "./story-database.ts";
 import {
-  type Answers,
   answersIn,
   blocksOf,
   excerptOf,
@@ -294,26 +293,26 @@ export async function rate(
     QUESTION_TOKENS,
     signal,
   );
-  let answers: Answers;
   try {
-    answers = answersIn(reply);
+    const answers = answersIn(reply);
+    const strength = strengthOf(answers, story.ownLines);
+    const page =
+      strength < config.pageFrom
+        ? undefined
+        : keepPage(story.agentId, {
+            n: story.n,
+            about,
+            ended,
+            telling: story.telling,
+            date: new Date(story.from).toISOString().slice(0, 10),
+            strength,
+            cast,
+            places,
+          });
+    store.rate(story.n, answers, strength, page);
   } catch (error) {
+    // Counted, so that nothing is asked about forever.
     store.unanswered(story.n);
     throw error;
   }
-  const strength = strengthOf(answers, story.ownLines);
-  const page =
-    strength < config.pageFrom
-      ? undefined
-      : keepPage(story.agentId, {
-          n: story.n,
-          about,
-          ended,
-          telling: story.telling,
-          date: new Date(story.from).toISOString().slice(0, 10),
-          strength,
-          cast,
-          places,
-        });
-  store.rate(story.n, answers, strength, page);
 }

@@ -164,6 +164,22 @@ describe("a story's page", () => {
     ).toEqual([]);
   });
 
+  it("never takes a visitor for the character whose name they go by", () => {
+    const before = read("characters/tobin-vell.md");
+    const id = keep({ cast: [{ id: VISITOR.id, name: "Tobin Vell" }] });
+    expect(existsSync(path.join(wiki(), "characters/discord-abc123.md"))).toBe(
+      false,
+    );
+    expect(read("characters/tobin-vell.md")).toBe(before);
+    expect(read(`stories/${id}.md`)).not.toContain("discord-abc123");
+  });
+
+  it("links whatever a visitor calls themselves", () => {
+    expect(
+      withLinks("I beat [x]|Ann today.", [{ id: "a", names: ["[x]|Ann"] }]),
+    ).toBe("I beat [[a|x Ann]] today.");
+  });
+
   it("goes by its date where its words have no Latin letters", () => {
     expect(storyId("2026-03-08", "盗まれた灯り", 7)).toBe("2026-03-08-7");
   });

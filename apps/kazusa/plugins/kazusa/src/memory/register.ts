@@ -121,6 +121,7 @@ import {
 } from "./writes.ts";
 import { MEMORY_CONFIG } from "./config.ts";
 import {
+  linkTo,
   storyId,
   storyText,
   type Linkable,
@@ -1050,6 +1051,9 @@ export function registerMemory(
       for (const person of cast) {
         if (isUser(person.id) || person.id === agentId) continue;
         const visitor = isGuest(person.id);
+        // A visitor who goes by a character's name isn't them, and the telling
+        // can't say which of the two it means.
+        if (visitor && world.resolve(person.name)) continue;
         const names = visitor
           ? [person.name]
           : namesOf(person.id, world.pages.get(person.id));
@@ -1057,7 +1061,14 @@ export function registerMemory(
         // One noted under their name before they had a page of their own.
         const page =
           personal.get(pageIdOf(person.id)) ??
-          (visitor ? ownPageNamed(personal.values(), person.name) : undefined);
+          (visitor
+            ? ownPageNamed(
+                [...personal.values()].filter(
+                  (one) => one.kind === "person" && !one.personId,
+                ),
+                person.name,
+              )
+            : undefined);
         const pageId = page?.id ?? pageIdOf(person.id);
         touched.set(pageId, { id: pageId, names });
         if (page) continue;
@@ -1075,7 +1086,7 @@ export function registerMemory(
                 date: story.date,
                 source: "seen it",
                 certainty: "sure",
-                text: `[[${id}|${story.about}]]: ${story.ended}`,
+                text: `${linkTo(id, story.about)}: ${story.ended}`,
               },
             ),
         );

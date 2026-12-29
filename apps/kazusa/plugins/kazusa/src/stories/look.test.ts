@@ -333,6 +333,25 @@ it("adds up plain answers about a story, and gives a strong one a page", async (
   ]);
   expect(store.unrated(["mara"], 4, 9)).toEqual([]);
 
+  // One whose page can't be written isn't asked about forever.
+  for (let i = 0; i < 3; i += 1) await say("mara", "Mine again!");
+  pass();
+  replies.push({ stories: [story("Mara after the lock", [1])] });
+  await lookBack(deps, "mara");
+  replies.push(answers);
+  const [stuck] = store.unrated(["mara"], 1, 9);
+  const full = {
+    ...deps,
+    keepPage: () => {
+      throw new Error("disk full");
+    },
+  };
+  await expect(rate(full, stuck)).rejects.toThrow("disk full");
+  expect(store.unrated(["mara"], 1, 9)).toEqual([]);
+  replies.push(answers);
+  await rate(deps, store.unrated(["mara"], 4, 9)[0]);
+  expect(pages.splice(1)).toHaveLength(1);
+
   // A small one is only counted.
   for (let i = 0; i < 3; i += 1) await say("mara", "Tea.");
   pass();
