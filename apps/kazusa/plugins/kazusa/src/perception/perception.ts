@@ -941,7 +941,6 @@ export class Perception {
     failure?: BrainFailure;
   }> {
     const state = await this.store.lookup(agentId);
-    const now = this.deps.clock.time();
     const handedOver =
       state?.brainRun === "external" ||
       (!state?.brainRun &&
@@ -955,9 +954,12 @@ export class Perception {
           : {}),
       brain: state?.brainRun ? "thinking" : "idle",
       queued: state?.pending?.length ?? 0,
-      ...(state?.pending.some(
-        (item) => item.paced && (item.until?.notBefore ?? 0) > now,
-      )
+      ...(state?.pending.some((item) => item.paced) &&
+      ((await this.slowed(
+        agentId,
+        state,
+        await this.taskStore.lookup(agentId),
+      )) ?? 0) > this.deps.clock.time()
         ? { waits: true as const }
         : {}),
       ...(state?.failure ? { failure: state.failure } : {}),
@@ -1999,30 +2001,37 @@ export class Perception {
   ): Promise<boolean> {
     state.playerAt ??= now;
     const notBefore = await this.slowed(agentId, state, task);
+    const never = this.deps.simulation?.().slowAfterHours === "never";
     let changed = false;
     for (const item of available) {
       if (item.paced) {
         // Back at full pace, an activity's end is taken up at once; the rest
         // comes with that turn or another, at its old time at the latest.
         if (notBefore === undefined) {
-          if (!item.deadline && !item.idle) continue;
+          if (!item.deadline && !item.idle && !never) continue;
           unpace(item);
         } else if (item.until?.notBefore !== notBefore)
           item.until = { notBefore };
         else continue;
       } else if (item.action || item.foreseen || item.timestamp > now) continue;
-      else if (notBefore !== undefined && !item.prompt) {
+      else if (item.silence) {
+        // Looked at in their own next turn at the earliest, and judged then,
+        // which is what ends the looking. Nobody wonders at a slowed friend's
+        // silence before that friend had a turn.
+        let look = notBefore ?? 0;
+        const turn = await this.slowed(item.sender);
+        if (turn !== undefined && turn > now) {
+          const { turnAt = 0 } = (await this.store.lookup(item.sender)) ?? {};
+          if (turnAt < item.silence.since)
+            look = Math.max(look, turn + FIRST_SILENCE_MS);
+        }
+        if (look <= now) continue;
+        item.timestamp = look;
+        item.foreseen = true;
+      } else if (notBefore !== undefined && !item.prompt) {
         item.paced = true;
         item.action = "QUEUE_NEXT";
         item.until = { notBefore };
-      } else if (item.silence) {
-        // Nobody wonders at a slowed friend's silence before they had a turn.
-        const turn = await this.slowed(item.sender);
-        if (turn === undefined || turn <= now) continue;
-        const { turnAt = 0 } = (await this.store.lookup(item.sender)) ?? {};
-        if (turnAt >= item.silence.since) continue;
-        item.timestamp = turn + FIRST_SILENCE_MS;
-        item.foreseen = true;
       } else continue;
       changed = true;
     }
@@ -2714,6 +2723,7 @@ export class Perception {
     // existing run ID. Never label a turn with its source message ID.
     state.brainRun ??= "external";
     const steer = delivery.mode === "steer";
+    if (!steer) state.turnAt = this.deps.clock.time();
     state.guidance = [
       ...new Set([
         ...(steer ? (state.guidance ?? []) : []),
@@ -2759,7 +2769,6 @@ export class Perception {
           this.warn(error);
         }
         void this.deps.prepare?.(delivery, this.lifetime.signal);
-        state.turnAt = this.deps.clock.time();
         this.slots.dispatch(agentId);
       } else steerCustody().set(delivery.id, new AbortController());
       state.deliveries = [...(state.deliveries ?? []), delivery];

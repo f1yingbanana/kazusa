@@ -1720,7 +1720,7 @@ export const SimulationSettingsSchema = z.object({
   /** World minutes between a slowed character's turns, at the least. */
   slowTurnMinutes: z.number().int().min(10).max(720),
   /** The shortest activity anyone can start, in world minutes. */
-  minActivityMinutes: z.number().int().min(1).max(240),
+  minActivityMinutes: z.number().min(1),
 });
 export type SimulationSettings = z.infer<typeof SimulationSettingsSchema>;
 

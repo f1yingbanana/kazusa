@@ -914,6 +914,33 @@ describe("Scoring private texts", () => {
     );
   });
 
+  it("stops looking at an unanswered text when slowed too", async () => {
+    const h = phone(() => ({ left: "STUCK", pull: "COMPELS", free: "YES" }), {
+      simulation: () => ({
+        slowAfterHours: 6,
+        slowTurnMinutes: 90,
+        minActivityMinutes: 10,
+      }),
+    });
+    h.states.set("alice", {
+      pending: [],
+      playerAt: NOW - 24 * 3_600_000,
+      turnAt: NOW,
+    });
+    await h.router.receive("alice", silence());
+    for (let minutes = 10; minutes < 24 * 60; minutes += 10) {
+      h.setTime(NOW + minutes * 60_000);
+      await h.router.drain("alice");
+      if (h.states.get("alice")?.brainRun)
+        await h.router.ended("alice", "external", false);
+    }
+    expect(h.deliveries.map(({ ids }) => ids)).toEqual([
+      ["silence:m1:0"],
+      ["silence:m1:1"],
+    ]);
+    expect(h.snapshot().pending).toEqual([]);
+  });
+
   it("plans the next look only once this one gets its slot", async () => {
     const slots = new BrainSlots();
     const h = phone(() => ({ left: "STUCK", pull: "FRIEND", free: "YES" }), {
@@ -4868,6 +4895,50 @@ describe("Minor characters", () => {
     });
     await h.router.receive("alice", fromBob("text", h.at(5)));
     expect(h.deliveries).toHaveLength(1);
+  });
+
+  it("is picked back up after a turn that failed with something waiting", async () => {
+    const h = slowed();
+    await h.router.receive("alice", fromBob("first", h.at(90)));
+    await h.router.started("alice", "run");
+    await h.router.receive("alice", fromBob("mid-turn", h.at(91)));
+    await h.router.ended("alice", "run", true);
+    await h.router.noteRunOutcome("alice", {
+      error: "no",
+      at: 1,
+      runId: "run",
+    });
+    // The supervisor passes over whoever `waits`.
+    expect((await h.router.getBrainState("alice")).waits).toBeUndefined();
+    h.at(92);
+    await h.router.idleWake("alice");
+    expect(h.deliveries).toHaveLength(2);
+    expect(h.deliveries[1].ids).toContain("mid-turn");
+  });
+
+  it("doesn't count a turn that never began", async () => {
+    const h = slowed();
+    await h.router.receive("alice", fromBob("text", h.at(5)));
+    h.deliver.mockImplementationOnce(async (_delivery, lifecycle) => {
+      await lifecycle.onAbandoned?.();
+    });
+    h.at(90);
+    await expect(h.drain()).rejects.toThrow("rejected");
+    h.at(91);
+    await h.router.idleWake("alice");
+    expect(h.deliveries.at(-1)?.ids).toContain("text");
+  });
+
+  it("lets go of what waited once nobody is slowed", async () => {
+    const settings = { ...SETTINGS };
+    const h = slowed(settings);
+    await h.router.receive("alice", fromBob("text", h.at(5)));
+    settings.slowAfterHours = "never";
+    expect((await h.router.getBrainState("alice")).waits).toBeUndefined();
+    h.at(6);
+    await h.drain();
+    expect(h.deliveries).toHaveLength(1);
+    expect(h.evaluateDecision).toHaveBeenCalledTimes(1);
   });
 
   it("doesn't wonder at a slowed friend's silence before their turn", async () => {

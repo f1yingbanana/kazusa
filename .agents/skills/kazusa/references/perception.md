@@ -968,15 +968,20 @@ fewer turns and 61% fewer Jev calls.
 - **What waits**: anything else that reaches them is queued as `QUEUE_NEXT`
   until that turn, without asking Jev, and read together then. That includes the
   end of their activity, so the idle supervisor skips them (`BrainState.waits`).
+  Unread lines of a conversation in person still go stale after
+  `staleChatterMs`, all but its newest.
 - **What gets through** (`PendingItem.prompt`), judged as usual: a player's
   message, one from a character who isn't minor, and the first 10 lines of an
   in-person conversation (`OPENING_LINES`), so people who meet still talk.
 - A player's message puts them back at full pace, and what waited joins that
   turn. A character's own lines never do, so two minor characters can't keep
   each other awake.
-- A look at a chat nobody answered waits until the slowed friend has had a turn.
-  Otherwise their friends would worry about a silence that means nothing.
-- A failed turn doesn't count: they are tried again as usual.
+- A look at a text nobody answered waits for the turn of a slowed friend, whose
+  silence means nothing before it, and for their own when they are slowed. It is
+  then judged as usual, which is what ends the looking.
+- Turned off, everything that waited is judged at once.
+- A turn that failed, or never began, doesn't count: they are tried again as
+  usual.
 
 ### 12.4 Scenarios
 
