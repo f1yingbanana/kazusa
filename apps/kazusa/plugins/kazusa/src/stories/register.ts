@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import type { DecisionRuntimeV1 } from "openclaw/plugin-sdk/decisions";
 import {
   forgetRegistration,
   hostShare,
@@ -8,6 +9,7 @@ import {
 } from "../background.ts";
 import type { registerClock } from "../clock/register.ts";
 import { castOf } from "../console.ts";
+import { pluginSkillLoader } from "../context-engine/skill-loader.ts";
 import { currentConfig } from "../current-config.ts";
 import {
   createRouteRegistrar,
@@ -27,6 +29,7 @@ const INTERVAL_MS = 5_000;
 /** Characters who look back at once. */
 const LOOKING = 4;
 const CALL_TIMEOUT_MS = 120_000;
+const DECISION_TIMEOUT_MS = 30_000;
 /** After a look back that failed the wait doubles, up to the most. */
 const BACKOFF_MS = 60_000;
 const MAX_BACKOFF_MS = 6 * 3_600_000;
@@ -100,6 +103,25 @@ export async function askModel(
   return text;
 }
 
+/** The decision model on some stories (`LookDeps.decide`). */
+export const askDecision =
+  (evaluate: DecisionRuntimeV1["evaluate"] | undefined): LookDeps["decide"] =>
+  async (agentId, batch, rubricVersion, signal) => {
+    if (!evaluate) throw new Error("There is no decision model.");
+    const timeout = AbortSignal.timeout(DECISION_TIMEOUT_MS);
+    const outcome = await evaluate(batch, {
+      agentId,
+      purpose: "stories.judge",
+      rubricVersion,
+      timeoutMs: DECISION_TIMEOUT_MS,
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+    if (outcome.status === "ok") return outcome.result.answers;
+    if (["unsupported-input", "invalid-response"].includes(outcome.reason))
+      return undefined;
+    throw new Error(`The decision model gave no answer: ${outcome.reason}`);
+  };
+
 /**
  * Keeps the stories of the characters `stories.characters` names (memory.md
  * §7.8), as pages of their wikis. With nobody named it does nothing at all.
@@ -136,6 +158,7 @@ export function registerStories(
     );
   };
   const warn: Warn = (message) => api.logger.warn(message);
+  const skills = pluginSkillLoader(api);
   const share = hostShare<() => Promise<void>>(PASSES);
   const pass = createPasses(
     {
@@ -164,6 +187,12 @@ export function registerStories(
           throw error;
         }
       },
+      decide: (...asked) =>
+        askDecision(
+          api.runtime.decisions?.evaluate.bind(api.runtime.decisions),
+        )(...asked),
+      rubric: (agentId) =>
+        skills.loadSkillDocument("story-judgment", { agentId }),
       keepPage: memory.keepStory,
       people: memory.people,
       now: () => clock.time(),

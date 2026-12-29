@@ -823,11 +823,12 @@ side: characters who are named, and those who aren't.
 `<stateDir>/kazusa/stories.sqlite`. Once `lookAfterChars` (20,000) of new ones
 wait, or `lookAfterHours` (24, sim) after the first of them, a cheap model goes
 over them. Code counts; nothing waits for a quiet moment or for sleep, since
-some characters have neither. Small models answer one plain question well and
-several at once badly, so a look is a row of small ones, and each answer is kept
-before the next is asked: cut off anywhere, it goes on from there. An answer
-that can't be read is asked for three times and then let be; when the model
-can't be reached, nothing changes and it is tried later, less and less often.
+some characters have neither. A look is one call for notes, one to place them,
+one to the decision model for every story they touched, and one for each page
+that has something new. Each answer is kept before the next is asked: cut off
+anywhere, it goes on from there. An answer that can't be read is asked for three
+times and then let be; when a model can't be reached, nothing changes and it is
+tried later, less and less often.
 
 - A line is set aside ten sim minutes after it was said, if they took it in
   (read, for a text), cut to 150 characters. A text read later than that is
@@ -841,40 +842,48 @@ can't be reached, nothing changes and it is tried later, less and less often.
   on notes. Lines nobody will answer about are halved and asked about again.
 - **Place.** Each new note, with its time and place, goes in a story they have
   (shown: the 9 that moved last, and up to 5 older ones that share words with
-  the notes), in a new one of at least three notes, or in none yet. The last 15
-  in none are offered again, so an idle offer can become how a story began. A
-  new story that mostly happens in the same unbroken stay in a place as the one
-  it came from is that story: without this, one scene became two pages.
-- **Score.** Every story that got notes is asked about again as a whole, from
-  all its notes: what it is called, how it began and stands in two sentences,
-  and seven plain questions (below). So one that began dull can become strong.
-- **Cut.** A strong story of six notes or more is asked three times what they
-  were after first and next, and how the second goes with the first (0 to 3).
-  Where most answers say it is something new they set out to do, it becomes a
-  story of its own, linked to the first (`cameFrom`); never inside one stay, and
-  never in what its page tells already. Asked in one question whether a story is
-  two, the model missed it in 4 of 5 runs; so, it found it in 11 of 12 and cut
-  none of 16 that were one.
+  the notes), in a new one of at least three notes, or in none yet. The same
+  answer says what the story is called and, in two sentences, how it began and
+  stands. The last 15 in none are offered again, so an idle offer can become how
+  a story began. A new story that mostly happens in the same unbroken stay in a
+  place as the one it came from is that story: without this, one scene became
+  two pages.
+- **Judge.** The decision model (Jev) reads all notes of every story that got
+  new ones, up to eight stories in a call, and answers seven plain questions
+  about each (`story-judgment`, below). So one that began dull can become
+  strong.
+- **Cut.** Of a story of six notes or more the same call asks whether they set
+  out for something else partway, and from which note on. If it is 70% sure, and
+  the story is strong, the rest becomes a story of its own, linked to the first
+  (`cameFrom`), and both are judged again. Code offers only the notes where a
+  cut may be: three on both sides, never inside one stay, and never in what its
+  page tells already.
 - **Write.** One of at least `pageFrom` (70) is told on a page, from its first
-  note on, whenever it gets there. After that only what is new is added; a
-  paragraph that mostly copies the page is left out in code, since shown a long
-  page the model once began with its last two again. Weaker ones keep their
-  title, two sentences, notes and strength, and don't come to mind. The words of
-  the lines are let go once told, or after seven sim days.
+  note on, whenever it gets there. The first telling also gives it the title it
+  keeps. After that only what is new is added; a paragraph that mostly copies
+  the page is left out in code, since shown a long page the model once began
+  with its last two again. Weaker ones keep their title, two sentences, notes
+  and strength, and don't come to mind. The words of the lines are let go once
+  told, or after seven sim days.
 
 **Strength** (0 to 100). No model is asked how long something will be
-remembered. It answers plain questions about each story from 0 to 4
-(`story-memory#questions`: what physically happened to them, what was at stake,
-how hurt they were, how rare it is, how many people know, how good a story it
-is) and code adds six of them up:
+remembered. The decision model answers plain questions about each story on five
+levels, 0 to 4 and in between (what physically happened to them, what was at
+stake, how hurt they were, how rare it is, how many people know, how good a
+story it is), and code adds six of them up:
 
-`7·rare + 5·tell + 4·(body + known + hurt + stake) + 2.5·log₂(1 + own lines) − 14`
+`8·stake + 7·tell + 6·(rare + body) + 4·(known + hurt) + 3·log₂(1 + own lines) − 30`
 
 It never falls: a dull end takes nothing away. The seventh, `part`, says how
 much of it they were part of: under 2 it was other people's, however big, and
-gets no page. The weights were fitted on 200 stories from a saved world. Asked
-from notes, they agree with one reader's own marks on 22 of them at 0.78
-(correlation, three runs), and at 0.72 from the lines.
+gets no page. The weights were fitted on 78 stories from a saved world, and set
+so that 70 lets through about what it did when the chat model scored. With them
+Jev agrees with two readers' marks at 0.86 (rank correlation, on the stories
+they were fitted on; 0.83 on people left out of the fit) and with one player's
+own marks on 21 at 0.83. The chat model, asked the same, came to 0.82 and 0.82.
+Asked about several stories in one call, it says the same as about each alone
+(0.94; 2 points apart). Whether one is two it told as three rounds of the chat
+model did in 15 of 16 cases; the 70% was picked on those.
 
 **The page** is `wiki/stories/<date>-<title>-<n>.md`, with `date`, `seen`,
 `strength`, and who and what is in it as links and `touched`. It opens with how
@@ -889,14 +898,15 @@ published.
 
 **People.** Once a sim day is over, what its stories say of someone, those
 without a page too, is held against the page they have of them (two notes at
-least). The model says how much it changes how they see them, from 0 (nothing,
-and the page is left alone) to 3 (they are someone else to them now). Then
-`relation`, `## Lately` (two or three sentences on how things are between them),
-at most three `## Open threads` and `## What they think of me` are written anew
-in place of the old. The opening, who someone is to them, changes only at 3, or
-where there is none yet. So a page says how things stand and doesn't grow.
-`Lately` is shown with whoever is in front of them or named (§7.2). Until
-stories take over from it, sleep writes on the same pages (§7.5).
+least), six people to a question. The model says how much it changes how they
+see them, from 0 (nothing, and the page is left alone) to 3 (they are someone
+else to them now). Then `relation`, `## Lately` (two or three sentences on how
+things are between them), at most three `## Open threads` and
+`## What they think of me` are written anew in place of the old. The opening,
+who someone is to them, changes only at 3, or where there is none yet. So a page
+says how things stand and doesn't grow. `Lately` is shown with whoever is in
+front of them or named (§7.2). Until stories take over from it, sleep writes on
+the same pages (§7.5).
 
 **How easily it is recalled** (`storyActivation`), on the scale of familiarity
 (§7.7): what happened counts as many uses as it was strong, and each time it
@@ -924,6 +934,9 @@ shown count toward the length like any entry.
 gives someone's stories, the last to move first, with their answers, strength
 and page; `GET /kazusa/memory/runs?agent=` gives what sleep wrote for the same
 days.
+
+The two parts that follow are from before the decision model judged, when the
+chat model scored each story in a call of its own.
 
 **What the lab showed** (one character's two busiest saved days, Gemma 4 31B,
 five runs over the same notes): 31 to 35 stories a run, 4 to 7 of them pages.
@@ -959,9 +972,11 @@ No model has yet answered a turn with stories in it.
 **Cost**: with everyone's stories kept, a saved day of 171 characters and 49,800
 messages gave 518 looks of about 21,500 characters each. Setting 200 messages
 aside takes 22 ms of the main thread. One of the busiest days there is (18
-looks) took 187 calls, 366,000 tokens in and 29,000 out: 5 cents with Gemma 4
-31B. By the number of looks that is about 1 cent for an average character's day,
-and $1.50 for everyone's.
+looks) took 187 calls before the questions were put together: 5 cents with Gemma
+4 31B, about 1 cent for an average character's day by the number of looks, and
+$1.50 for everyone's. Put together, the same day should take about 57, and 20 to
+the decision model. That is counted from the saved run; no real model has
+answered the new questions yet.
 
 ## 10. What's hard
 
@@ -1045,13 +1060,17 @@ note format.
   what is new needs neither sleep nor quiet.
 - **A model answers plain questions; code decides what lasts** (2026-12-28): how
   long something will be remembered is a hard question for a small model. Six
-  things it can see in the lines are not, and their weights can be fitted again
+  things it can see in the notes are not, and their weights can be fitted again
   without asking it anything.
-- **Stories are made of notes, one small question at a time** (2026-12-29): a
-  look that found the stories in the lines, joined parts and read unfinished
-  ones again told some events twice and gave dull ones pages. Short notes are
-  placed instead, and every story is scored again as a whole when it goes on:
-  everything is kept, and only what makes a good read gets a page.
+- **The decision model judges stories** (2026-12-29): scoring and the search for
+  a second story were 105 of 187 calls to the chat model on a busy day. Jev
+  answers all of it for every story in one call, ranks them as well, and gives
+  no text to misread.
+- **Stories are made of notes** (2026-12-29): a look that found the stories in
+  the lines, joined parts and read unfinished ones again told some events twice
+  and gave dull ones pages. Short notes are placed instead, and every story is
+  scored again as a whole when it goes on: everything is kept, and only what
+  makes a good read gets a page.
 - **Stories are pages, not a store beside the wiki** (2026-12-28): they are
   linked, searched, shown and edited like everything else a character knows. How
   strong one was and how often it was recalled only rank it among what fits the

@@ -255,6 +255,8 @@ const PLACED = z.object({
     z.object({
       story: TEXT,
       wanted: TEXT.default(""),
+      title: TEXT.default(""),
+      what: TEXT.default(""),
       notes: NUMBERS,
       over: z.string().default("no"),
       cameFrom: z.string().trim().nullish(),
@@ -274,8 +276,9 @@ export type Reference = { readonly kept: number } | { readonly told: number };
 /** Notes that go in one story: one they have (`kept`), or a new one. */
 export interface Placed {
   readonly kept?: number;
-  /** What someone is after in it: what a new one is called at first. */
-  readonly wanted: string;
+  /** What they would call it, and how it began and stands; "" if not said. */
+  readonly title: string;
+  readonly what: string;
   readonly notes: readonly number[];
   readonly over: boolean;
   readonly cameFrom?: Reference;
@@ -314,7 +317,8 @@ export function placedIn(
     if (found) return found;
     const draft: Draft = {
       kept: n.n,
-      wanted: "",
+      title: "",
+      what: "",
       notes: [],
       over: false,
       all: [...n.notes],
@@ -339,7 +343,8 @@ export function placedIn(
       if (from && sameScene(notes, from)) draft = cause ?? kept(before!);
       else {
         draft = {
-          wanted: told.wanted,
+          title: told.wanted,
+          what: "",
           notes: [],
           over: false,
           all: [],
@@ -353,6 +358,8 @@ export function placedIn(
     draft.all.push(...notes);
     draft.notes = [...draft.notes, ...notes.map(({ n }) => n)];
     draft.over = told.over.toLowerCase().startsWith("y");
+    if (told.title) draft.title = told.title;
+    if (told.what) draft.what = told.what;
   }
   return drafts
     .filter(({ notes }) => notes.length)
@@ -399,48 +406,32 @@ export function nearest<
     .map(({ story }) => story);
 }
 
-/** What each question is worth, from 200 stories read by hand (memory.md §7.8). */
-const WEIGHTS = {
-  rare: 7,
-  tell: 5,
-  body: 4,
-  known: 4,
-  hurt: 4,
-  stake: 4,
-} as const;
-/** For every doubling of what they said in it. */
-const LINES_WEIGHT = 2.5;
-const BASE = -14;
-
-const LEVEL = z.coerce.number().int().min(0).max(4);
+/** The plain questions about a story, each answered from 0 to 4. */
+export const QUESTIONS = [
+  "body",
+  "stake",
+  "hurt",
+  "rare",
+  "known",
+  "tell",
+  "part",
+] as const;
+export type Answers = Readonly<Record<(typeof QUESTIONS)[number], number>>;
 /** They were at least one of those it was about, or it is no page of theirs. */
 export const OWN_PART = 2;
-const ANSWERS = z.object({
-  part: LEVEL,
-  body: LEVEL,
-  stake: LEVEL,
-  hurt: LEVEL,
-  rare: LEVEL,
-  known: LEVEL,
-  tell: LEVEL,
-});
-/** Plain questions about a story, each answered from 0 to 4. */
-export type Answers = z.infer<typeof ANSWERS>;
 
-const SCORED = ANSWERS.extend({
-  title: TEXT.pipe(z.string().min(1)),
-  what: TEXT.pipe(z.string().min(1)),
-});
-
-/** What a story is called and comes to, and the answers about it. */
-export function scoredIn(reply: string): {
-  readonly title: string;
-  readonly what: string;
-  readonly answers: Answers;
-} {
-  const { title, what, ...answers } = SCORED.parse(jsonIn(reply));
-  return { title, what, answers };
-}
+/** What each is worth, from 78 stories read by hand (memory.md §7.8). */
+const WEIGHTS = {
+  stake: 8,
+  tell: 7,
+  rare: 6,
+  body: 6,
+  known: 4,
+  hurt: 4,
+} as const;
+/** For every doubling of what they said in it. */
+const LINES_WEIGHT = 3;
+const BASE = -30;
 
 /**
  * How strong a memory is, 0 to 100: a sum, so nothing asks a model how long
@@ -454,69 +445,23 @@ export function strengthOf(answers: Answers, ownLines: number): number {
   return Math.round(Math.min(100, Math.max(0, sum)));
 }
 
-const AIMS = z.object({
-  first: TEXT.pipe(z.string().min(1)),
-  next: TEXT.default(""),
-});
-const NOTHING = /^(?:none|nothing|n\/a|-|0)?\.?$/i;
-
-/** What they are after first in a story, and next, if anything. */
-export function aimsIn(reply: string): {
-  readonly first: string;
-  readonly next?: string;
-} {
-  const { first, next } = AIMS.parse(jsonIn(reply));
-  return { first, ...(NOTHING.test(next) ? {} : { next }) };
-}
-
-const TURN = z.object({
-  how: z.coerce.number().int().min(0).max(3),
-  from: z.coerce.number().int(),
-});
-/** From here up, what they are after next is another story (`#turn`). */
-const ANOTHER = 2;
-/** And here, it only came out of the first. */
-const LED_TO = 2;
-
-/** Where a second story begins in one, by index, and whether it led to it. */
-export interface Turn {
-  readonly at: number;
-  readonly ledTo: boolean;
-  readonly next: string;
-}
-
-/** Where the notes of a story turn to `next`; nothing if it is all one. */
-export function turnIn(
-  reply: string,
-  next: string,
-  notes: number,
-): Turn | undefined {
-  const { how, from } = TURN.parse(jsonIn(reply));
-  const at = from - 1;
-  return how >= ANOTHER && at >= STORY_NOTES && notes - at >= STORY_NOTES
-    ? { at, ledTo: how === LED_TO, next }
-    : undefined;
-}
-
 /**
- * Where to cut a story in two, by what most of three answers say: nowhere
- * before `from`, and never inside one unbroken stay in a place.
+ * Where a second story could begin in these notes, by index: with a story's
+ * worth on both sides, never before `from`, and never inside one unbroken stay
+ * in a place.
  */
-export function cutAt(
-  turns: readonly (Turn | undefined)[],
-  notes: readonly Note[],
-  from: number,
-): Turn | undefined {
-  const said = turns.flatMap((turn) => turn ?? []).sort((a, b) => a.at - b.at);
-  if (said.length * 2 <= turns.length) return undefined;
-  const turn = said[Math.floor((said.length - 1) / 2)];
-  const before = new Set(
-    notes.slice(0, turn.at).flatMap(({ stay }) => stay ?? []),
-  );
-  const oneScene = notes
-    .slice(turn.at)
-    .some(({ stay }) => stay !== undefined && before.has(stay));
-  return turn.at < from || oneScene ? undefined : turn;
+export function turnsOf(notes: readonly Note[], from: number): number[] {
+  const first = Math.max(from, STORY_NOTES);
+  return notes.flatMap((_, at) => {
+    if (at < first || notes.length - at < STORY_NOTES) return [];
+    const before = new Set(
+      notes.slice(0, at).flatMap(({ stay }) => stay ?? []),
+    );
+    const oneScene = notes
+      .slice(at)
+      .some(({ stay }) => stay !== undefined && before.has(stay));
+    return oneScene ? [] : [at];
+  });
 }
 
 /** What they said in a story, for each paragraph it is told in. */
@@ -560,9 +505,34 @@ export const accountIn = (reply: string, before = ""): string => {
   return account;
 };
 
+/** The lines a first telling begins with: what it is called, and in short. */
+const HEAD = /^\W*(title|in short)\W*:\W*(.+?)[\s*"_]*$/i;
+
+/**
+ * The first telling of a story: what it is called and comes to, where the reply
+ * begins with that, and the rest of it.
+ */
+export function openedIn(reply: string): {
+  readonly title?: string;
+  readonly what?: string;
+  readonly text: string;
+} {
+  const lines = reply.split("\n").filter((line) => line.trim());
+  const head: { title?: string; what?: string } = {};
+  for (;;) {
+    const found = HEAD.exec(lines[0] ?? "");
+    if (!found) break;
+    head[found[1].toLowerCase() === "title" ? "title" : "what"] = found[2];
+    lines.shift();
+  }
+  return { ...head, text: accountIn(lines.join("\n")) };
+}
+
 /** Things open between two people that a page keeps. */
 const OPEN = 3;
 const PERSON = z.object({
+  /** Whom it is about, as the question numbers them: P1, P2. */
+  person: TEXT,
   new: z.coerce.number().int().min(0).max(3),
   relation: TEXT.default(""),
   lately: TEXT.default(""),
@@ -582,16 +552,35 @@ export interface PersonChange {
   readonly theyThinkOfMe?: string;
 }
 
+const PEOPLE = z.object({ people: z.array(z.unknown()) });
+
 /**
- * What a reply changes on a person's page; nothing when they were just as it
- * says. Who they are is only rewritten when they became someone else, or where
+ * What a reply changes on the pages of the people it was asked about, in their
+ * order; nothing for one who was just as their page says, or left out. `blank`
+ * says of whom nothing is written yet.
+ */
+export function peopleIn(
+  reply: string,
+  blank: readonly boolean[],
+): (PersonChange | undefined)[] {
+  const told = PEOPLE.parse(jsonIn(reply)).people.flatMap(
+    (one) => PERSON.safeParse(one).data ?? [],
+  );
+  if (!told.length) throw new Error("The reply is about nobody.");
+  return blank.map((none, i) => {
+    const one = told.find(({ person }) => person === `P${i + 1}`);
+    return one && changeIn(one, none);
+  });
+}
+
+/**
+ * Who they are is only rewritten when they became someone else, or where
  * nothing is written yet (`blank`).
  */
-export function personIn(
-  reply: string,
+function changeIn(
+  told: z.infer<typeof PERSON>,
   blank: boolean,
 ): PersonChange | undefined {
-  const told = PERSON.parse(jsonIn(reply));
   if (!told.new && !blank) return undefined;
   const { relation, lately, think, lead } = told;
   return {

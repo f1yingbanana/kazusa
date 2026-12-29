@@ -1,22 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
   accountIn,
-  aimsIn,
   blocksOf,
-  cutAt,
   type Line,
   nearest,
   type Note,
   noteLines,
   notesIn,
   numbersIn,
+  openedIn,
   paragraphsFor,
-  personIn,
+  peopleIn,
   placedIn,
-  scoredIn,
   staysOf,
   strengthOf,
-  turnIn,
+  turnsOf,
 } from "./stories.ts";
 
 const MINUTE = 60_000;
@@ -170,15 +168,16 @@ describe("placing notes", () => {
   it("goes on with one they have, begins another, and leaves the rest", () => {
     expect(
       place([
-        told("K1", "1-2", { over: "yes" }),
-        told("N1", "2-5", { cameFrom: "K1" }),
+        told("K1", "1-2", { over: "yes", what: "I won." }),
+        told("N1", "2-5", { cameFrom: "K1", title: "The\n boat" }),
         told("N2", "6-7"),
       ]),
     ).toEqual([
-      { kept: 77, wanted: "", notes: [10, 20], over: true },
+      { kept: 77, title: "", what: "I won.", notes: [10, 20], over: true },
       // Note 2 is taken already, and two are too few for a new one.
       {
-        wanted: "after N1",
+        title: "The boat",
+        what: "",
         notes: [30, 40, 50],
         over: false,
         cameFrom: { kept: 77 },
@@ -192,7 +191,7 @@ describe("placing notes", () => {
       told("N2", "4-6", { cameFrom: "N1" }),
     ]);
     expect(a.cameFrom).toBeUndefined();
-    expect(b.cameFrom).toEqual({ told: 0 });
+    expect(b).toMatchObject({ title: "after N2", cameFrom: { told: 0 } });
     expect(place([told("N1", "1-3", { cameFrom: "N1" })])[0].cameFrom).toBe(
       undefined,
     );
@@ -240,46 +239,33 @@ const ANSWERS = {
 };
 
 it("adds up plain answers about a story", () => {
-  const said = { title: "The key", what: "I got it.", ...ANSWERS };
-  expect(scoredIn(json({ ...said, body: "3" }))).toEqual({
-    title: "The key",
-    what: "I got it.",
-    answers: ANSWERS,
-  });
-  expect(() => scoredIn(json({ ...said, rare: 9 }))).toThrow();
-  // 7·2 + 5·3 + 4·(3 + 2 + 1 + 2) − 14, and two doublings of their lines.
-  expect(strengthOf(ANSWERS, 3)).toBe(52);
-  expect(strengthOf({ ...ANSWERS, rare: 0, tell: 0, body: 0 }, 0)).toBe(6);
+  // 8·2 + 7·3 + 6·(2 + 3) + 4·(2 + 1) − 30, and two doublings of their lines.
+  expect(strengthOf(ANSWERS, 3)).toBe(55);
+  expect(strengthOf({ ...ANSWERS, tell: 0.5, body: 0 }, 0)).toBe(14);
+  expect(strengthOf({ ...ANSWERS, stake: 0, tell: 0, body: 0 }, 0)).toBe(0);
 });
 
-describe("two stories in one", () => {
+it("may be two stories where each has a few notes, never in one scene", () => {
   const notes = [1, 2, 3, 4, 5, 6, 7].map((n) => note(n));
-  const turn = (at: number) => ({ at, ledTo: true, next: "the boat" });
+  expect(turnsOf(notes, 0)).toEqual([3, 4]);
+  expect(turnsOf(notes.slice(2), 0)).toEqual([]);
+  // What its page tells stays there.
+  expect(turnsOf(notes, 4)).toEqual([4]);
+  const stays = (...which: number[]) =>
+    notes.map((one, i) => ({ ...one, stay: which[i] }));
+  expect(turnsOf(stays(1, 1, 1, 1, 2, 2, 2), 0)).toEqual([4]);
+  expect(turnsOf(stays(1, 1, 1, 1, 1, 1, 1), 0)).toEqual([]);
+});
 
-  it("are told by what they set out for next", () => {
-    expect(aimsIn(json({ first: "the key", next: "the boat" })).next).toBe(
-      "the boat",
-    );
-    expect(aimsIn(json({ first: "the key", next: "None." }))).toEqual({
-      first: "the key",
-    });
-    const at = (how: number, from: number) =>
-      turnIn(json({ how, from }), "the boat", 7);
-    expect(at(2, 4)).toEqual(turn(3));
-    expect(at(3, 4)).toMatchObject({ ledTo: false });
-    // What came of the first belongs to it, and neither may be a scrap.
-    expect(at(1, 4)).toBeUndefined();
-    expect(at(2, 3)).toBeUndefined();
-    expect(at(2, 6)).toBeUndefined();
-  });
-
-  it("are cut where most answers say, never in one scene or what is told", () => {
-    expect(cutAt([turn(3), undefined, turn(4)], notes, 0)).toEqual(turn(3));
-    expect(cutAt([turn(3), undefined, undefined], notes, 0)).toBeUndefined();
-    expect(cutAt([turn(3), turn(3), turn(3)], notes, 4)).toBeUndefined();
-    const scene = notes.map((one) => ({ ...one, stay: START }));
-    expect(cutAt([turn(3), turn(3), turn(3)], scene, 0)).toBeUndefined();
-  });
+it("takes what a first telling is called from its top", () => {
+  const text = "I ran.\n\nTitle: a word I said.";
+  expect(
+    openedIn(
+      `**Title:** "The Key"\n\nIn short: I got it. Then I ran.\n\n${text}`,
+    ),
+  ).toEqual({ title: "The Key", what: "I got it. Then I ran.", text });
+  expect(openedIn(text)).toEqual({ text });
+  expect(() => openedIn("Title: The key")).toThrow("tells nothing");
 });
 
 it("takes a telling as plain text, with no section of its own", () => {
@@ -299,8 +285,9 @@ it("leaves out what a telling copies from the page", () => {
   expect(() => accountIn(copied, before)).toThrow("tells nothing");
 });
 
-it("changes on someone's page only what they changed", () => {
+it("changes on people's pages only what they changed", () => {
   const said = {
+    person: "P1",
     new: 1,
     relation: "rival",
     lately: "We\n\n race.",
@@ -314,14 +301,27 @@ it("changes on someone's page only what they changed", () => {
     openThreads: ["a race", "a debt", "a bet"],
     theyThinkOfMe: "She finds me slow.",
   };
-  expect(personIn(json(said), false)).toEqual(change);
+  const people = (told: object[], ...blank: boolean[]) =>
+    peopleIn(json({ people: told }), blank);
   // Who they are is written once, and again when they became someone else.
-  expect(personIn(json(said), true)).toEqual({
-    ...change,
-    lead: "Someone fast.",
-  });
-  expect(personIn(json({ ...said, new: 3 }), false)?.lead).toBe(
-    "Someone fast.",
-  );
-  expect(personIn(json({ ...said, new: 0 }), false)).toBeUndefined();
+  expect(
+    people(
+      [
+        { ...said, person: "P4", new: 0 },
+        said,
+        { ...said, person: "P2" },
+        { ...said, person: "P3", new: 3 },
+        { person: "P6" },
+      ],
+      ...[false, true, false, false, false, false],
+    ),
+  ).toEqual([
+    change,
+    { ...change, lead: "Someone fast." },
+    { ...change, lead: "Someone fast." },
+    undefined,
+    undefined,
+    undefined,
+  ]);
+  expect(() => people([{ person: "P1" }], false)).toThrow("about nobody");
 });

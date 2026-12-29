@@ -2,25 +2,25 @@
 name: story-memory
 description:
   "What the memory model is asked about a character's life: short notes of what
-  happened, which stories they belong to, a few plain questions about each, the
-  telling of the big ones, and what they change between people."
+  happened, which stories they belong to, the telling of the big ones, and what
+  they change between people."
 user-invocable: false
 ---
 
 # Story Memory
 
-Characters never read this. A cheap model does (`src/stories/look.ts`), one
-small question at a time:
+Characters never read this. A cheap model does (`src/stories/look.ts`):
 
 - `day`, the lines and `notes`: short notes of them.
-- `going-over`, `kept`, `loose`, `new` and `place`: which story each belongs to.
-- `one-story`, `questions` and `score`: what a story comes to. Code adds the
-  answers up, so a question's name and its scale from 0 to 4 stay as they are.
-- `these-notes` with `aims`, then with `turn`: whether it is two stories.
+- `going-over`, `kept`, `loose`, `new` and `place`: which story each belongs to,
+  and what each story is called and comes to by now.
 - `diary`, `so-far`, `in-short` or `since`, `lines`, `elsewhere`, `write` or
-  `write-on`, and `how-to-write`: its page.
-- `person` or `someone-new`, `between`, `person-questions`, `who-they-are` or
-  `who-they-became`, and `person-voice`: what stories change on someone's page.
+  `write-on`, `how-to-write`, and `title-first` or `text-only`: its page.
+- `people`, for each `person` or `someone-new` with `between`, then
+  `people-questions` and `person-voice`: what stories change on their pages.
+
+How strong a story is, and whether it is two, the decision model says
+(`story-judgment`).
 
 ## day
 
@@ -96,127 +96,17 @@ now that it belongs there.
 Answer with JSON only:
 
 {"stories": [{"story": "K1 or N1", "wanted": "…", "notes": "3-7, 9", "over":
-"yes or no", "cameFrom": ""}], "rest": "1-2, 8"}
+"yes or no", "cameFrom": "", "title": "…", "what": "…"}], "rest": "1-2, 8"}
 
 - "story": the K number it goes on with, or N1, N2 for new ones.
 - "wanted": in a few words, what someone is after in it.
 - "over": "yes" if they got it, lost it or gave up, "no" if someone is still
   after it.
-
-## one-story
-
-These are notes {me} made on one story in their life, in order:
-
-{notes}
-
-## questions
-
-Answer these questions about the whole of it, from its first note to its last.
-Answer from what the notes show, not from what people say it was. Most of life
-is 0 or 1.
-
-"body": What is the most that physically happened to {me}?
-
-- 0 = only talking or typing
-- 1 = walking, eating, carrying or making something
-- 2 = running, hiding, sneaking, grabbing or taking something
-- 3 = being chased, tackled, hit, shocked or held down, or doing that to someone
-- 4 = being badly hurt, or their life in danger
-
-"stake": What is the most that someone could win or lose here?
-
-- 0 = nothing
-- 1 = something small: a snack, a few minutes, a joke
-- 2 = a day's plans, some money, or looking foolish in front of others
-- 3 = something hard to replace: a job, a home, a friendship, a secret, a
-  precious thing
-- 4 = a life, or everyone's safety
-
-"hurt": How hurt, embarrassed or ashamed was {me}?
-
-- 0 = not at all
-- 1 = a little teased or awkward
-- 2 = clearly embarrassed, let down or offended
-- 3 = humiliated in front of others, or hurt by someone they like
-- 4 = heartbroken, or shamed in a way they can't get over
-
-"rare": How often does something like this happen to an ordinary person here?
-
-- 0 = every day
-- 1 = every week
-- 2 = every month
-- 3 = once a year
-- 4 = once in a lifetime, or never
-
-"known": How many people saw it or will hear of it?
-
-- 0 = nobody else
-- 1 = one or two
-- 2 = a small group
-- 3 = a whole club, class or workplace
-- 4 = a whole school or town, or more
-
-"tell": How good a story is it to tell friends at lunch?
-
-- 0 = there is nothing to tell
-- 1 = one sentence
-- 2 = a short funny or annoying story
-- 3 = a story everyone would want to hear
-- 4 = a story people would still ask for years later
-
-"part": How much of it was {me} part of?
-
-- 0 = none: they only watched, or joked about it
-- 1 = a little: they said or did something small while others did it
-- 2 = they were one of several who did it, or who it was done to
-- 3 = most of it was done by them or to them
-- 4 = all of it was about them
-
-## score
-
-Answer with JSON only, in this shape:
-
-{"title": "…", "what": "…", "body": 0, "stake": 0, "hurt": 0, "rare": 0,
-"known": 0, "tell": 0, "part": 0}
-
-- "title": at most eight words, what they would call it later: by what happened
+- "title": at most eight words, what you would call it later: by what happened
   in it and never again. Not "The Great …".
-- "what": two sentences as they would write them in a diary, as "I": how it
-  began, and how it came out or stands now. Say the biggest thing that happened.
-
-## these-notes
-
-These are notes {me} made, in order:
-
-{notes}
-
-## aims
-
-Answer with JSON only: {"first": "…", "ends": 0, "next": "…"}
-
-- "first": in a few words, what they are after at the beginning.
-- "ends": the number of the note where they have got that, lost it or given up.
-- "next": in a few words, what most of the notes after that are about. "" if
-  there are none.
-
-## turn
-
-A: {first}
-
-B: {next}
-
-How does B go with A?
-
-- 0 = B is the same thing as A in other words, or one more try at it
-- 1 = B is what came of A right away: running off with it, being chased or
-  caught for it, hiding it, bragging about it, using it up
-- 2 = B is a new thing they set out to do, that A only led to or made possible
-- 3 = B has nothing to do with A
-
-Answer with JSON only: {"how": 0, "from": 0}
-
-- "how": the number from the scale.
-- "from": the number of the first note where they set out for B.
+- "what": the whole story so far in two sentences, as "I": how it began, and how
+  it came out or stands now. Say the biggest thing that happened. For a K story,
+  begin as it does now.
 
 ## diary
 
@@ -280,11 +170,28 @@ you speak in the lines.
   came next show it was.
 - If it is not over yet, stop there. Do not sum up at the end.
 
+## text-only
+
 Answer with the text only, with no title.
+
+## title-first
+
+Begin with these two lines, and then the text:
+
+Title: at most eight words, what you would call it later: by what happened in it
+and never again. Not "The Great …".
+
+In short: two sentences, as "I": how it began, and how it came out or stands
+now. Say the biggest thing that happened.
+
+## people
+
+You are {me}, keeping your private wiki. These are people in it, and what
+happened with each of them since you last wrote about them.
 
 ## person
 
-You are {me}, keeping your private wiki. This is your page about {name}:
+== {number}. {name}. Your page says:
 
 They are to you: {relation}
 
@@ -300,7 +207,7 @@ What they think of you, you guess: {think}
 
 ## someone-new
 
-You are {me}, keeping your private wiki. You have no page about {name} yet.
+== {number}. {name}. You have no page about them yet.
 
 ## between
 
@@ -308,17 +215,18 @@ And this happened with {name} since:
 
 {stories}
 
-## person-questions
+## people-questions
 
-What happened has its own pages. Here goes only what it means for you and
-{name}.
+What happened has its own pages. Here goes only what it means for you and each
+of them.
 
-Answer with JSON only:
+Answer with JSON only, with one for each person above:
 
-{"new": 0, "relation": "…", "lately": "…", "open": ["…"], "think": "…", "lead":
-"…"}
+{"people": [{"person": "P1", "new": 0, "relation": "…", "lately": "…", "open":
+["…"], "think": "…", "lead": "…"}]}
 
-- "new": how much this changes how you see {name}.
+- "person": their P number.
+- "new": how much this changes how you see them.
   - 0 = nothing: they were just as your page says
   - 1 = a little: more of the same, one new thing between you
   - 2 = a side of them you had not written down, or you are closer or further
@@ -332,15 +240,8 @@ Answer with JSON only:
   grudge, a plan. Drop what is settled.
 - "think": what you guess they think of you now, from what they said and did,
   not from how you feel.
-
-## who-they-are
-
 - "lead": who they are to you, in two or three sentences: this is the first
-  thing on their page.
-
-## who-they-became
-
-- "lead": "" unless "new" is 3. Then who they are to you, written anew.
+  thing on their page. "" unless "new" is 3, or your page has nothing there yet.
 
 ## person-voice
 
