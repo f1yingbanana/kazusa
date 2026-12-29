@@ -353,7 +353,7 @@
             "type": "integer",
             "minimum": 10,
             "maximum": 720,
-            "description": "World minutes between a slowed character's turns, at the least (default: 90)."
+            "description": "World minutes after a slowed character's turn before what waits, like other slowed characters' messages, wakes them. The end of an activity never waits (default: 90)."
           }
         }
       },

@@ -1731,7 +1731,10 @@ export const SimulationSettingsSchema = z.object({
    * down; `"never"` keeps everyone at full pace.
    */
   slowAfterHours: z.union([z.number().min(1).max(720), z.literal("never")]),
-  /** World minutes between a slowed character's turns, at the least. */
+  /**
+   * World minutes after a slowed character's turn before what waits wakes them.
+   * The end of an activity never waits.
+   */
   slowTurnMinutes: z.number().int().min(10).max(720),
   /** The shortest activity anyone can start, in world minutes. */
   minActivityMinutes: z.number().min(1),
