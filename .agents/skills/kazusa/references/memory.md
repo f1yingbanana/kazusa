@@ -936,10 +936,9 @@ of the 7 greatest), 7 were kept but too weak for one, 2 were still going, and 9
 were missing. 8 of those 9 had been told, then joined into another story, which
 no longer happens. Known faults: pages about what others did while they only
 watched, visitors' claims told as fact, one story told as two. By words alone 9
-of the 156 would now be parts of another, all rightly. How well Gemma answers
-`partOf` and `cameFrom` is not yet measured. The run began at 06:00, so it left
-out the night before, the busiest hours of three of them, and one of the biggest
-moments with it.
+of the 156 would now be parts of another, all rightly. The run began at 06:00,
+so it left out the night before, the busiest hours of three of them, and one of
+the biggest moments with it.
 
 **One character again, from the noon before** (2.8 days, no joining, blocks of
 3,000 characters, full accounts): the biggest moment was there and the strongest
@@ -947,10 +946,29 @@ of all, but the same hours were told over and over. There were 241 parts and 102
 pages; for the stretch both runs share, 112 parts against 42. Of the 153 parts
 rated 40 or more, 70 were about someone else. In the 41 whose lines could still
 be read, up to ten shared most of theirs. Hence the short blocks, the joining,
-the marked lines and `part`. With them one hour was run again, the one with the
-biggest moment: one story where there had been four, 230 words, with some turns
-missing and all in lower case. The wording has changed since; nothing longer has
-been run.
+the marked lines and `part`.
+
+**Her busiest day and the evening before, six times** (26 hours, 1,818 lines of
+her own, 4 cents a run). The last run, on the code as it is: 25 stories on 16
+pages, the biggest told in 494 to 595 words, small ones in about 150. All ten of
+the biggest moments readers had listed from the same lines are in it, and of 65
+quotes 63 are word for word and 2 differ in punctuation. What the runs before it
+showed:
+
+- Of 48 times Gemma said `partOf`, 26 had no word in common with the story it
+  named. One of those was right (a bike called by another word); the rest filed
+  a jailbreak under a cake heist, or a hunt for a gold card under snacks, and
+  then told the hunt again since nothing listed was about it. Hence `onTopic`.
+- Joining at half of the shorter one's lines instead of 60% put a short scene
+  into a long story that then left it out.
+- Told how a first look said it ended, all 4 tellings of a failed grab called it
+  a success. Without that 4 of 4 still did, with the rule about tries alone 4 of
+  4, with both at most 1 of 4.
+
+Runs differ: one left out a scene, being locked out on a roof, that the others
+told. Two of the 115 looks gave broken JSON and were read again. Left: a
+visitor's claim still told as fact now and then, who said a line mixed up once,
+small talk in a group getting a page through the story it is a part of.
 
 **What recall showed** (no model asked): 63 pages from the lab week, 22
 questions about the big ones in other words, matched by words alone. The right
