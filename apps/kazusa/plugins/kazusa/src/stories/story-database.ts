@@ -127,7 +127,10 @@ export interface StoryStore {
   blocks(story: number, notes?: readonly number[]): KeptBlock[];
   /** The stories that have notes of this block. */
   storiesOf(block: number): number[];
-  /** Pages of the story that led to it, and of those it led to. */
+  /**
+   * Pages of the story that led to it, and of those it led to, also by way of
+   * stories that have none.
+   */
   linked(story: number): {
     readonly from?: string;
     readonly to: readonly string[];
@@ -135,7 +138,7 @@ export interface StoryStore {
   /** How strong a story is now; what to do next, if anything. */
   judged(
     story: number,
-    now: Pick<Story, "strength" | "answers">,
+    now: Pick<Story, "strength" | "answers" | "cameFrom">,
     next: Step | undefined,
   ): void;
   /** Goes on to this step, or is done for now. */
@@ -421,14 +424,23 @@ function createStore(file: string): StoryStore {
      WHERE c.block = ? AND o.story IS NOT NULL`,
   );
   const pageFrom = db.prepare(
-    `SELECT page FROM stories WHERE page IS NOT NULL
-       AND n = (SELECT came_from FROM stories WHERE n = ?)`,
+    `WITH RECURSIVE back(n) AS (
+       SELECT came_from FROM stories WHERE n = ?
+       UNION SELECT s.came_from FROM back JOIN stories AS s ON s.n = back.n
+         WHERE s.page IS NULL)
+     SELECT page FROM back JOIN stories USING (n) WHERE page IS NOT NULL`,
   );
   const pagesTo = db.prepare(
-    "SELECT page FROM stories WHERE came_from = ? AND page IS NOT NULL ORDER BY n",
+    `WITH RECURSIVE onward(n) AS (
+       SELECT n FROM stories WHERE came_from = ?
+       UNION SELECT s.n FROM onward JOIN stories AS o ON o.n = onward.n
+         JOIN stories AS s ON s.came_from = o.n WHERE o.page IS NULL)
+     SELECT page FROM onward JOIN stories USING (n)
+     WHERE page IS NOT NULL ORDER BY n`,
   );
   const judge = db.prepare(
-    "UPDATE stories SET answers = ?, strength = ?, step = ? WHERE n = ?",
+    `UPDATE stories SET answers = ?, strength = ?, step = ?,
+       came_from = coalesce(?, came_from) WHERE n = ?`,
   );
   const setStep = db.prepare("UPDATE stories SET step = ? WHERE n = ?");
   const tell = db.prepare(
@@ -617,8 +629,14 @@ function createStore(file: string): StoryStore {
         to: (pagesTo.all(story) as { page: string }[]).map(({ page }) => page),
       };
     },
-    judged(story, { answers, strength }, next) {
-      judge.run(JSON.stringify(answers), strength ?? null, next ?? null, story);
+    judged(story, { answers, strength, cameFrom }, next) {
+      judge.run(
+        JSON.stringify(answers),
+        strength ?? null,
+        next ?? null,
+        cameFrom ?? null,
+        story,
+      );
     },
     next(story, step) {
       setStep.run(step ?? null, story);

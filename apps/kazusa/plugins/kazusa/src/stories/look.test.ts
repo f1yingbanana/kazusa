@@ -49,15 +49,22 @@ const big = (more: Partial<Answers> = {}): Answers => ({
 });
 const small = big({ body: 1, rare: 0, tell: 0 });
 
+/** What is thought of one story, and which it came out of. */
+type Verdict = Answers & { readonly from?: number };
 /** What the decision model answers: a verdict for each story, in order. */
 const verdictsOn = (
   { questions }: DecisionBatch,
-  verdicts: readonly Answers[],
+  verdicts: readonly Verdict[],
 ) =>
   Object.fromEntries(
     Object.keys(questions).map((id) => {
       const [of, story] = id.split("_");
-      const answers = verdicts[story.charCodeAt(0) - 97];
+      const { from, ...answers } = verdicts[story.charCodeAt(0) - 97];
+      if (of === "from") {
+        const choice = from ? `K${from}` : "NONE";
+        const probabilities = { [choice]: 0.6 };
+        return [id, { type: "choice" as const, choice, probabilities }];
+      }
       return [
         id,
         {
@@ -76,7 +83,7 @@ function world(config: Partial<LookDeps["config"]> = {}, file = ":memory:") {
   const prompts: string[] = [];
   const replies: unknown[] = [];
   const batches: DecisionBatch[] = [];
-  const verdicts: (readonly Answers[] | Error | undefined)[] = [];
+  const verdicts: (readonly Verdict[] | Error | undefined)[] = [];
   const pages: Parameters<LookDeps["keepPage"]>[1][] = [];
   const people = new Map<string, PersonChange>();
   let now = START;
@@ -381,9 +388,9 @@ describe("looking back", () => {
     expect(JSON.stringify([prompts, batches])).not.toMatch(
       /\{(me|story|note|name|number|count)\}/,
     );
-    // Told from the lines, and not what is told elsewhere.
+    // Told from the lines. What has no page isn't told elsewhere.
     expect(prompts[1]).toContain("== 1. 08:01 to 08:03, in person, The Roof");
-    expect(prompts[1]).toContain("- Tea\n");
+    expect(prompts[1]).not.toContain("Tea");
     expect(prompts).toHaveLength(2);
     expect(pages).toEqual([
       {
@@ -505,6 +512,8 @@ describe("looking back", () => {
     expect(prompts.at(-2)).toContain("you: both 0");
     expect(prompts.at(-1)).not.toContain("you: both 0");
     expect(prompts.at(-1)).toContain("you: boat 0");
+    expect(prompts.at(-1)).toContain("told somewhere else.");
+    expect(prompts.at(-1)).toContain("- The key\n");
   });
 
   it("tells a moment itself that another story has but will never tell", async () => {
@@ -528,6 +537,71 @@ describe("looking back", () => {
     verdicts.push([big({ part: 1 }), big()]);
     await lookBack(deps, "mara");
     expect(pages).toMatchObject([{ title: "My fall" }]);
+  });
+
+  it("links stories by way of a weak one, which the next page begins with", async () => {
+    const { deps, store, prompts, replies, batches, verdicts, pages, lived } =
+      world();
+    const happened = async (n: number, title: string, verdict: Verdict) => {
+      await lived(title);
+      replies.push(
+        look(
+          notes(`${title} began.`, `${title} went on.`, `${title} ended.`),
+          goes("N1", "1-3", title),
+        ),
+        ...(verdict.rare ? [`${title} told.`] : []),
+      );
+      verdicts.push([verdict]);
+      await lookBack(deps, "mara");
+      expect(store.stories("mara", 1)[0].n).toBe(n);
+    };
+    await happened(1, "Heist", big());
+    await happened(2, "Cell", { ...small, from: 1 });
+    await happened(3, "Escape", { ...big(), from: 2 });
+    // Nothing before the first; then those that mostly happened before.
+    expect(batches[0].questions).not.toHaveProperty("from_a");
+    expect(batches[2].questions.from_a).toMatchObject({
+      criteria: { K1: "Heist", K2: "Cell" },
+    });
+    expect(pages).toMatchObject([
+      { title: "Heist" },
+      { title: "Escape", from: "page-1" },
+    ]);
+    expect(store.linked(1).to).toEqual(["page-3"]);
+    const last = prompts.at(-1)!;
+    expect(last).toContain("told nowhere else:\n\n- Cell began.");
+    expect(last).toContain('Before that was "Heist"');
+  });
+
+  it("tells what a weak story has in the middle of it, where it happened", async () => {
+    const { deps, store, prompts, replies, verdicts, pages, lived } = world();
+    await lived("hunt");
+    await lived("theft");
+    await lived("chase");
+    replies.push(
+      look(
+        notes(
+          "I hid.",
+          ["2", "I went in."],
+          ["2", "I took it."],
+          ["2", "I left."],
+          ["3", "I ran."],
+          ["3", "I was caught."],
+        ),
+        goes("N1", "1, 5, 6", "The chase"),
+        goes("N2", "2-4", "The theft"),
+      ),
+      "All of it.",
+    );
+    verdicts.push([{ ...big(), from: 2 }, small]);
+    await lookBack(deps, "mara");
+    expect(pages).toMatchObject([{ title: "The chase" }]);
+    const last = prompts.at(-1)!;
+    expect(last).toContain("- I hid.\n- I went in.\n- I took it.\n- I left.\n");
+    expect(last).toMatch(/you: hunt 0[^]*you: theft 0[^]*you: chase 0/);
+    expect(last).not.toContain("told nowhere else");
+    // So never again, should that one become strong.
+    expect(store.notes(2).every(({ told }) => told)).toBe(true);
   });
 
   it("gives a big story of other people's no page", async () => {

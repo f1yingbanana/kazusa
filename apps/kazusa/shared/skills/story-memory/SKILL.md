@@ -14,8 +14,9 @@ Characters never read this. A cheap model does (`src/stories/look.ts`):
 - `going-over`, `kept`, `loose`, `day`, the lines, and `look`: short notes of
   the lines, which story each belongs to, and what each story is called and
   comes to by now.
-- `diary`, `so-far`, `in-short` or `since`, `lines`, `elsewhere`, `write` or
-  `write-on`, `how-to-write`, and `title-first` or `text-only`: its page.
+- `diary`, `so-far`, `led-up`, `came-out-of`, `in-short` or `since`, `lines`,
+  `elsewhere`, `write` or `write-on`, `how-to-write`, and `title-first` or
+  `text-only`: its page.
 - `people`, for each `person` or `someone-new` with `between`, then
   `people-questions` and `person-voice`: what stories change on their pages.
 
@@ -116,6 +117,20 @@ you: {title}. {what}
 This is what the page says so far. It stays, and you go on from it:
 
 {account}
+
+## led-up
+
+It came out of this, which is told nowhere else:
+
+{notes}
+
+So begin with that, in one short paragraph: whoever reads this page has to know
+how it came to it.
+
+## came-out-of
+
+Before that was "{title}", which has a page of its own: {what} Say in half a
+sentence that this comes after it, and tell nothing of it again.
 
 ## in-short
 

@@ -2,7 +2,7 @@
 name: story-judgment
 description:
   "Rubric the decision model uses on the stories of a character's life: how
-  strong each is."
+  strong each is, and which it came out of."
 user-invocable: false
 metadata:
   rubricVersion: "1"
@@ -72,6 +72,15 @@ rubric:
         - "they were one of several who did it, or who it was done to"
         - "most of it was done by them or to them"
         - "all of it was about them"
+  cameFrom:
+    question:
+      "The state has stories of {me}, each as the notes {me} made on it, and in
+      `earlier` others of {me}'s. Which of those did story {story} come out of?
+      A story comes out of another if it could not have happened without it: it
+      is what came of it right after, or it uses what was won, stolen, learned
+      or lost there, or it starts from the trouble or the place that one left
+      them in. Sharing people, a place or the day is not enough."
+    none: "None of them: it would have happened all the same"
 ---
 
 # Story Judgment
@@ -79,3 +88,5 @@ rubric:
 System-1 Jev rubric for the stories a character's day is made into
 (`src/stories/judgment.ts`): all those that got notes in one call. Code adds the
 answers up, so a question's name and its five levels stay as they are.
+`cameFrom` is asked of each that has earlier ones near it in time, and links
+them.

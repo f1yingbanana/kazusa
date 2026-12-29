@@ -864,14 +864,22 @@ nothing changes and it is tried later, less and less often.
 - **Judge.** The decision model (Jev) reads all notes of every story that got
   new ones, up to eight stories in a call, and answers seven plain questions
   about each (`story-judgment`, below). So one that began dull can become
-  strong.
+  strong. In the same call it says which earlier story each came out of, of up
+  to nine that mostly happened before it and end no more than a day before it
+  begins; at 50% sure they are linked, else what the chat model named stands. On
+  49 saved stories, with the answers written down first, that is right for 46:
+  one link missed, one to another story than meant, one made up (the 50% and the
+  rule on time were picked on the same 49).
 - **Write.** One of at least `pageFrom` (70) is told on a page, from its first
   note on, whenever it gets there, once it pauses: nothing came of it for an
   hour longer than `restHours`, or some of it has waited `lookAfterHours`. So a
   chase over a whole day is told in one go, not in a piece for each look, and
   also when nobody says another word; lines that still wait are read first,
-  since it may go on in them. The first telling also gives it the title it
-  keeps. After that only what is new is added; a paragraph that mostly copies
+  since it may go on in them. What it came out of comes first: a story with a
+  page in half a sentence, and up to three weak ones, which nothing else tells,
+  in a short paragraph. What a weak one has from the middle of this story is
+  told where it happened, as its own. The first telling also gives it the title
+  it keeps. After that only what is new is added; a paragraph that mostly copies
   the page is left out in code, since shown a long page the model once began
   with its last two again. Weaker ones keep their title, two sentences, notes
   and strength, and don't come to mind. The words of the lines are let go once
@@ -903,8 +911,8 @@ stays. Anyone who speaks in it, is named in the telling and has no page of
 theirs gets one, with the story as its first note, visitors included, known also
 by the short of their name ("ann" for "ann (night courier)"). A moment two
 stories share is told in one of them. `## Linked stories`, on both pages, says
-what it came out of and led to. Sleep never rewrites a story, and none is
-published.
+what it came out of and led to, also by way of weak stories in between. Sleep
+never rewrites a story, and none is published.
 
 **People.** Once a sim day is over and all of it has been read, what its stories
 say of someone, those without a page too, is held against the page they have of
@@ -1075,6 +1083,10 @@ note format.
 - **The decision model judges stories** (2026-12-29): scoring was one call to
   the chat model for each story a look touched. Jev answers it for all of them
   in one, ranks them as well, and gives no text to misread.
+- **The decision model links stories** (2026-12-29): the chat model links only a
+  story it has just begun, and on a saved night and day no two pages were
+  linked, since a weak story stood between them. A page also left out what "is
+  told somewhere else" when that story had no page, so a theft was told nowhere.
 - **Nothing cuts a story in two** (2026-12-29): notes and stories in one answer
   keep events apart by themselves. A step that then looked for a second story
   made seven cuts in two saved days, and five of them broke up one event: a

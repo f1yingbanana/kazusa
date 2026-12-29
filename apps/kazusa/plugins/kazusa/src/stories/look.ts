@@ -20,6 +20,7 @@ import {
   momentOf,
   nearest,
   type NewNote,
+  type Note,
   noteLines,
   notesIn,
   numbered,
@@ -116,6 +117,8 @@ const PERSON_NOTES = 2;
 const STORY_LINES = 14;
 /** A story that begins to matter later than this is told from its notes. */
 const KEEP_WORDS_MS = 7 * 24 * HOUR_MS;
+/** Weak stories in a row that a page begins with, as what led up to it. */
+const LED_UP = 3;
 /** Times one thing is asked before it is let be. */
 const ASKS = 3;
 const NOTES_TOKENS = 6_000;
@@ -431,6 +434,32 @@ const isStrong = (
   { strength = 0, answers }: Pick<Story, "strength" | "answers">,
 ): boolean => strength >= config.pageFrom && (answers?.part ?? 0) >= OWN_PART;
 
+/** The time of the note in the middle of these: when it mostly happened. */
+const middleOf = (notes: readonly Pick<Note, "at">[]): number =>
+  notes.map(({ at }) => at).sort((a, b) => a - b)[notes.length >> 1];
+
+/**
+ * The stories one may have come out of: those near it in time that mostly
+ * happened before it, and didn't come out of it themselves.
+ */
+function earlierThan(
+  store: StoryStore,
+  story: Story,
+  notes: readonly Note[],
+  all: ReadonlyMap<number, Story>,
+): Story[] {
+  const middle = middleOf(notes);
+  const leadsBack = (n: number | undefined, seen = 0): boolean =>
+    n === story.n ||
+    (n !== undefined &&
+      seen < all.size &&
+      leadsBack(all.get(n)?.cameFrom, seen + 1));
+  return [...all.values()]
+    .filter(({ to }) => to > story.from - 24 * HOUR_MS)
+    .filter(({ n }) => !leadsBack(n) && middleOf(store.notes(n)) < middle)
+    .slice(0, LATEST);
+}
+
 /**
  * Judges every story that got notes, as a whole. One that gets no usable answer
  * is asked about alone, and then stays as it was judged before.
@@ -441,10 +470,15 @@ async function judge(
   signal?: AbortSignal,
 ): Promise<void> {
   const { store } = deps;
-  const stories = store
-    .waiting(agentId, "judge")
-    .map((story) => ({ story, notes: store.notes(story.n) }));
-  if (!stories.length) return;
+  const waiting = store.waiting(agentId, "judge");
+  if (!waiting.length) return;
+  const all = new Map(
+    store.stories(agentId, REMEMBERED).map((story) => [story.n, story]),
+  );
+  const stories = waiting.map((story) => {
+    const notes = store.notes(story.n);
+    return { story, notes, earlier: earlierThan(store, story, notes, all) };
+  });
   const rubric = await deps.rubric(agentId);
   const answersOn = async (some: typeof stories) => {
     const { batch, version } = questionsAbout(
@@ -453,17 +487,17 @@ async function judge(
       rubric,
     );
     const said = await deps.decide(agentId, batch, version, signal);
-    return said ? judgedIn(said, some.length) : [];
+    return said ? judgedIn(said, some) : [];
   };
   let unjudged = 0;
   for (const some of together(stories)) {
     const judged = await answersOn(some);
     for (const [i, one] of some.entries()) {
       const { story } = one;
-      const answers =
+      const verdict =
         judged[i] ??
         (some.length > 1 ? (await answersOn([one]))[0] : undefined);
-      if (!answers) {
+      if (!verdict) {
         unjudged += 1;
         store.next(story.n, isStrong(deps, story) ? "write" : undefined);
         continue;
@@ -472,8 +506,11 @@ async function judge(
         .blocks(story.n)
         .reduce((sum, block) => sum + block.own, 0);
       // Never weaker than it was: a dull end takes nothing away.
-      const strength = Math.max(story.strength ?? 0, strengthOf(answers, own));
-      const now = { answers, strength };
+      const strength = Math.max(
+        story.strength ?? 0,
+        strengthOf(verdict.answers, own),
+      );
+      const now = { ...verdict, strength };
       store.judged(story.n, now, isStrong(deps, now) ? "write" : undefined);
     }
   }
@@ -502,17 +539,42 @@ async function write(
       ? its.page !== undefined && other < n
       : its.page !== undefined || (isStrong(deps, its) && other < n);
   };
-  const blocks = store
-    .blocks(
-      n,
-      fresh.map((note) => note.n),
-    )
-    .filter((block) => !store.storiesOf(block.n).some(tellsIt));
-  if (!blocks.length) return store.next(n, undefined);
+  const blocksIn = (of: number, notes: readonly Note[]) =>
+    store
+      .blocks(
+        of,
+        notes.map((note) => note.n),
+      )
+      .filter((block) => !store.storiesOf(block.n).some(tellsIt));
+  const own = blocksIn(n, fresh);
+  if (!own.length) return store.next(n, undefined);
+  // Told or about to be: what only a weak one has is told nowhere else.
+  const isTold = (other: Story): boolean =>
+    other.page !== undefined || isStrong(deps, other);
+  // The weak ones it came out of, back to the last that is told.
+  const weak: Story[] = [];
+  let before = sections.length ? undefined : others.get(story.cameFrom ?? -1);
+  while (before && !isTold(before) && weak.length < LED_UP) {
+    weak.unshift(before);
+    before = others.get(before.cameFrom ?? -1);
+  }
+  const theirs = weak.flatMap((other) => store.notes(other.n));
+  const ledUp = theirs.filter(({ at }) => at < story.from);
+  // What happened in the middle of it is told there, as its own.
+  const within = theirs.filter(({ at, told }) => at >= story.from && !told);
+  const blocks = [
+    ...new Map(
+      [...own, ...weak.flatMap((other) => blocksIn(other.n, within))].map(
+        (block) => [block.n, block],
+      ),
+    ).values(),
+  ].sort((a, b) => a.at - b.at);
+  const happened = [...fresh, ...within].sort((a, b) => a.at - b.at);
   const lines = blocks.flatMap(({ text }) => (text ? [{ text }] : []));
   const around = [...others.values()].filter(
     (other) =>
       other.n !== n &&
+      isTold(other) &&
       other.from <= story.to + HOUR_MS &&
       other.to >= story.from - HOUR_MS,
   );
@@ -525,8 +587,16 @@ async function write(
       paragraphs(
         say("diary", { title: story.title, what: story.what }),
         more ? say("so-far", { account }) : undefined,
+        before && isTold(before)
+          ? say("came-out-of", { title: before.title, what: before.what })
+          : undefined,
+        ledUp.length
+          ? say("led-up", {
+              notes: ledUp.map(({ what }) => `- ${what}`).join("\n"),
+            })
+          : undefined,
         say(more ? "since" : "in-short", {
-          notes: fresh.map((note) => `- ${note.what}`).join("\n"),
+          notes: happened.map((note) => `- ${note.what}`).join("\n"),
         }),
         lines.length ? say("lines", { lines: numbered(lines) }) : undefined,
         around.length
@@ -556,8 +626,8 @@ async function write(
   store.told(
     n,
     { title, what },
-    { date: dayOf(fresh[0].at), text },
-    fresh.map((note) => note.n),
+    { date: dayOf(middleOf(fresh)), text },
+    happened.map((note) => note.n),
   );
 }
 
