@@ -1,16 +1,21 @@
+import { shortDate } from "../context-engine/format.ts";
+import { LINKED, parsePage } from "./page.ts";
+import { sectionOf, withField, withSection } from "./writes.ts";
+
 /**
  * Something that happened to a character, as a page of their own wiki
- * (memory.md §7.8): what happened as its name, how it ended as its summary, and
- * their telling, with links to who and what is in it.
+ * (memory.md §7.8): what happened as its name, how it stands as its summary,
+ * and their telling, with links to who and what is in it. What came later has a
+ * section each, and a last one links the stories it came out of or led to.
  */
-export interface StoryPage {
+export interface StoryPart {
   readonly about: string;
   readonly ended: string;
+  /** False when it was still going. */
+  readonly over: boolean;
   readonly telling: string;
   /** Sim date it began on. */
   readonly date: string;
-  /** How strong a memory it was then, 0 to 100. */
-  readonly strength: number;
 }
 
 /** A page a story can link to, and the names it may go by in the telling. */
@@ -71,9 +76,9 @@ export function withLinks(text: string, pages: readonly Linkable[]): string {
   return linked;
 }
 
-/** The whole page. */
+/** The page of a story of one part so far. */
 export function storyText(
-  { about, ended, telling, date, strength }: StoryPage,
+  { about, ended, telling, date }: StoryPart,
   touched: readonly Linkable[],
 ): string {
   return [
@@ -81,7 +86,6 @@ export function storyText(
     `name: ${JSON.stringify(flat(about))}`,
     `summary: ${JSON.stringify(flat(ended))}`,
     `date: ${date}`,
-    `strength: ${strength}`,
     `touched: ${JSON.stringify(touched.map(({ id }) => id))}`,
     "---",
     "",
@@ -90,4 +94,59 @@ export function storyText(
     withLinks(flat(telling) || flat(ended), touched),
     "",
   ].join("\n");
+}
+
+const AFTER_PARTS = new RegExp(`^## (?:${LINKED}|Notes)[ \\t]*$`, "m");
+
+/** The page with what came later, under its day and how it ended. */
+export function withPart(
+  raw: string,
+  { about, ended, over, telling, date }: StoryPart,
+  touched: readonly Linkable[],
+): string {
+  const section = [
+    `## ${shortDate(date)}: ${flat(over ? ended : about)}`,
+    "",
+    withLinks(flat(telling) || flat(ended), touched),
+    "",
+  ].join("\n");
+  const at = raw.search(AFTER_PARTS);
+  const next =
+    at < 0
+      ? `${raw.trimEnd()}\n\n${section}`
+      : `${raw.slice(0, at)}${section}\n${raw.slice(at)}`;
+  const all = new Set([
+    ...parsePage(raw, "stories/story.md").touched,
+    ...touched.map(({ id }) => id),
+  ]);
+  return [
+    ["summary", JSON.stringify(flat(ended))],
+    ["seen", date],
+    ["touched", JSON.stringify([...all])],
+  ].reduce((text, [field, value]) => withField(text, field, value), next);
+}
+
+/** The page with how strong a memory it is: never less than it says. */
+export const withStrength = (raw: string, strength: number): string =>
+  withField(
+    raw,
+    "strength",
+    String(
+      Math.max(strength, parsePage(raw, "stories/story.md").strength ?? 0),
+    ),
+  );
+
+/** The page with a link to a story it came out of or led to, once. */
+export function withStory(
+  raw: string,
+  how: "came out of" | "led to",
+  other: { readonly id: string; readonly name: string },
+): string {
+  const links = sectionOf(raw, LINKED).trim();
+  if (links.includes(`[[${other.id}|`)) return raw;
+  return withSection(
+    raw,
+    LINKED,
+    `${links}\n- ${how} ${linkTo(other.id, other.name)}`,
+  );
 }

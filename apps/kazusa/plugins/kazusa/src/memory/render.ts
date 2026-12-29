@@ -1,7 +1,8 @@
+import { shortDate } from "../context-engine/format.ts";
 import { isGuest } from "../identity.ts";
 import { DEPTHS } from "./knowledge.ts";
 import { PASSAGE_FLOOR, type Entity, type Signal } from "./retrieve.ts";
-import { plainLinks, type Note, type Page } from "./page.ts";
+import { LINKED, plainLinks, type Note, type Page } from "./page.ts";
 
 export interface RenderOptions {
   /** Whole entities are kept or dropped, never cut. */
@@ -11,13 +12,7 @@ export interface RenderOptions {
   readonly nameOf: (id: string) => string | undefined;
 }
 
-const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 const flatten = (text: string): string => text.replace(/\s+/g, " ").trim();
-
-const shortDate = (date: string): string => {
-  const [, month, day] = date.split("-");
-  return `${MONTHS[Number(month) - 1]} ${Number(day)}`;
-};
 
 const label = (entity: Entity): string => {
   const page = (entity.personal ?? entity.world)!;
@@ -326,12 +321,20 @@ export function inFocus(
         .map((part) => part.text),
     );
   // Something that happened to them, as they tell it: only what comes to mind
-  // easily enough (`STORY`), or was named.
+  // easily enough (`STORY`), or was named. Of a long one, how it began, the
+  // latest of what came later, and what it is linked with.
   if (
     entity.personal?.kind === "story" &&
     (front || (entity.recalled ?? 0) >= PASSAGE_FLOOR)
-  )
-    return new Set(parts.map((part) => part.text));
+  ) {
+    const later = parts.filter(
+      ({ kind, text }) => kind === "section" && !text.startsWith(`${LINKED}:`),
+    );
+    const between = new Set(later.slice(0, -1));
+    return new Set(
+      parts.filter((part) => !between.has(part)).map((part) => part.text),
+    );
+  }
   // The newest notes a cue reached: by day 7 a friend's entry showed a dozen.
   const notes = new Set(
     parts

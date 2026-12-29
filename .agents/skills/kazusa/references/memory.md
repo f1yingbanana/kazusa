@@ -825,15 +825,28 @@ moment or for sleep, since some characters have neither.
   (read, for a text), cut to 150 characters. In a chat of more than 20, only
   their own lines and those naming them. The first pass begins at the present,
   and so does one that finds itself more than 48 sim hours behind.
+- A block is one place or one talk. A chat that is never quiet is cut into
+  stretches of 3,000 characters: as one block of hours, every story in it had
+  the same lines and so the same strength.
 - **One story**: someone is after something, until they get it, lose it or give
-  up, across however many places and chats. Two that a model told apart but that
-  share 60% of their chats are joined.
+  up, across however many places and chats. Two are never joined for happening
+  in the same chats: that made 339 joins in 76 looks, nearly all of them wrong,
+  and lost some of the biggest stories inside small ones.
 - **Waiting lines**: a story still going when the lines stop isn't kept. Its
   lines wait, and the next look reads them again with the new ones, so it is
   told once, whole. After `patience` (4) looks it is kept as it stands. Lines
   that got no usable answer wait the same way, then are let go; when the model
   can't be reached, nothing changes and it is tried again, less and less often.
-- A story in which they said fewer than three things is someone else's.
+- **What comes later** is a part of the story it goes on with, not a new one. A
+  look is shown the 12 stories that moved last, by number, and says which one a
+  new story is `partOf`. Where it doesn't, words do (`sameStory`): the same ones
+  for what it was about, names aside, over the same time, or two of them within
+  six sim hours. Only what came after the last part counts, so one told again
+  with nothing new is dropped.
+- **Another story that grew out of one** is kept on its own and linked to it
+  (`cameFrom`). Neither can point at one older than those 12.
+- A story, or a new part, in which they said fewer than three things isn't kept:
+  it was someone else's.
 
 **Strength** (0 to 100). No model is asked how long something will be
 remembered. It answers six plain questions about each story from 0 to 4
@@ -843,6 +856,10 @@ is) and code adds them up:
 
 `7·rare + 5·tell + 4·(body + known + hurt + stake) + 2.5·log₂(1 + own lines) − 14`
 
+Each part is asked about on its own, in order. The story goes by the highest
+answer to each question and all their lines, so a weak one can become strong,
+and a dull end takes nothing away.
+
 A story whose questions got no usable answer four times is kept without a
 strength. The weights were fitted on 200 stories from a saved world and agree
 with one reader's own marks on 22 of them at 0.72 (correlation).
@@ -851,9 +868,13 @@ with one reader's own marks on 22 of them at 0.72 (correlation).
 `wiki/stories/<date>-<about>.md`, told as they'd tell it, with `date`,
 `strength`, how it ended as its `summary`, and who and what is in it as links
 and `touched`. Anyone the telling names who has no page of theirs gets one, with
-the story as its first note, visitors included. Weaker ones are only counted. In
-the lab week that is about 5 pages a day for the busiest two characters and
-under 1 for a calm one. Sleep never rewrites a story, and none is published.
+the story as its first note, visitors included. Each later part becomes a
+section under its day (`## Mar 10: lost it to Hope`); `summary` is then how it
+stands now, `seen` that day, and what people wrote on the page stays.
+`## Linked stories`, on both pages, says what it came out of and led to. Weaker
+ones are only counted. In the lab week that is about 5 pages a day for the
+busiest two characters and under 1 for a calm one. Sleep never rewrites a story,
+and none is published.
 
 **How easily it is recalled** (`storyActivation`), on the scale of familiarity
 (§7.7): what happened counts as many uses as it was strong, and each time it
@@ -861,8 +882,9 @@ came to mind since as one more, one a day at most; all fade with sim time.
 
 `ln( 10^(0.5·(strength − 15)/25) · hours^−0.5 + Σ hours since each recall^−0.5 )`
 
-So 25 points more last ten times as long. A recall is a story shown in a real
-turn, or found with `recall`; a look at the prompt counts for nothing.
+Hours count from its last part. So 25 points more last ten times as long. A
+recall is a story shown in a real turn, or found with `recall`; a look at the
+prompt counts for nothing.
 
 **Which comes to mind** (`STORY` in `retrieve.ts`, the one place to tune it):
 
@@ -871,9 +893,10 @@ turn, or found with `recall`; a look at the prompt counts for nothing.
 A story has to be about the moment (0.38 before the rest is added), however big
 it was. With no vectors, words stand in for the cosine: two at least and 40% of
 those searched for, or the only one. At most `MAX_STORIES` (2) from 0.45 up are
-shown, whole. Stories are ranked among themselves, out of the keyword, semantic
-and link signals, so hundreds of them never crowd out other pages; the one or
-two shown count toward the length like any entry.
+shown: how it began, its latest part and its links, the rest with `recall`.
+Stories are ranked among themselves, out of the keyword, semantic and link
+signals, so hundreds of them never crowd out other pages; the one or two shown
+count toward the length like any entry.
 
 **Comparing**: `GET /kazusa/memory/stories?agent=` (who may manage the world)
 gives someone's stories, newest first, with their answers, strength and page;
@@ -886,6 +909,17 @@ over. The wording and the JSON asked for in words have changed since and are not
 yet measured. Of 29 memories checked against the lines, 19 were right, 6 had
 small errors, 1 was wrong and 3 told a visitor's rumour as fact, which `telling`
 now asks to name as a claim.
+
+**What five characters kept** (two saved days and a morning, before parts and
+links): 156 stories, 82 of them pages, 6 to 28 each. Readers of the same lines
+first listed the 49 biggest moments without seeing the pages. 31 had a page (6
+of the 7 greatest), 7 were kept but too weak for one, 2 were still going, and 9
+were missing. At least 7 of those had been told, then joined into another story,
+which no longer happens. Known faults: pages about what others did while they
+only watched, visitors' claims told as fact, one story told as two. By words
+alone 9 of the 156 would now be parts of another, all rightly. How well Gemma
+answers `partOf` and `cameFrom` is not yet measured, nor is a run without the
+joining.
 
 **What recall showed** (no model asked): 63 pages from the lab week, 22
 questions about the big ones in other words, matched by words alone. The right

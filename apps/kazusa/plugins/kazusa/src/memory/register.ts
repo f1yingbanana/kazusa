@@ -125,7 +125,10 @@ import {
   storyId,
   storyText,
   type Linkable,
-  type StoryPage,
+  type StoryPart,
+  withPart,
+  withStory,
+  withStrength,
 } from "./story-page.ts";
 import {
   deleteSource,
@@ -367,17 +370,32 @@ export interface MemoryService {
     now: number,
   ) => Promise<ReadonlyMap<string, number>>;
   /**
-   * Writes something that happened to them as a page of their own, and a page
-   * for everyone in its telling they had none on. Returns its id.
+   * Writes something that happened to them as a page of their own, or what is
+   * new of it onto the page it has, and a page for everyone in its telling they
+   * had none on. Returns its id.
    */
   readonly keepStory: (
     agentId: string,
-    story: StoryPage & {
+    story: {
       /** Tells apart two of one day about the same. */
       readonly n: number;
-      /** Who spoke in it. */
-      readonly cast: readonly { readonly id: string; readonly name: string }[];
-      readonly places: readonly string[];
+      /** How strong a memory it is by now, 0 to 100. */
+      readonly strength: number;
+      /** All of it so far, first to last. */
+      readonly parts: readonly (StoryPart & {
+        /** Who spoke in it. */
+        readonly cast: readonly {
+          readonly id: string;
+          readonly name: string;
+        }[];
+        readonly places: readonly string[];
+        /** Whether its page has it already. */
+        readonly told: boolean;
+      })[];
+      readonly page?: string;
+      /** The page of the story that led to it, and of those it led to. */
+      readonly from?: string;
+      readonly to: readonly string[];
     },
   ) => string;
   /** Whether `agentId` has always known `other`: their page on them says so. */
@@ -1040,72 +1058,107 @@ export function registerMemory(
     fillIn: () => embedInBackground(),
     use: familiarity.use,
     familiarity: familiarTo,
-    keepStory: (agentId, { n, cast, places, ...story }) => {
+    keepStory: (agentId, { n, strength, parts, page: written, from, to }) => {
       const world = index.world();
-      const personal = index.personal(agentId);
       const wiki = path.join(workspaceOf(agentId), "wiki");
-      const words = `${story.about}. ${story.ended}. ${story.telling}`;
-      const wanted = storyId(story.date, story.about, n);
-      const id = readSource(wiki, wanted).exists ? `${wanted}-${n}` : wanted;
-      const touched = new Map<string, Linkable>();
-      for (const person of cast) {
-        if (isUser(person.id) || person.id === agentId) continue;
-        const visitor = isGuest(person.id);
-        // A visitor who goes by a character's name isn't them, and the telling
-        // can't say which of the two it means.
-        if (visitor && world.resolve(person.name)) continue;
-        const names = visitor
-          ? [person.name]
-          : namesOf(person.id, world.pages.get(person.id));
-        if (!namesThem(words, names)) continue;
-        // One noted under their name before they had a page of their own.
-        const page =
-          personal.get(pageIdOf(person.id)) ??
-          (visitor
-            ? ownPageNamed(
-                [...personal.values()].filter(
-                  (one) => one.kind === "person" && !one.personId,
-                ),
-                person.name,
-              )
-            : undefined);
-        const pageId = page?.id ?? pageIdOf(person.id);
-        touched.set(pageId, { id: pageId, names });
-        if (page) continue;
-        applyOperation(
-          path.join(wiki, readSource(wiki, pageId, "person").path),
-          (raw) =>
-            raw ??
-            withNote(
-              newPage(
-                world.pages.get(pageId)?.name ?? person.name,
-                "seen it",
-                visitor ? person.id : undefined,
-              ),
-              {
-                date: story.date,
-                source: "seen it",
-                certainty: "sure",
-                text: `${linkTo(id, story.about)}: ${story.ended}`,
-              },
-            ),
-        );
-      }
+      const fileOf = (id: string) =>
+        path.join(wiki, readSource(wiki, id, "story").path);
+      const wanted = storyId(parts[0].date, parts[0].about, n);
+      const id =
+        written ??
+        (readSource(wiki, wanted).exists ? `${wanted}-${n}` : wanted);
       const { candidates } = sightOf(index, {
         agentId,
         now: deps.clock.time(),
       });
-      for (const named of mentionsIn(words, candidates.values())) {
-        const page = candidates.get(named)!;
-        if (named !== agentId && page.kind !== "story" && !touched.has(named))
-          touched.set(named, { id: named, names: pageNames(page) });
-      }
-      for (const place of places)
-        if (world.pages.has(place) && !touched.has(place))
-          touched.set(place, { id: place, names: [] });
-      applyOperation(path.join(wiki, readSource(wiki, id, "story").path), () =>
-        storyText(story, [...touched.values()]),
-      );
+      /** Who and what a part has in it; whoever had no page gets one. */
+      const inIt = ({ cast, places, ...part }: (typeof parts)[number]) => {
+        const personal = index.personal(agentId);
+        const words = `${part.about}. ${part.ended}. ${part.telling}`;
+        const touched = new Map<string, Linkable>();
+        for (const person of cast) {
+          if (isUser(person.id) || person.id === agentId) continue;
+          const visitor = isGuest(person.id);
+          // A visitor who goes by a character's name isn't them, and the
+          // telling can't say which of the two it means.
+          if (visitor && world.resolve(person.name)) continue;
+          const names = visitor
+            ? [person.name]
+            : namesOf(person.id, world.pages.get(person.id));
+          if (!namesThem(words, names)) continue;
+          // One noted under their name before they had a page of their own.
+          const page =
+            personal.get(pageIdOf(person.id)) ??
+            (visitor
+              ? ownPageNamed(
+                  [...personal.values()].filter(
+                    (one) => one.kind === "person" && !one.personId,
+                  ),
+                  person.name,
+                )
+              : undefined);
+          const pageId = page?.id ?? pageIdOf(person.id);
+          touched.set(pageId, { id: pageId, names });
+          if (page) continue;
+          applyOperation(
+            path.join(wiki, readSource(wiki, pageId, "person").path),
+            (raw) =>
+              raw ??
+              withNote(
+                newPage(
+                  world.pages.get(pageId)?.name ?? person.name,
+                  "seen it",
+                  visitor ? person.id : undefined,
+                ),
+                {
+                  date: part.date,
+                  source: "seen it",
+                  certainty: "sure",
+                  text: `${linkTo(id, part.about)}: ${part.ended}`,
+                },
+              ),
+          );
+        }
+        for (const named of mentionsIn(words, candidates.values())) {
+          const page = candidates.get(named)!;
+          if (named !== agentId && page.kind !== "story" && !touched.has(named))
+            touched.set(named, { id: named, names: pageNames(page) });
+        }
+        for (const place of places)
+          if (world.pages.has(place) && !touched.has(place))
+            touched.set(place, { id: place, names: [] });
+        return [...touched.values()];
+      };
+      // One whose page a person deleted since is written again, whole.
+      const gone = !readSource(wiki, id).exists;
+      const told = parts
+        .filter((part) => gone || !part.told)
+        .map((part) => ({ part, touched: inIt(part) }));
+      const stories = index.personal(agentId);
+      const others = [
+        ...(from ? [{ how: "came out of" as const, other: from }] : []),
+        ...to.map((other) => ({ how: "led to" as const, other })),
+      ].filter(({ other }) => stories.has(other));
+      applyOperation(fileOf(id), (raw) => {
+        let next = told.reduce<string | undefined>(
+          (page, { part, touched }) =>
+            page === undefined
+              ? storyText(part, touched)
+              : withPart(page, part, touched),
+          raw,
+        )!;
+        next = withStrength(next, strength);
+        for (const { how, other } of others)
+          next = withStory(next, how, stories.get(other)!);
+        return next;
+      });
+      for (const { how, other } of others)
+        applyOperation(fileOf(other), (raw) =>
+          withStory(raw!, how === "led to" ? "came out of" : "led to", {
+            id,
+            name: parts[0].about,
+          }),
+        );
       embedInBackground(agentId);
       return id;
     },

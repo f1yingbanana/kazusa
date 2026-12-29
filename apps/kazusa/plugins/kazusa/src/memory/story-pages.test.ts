@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -94,18 +94,36 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-const keep = (more: Partial<Parameters<MemoryService["keepStory"]>[1]> = {}) =>
+type Kept = Parameters<MemoryService["keepStory"]>[1];
+const part = (more: Partial<Kept["parts"][number]> = {}) => ({
+  about: "Mara after the stolen lantern",
+  ended: "won it back on the pier",
+  telling:
+    "saltyfan bet me I'd never catch the thief. I chased him down the pier with Tobin Vell and won the lantern back.",
+  over: true,
+  date: "2026-03-08",
+  cast: [VISITOR, { id: "tobin-vell", name: "Tobin Vell" }],
+  places: ["lamp_hall"],
+  told: false,
+  ...more,
+});
+/** Keeps a story of one part, or of these. */
+const keep = ({
+  n = 1,
+  strength = 60,
+  parts,
+  page,
+  from,
+  to = [],
+  ...more
+}: Partial<Kept & Kept["parts"][number]> = {}) =>
   memory.keepStory("mara-vell", {
-    n: 1,
-    about: "Mara after the stolen lantern",
-    ended: "won it back on the pier",
-    telling:
-      "saltyfan bet me I'd never catch the thief. I chased him down the pier with Tobin Vell and won the lantern back.",
-    date: "2026-03-08",
-    strength: 60,
-    cast: [VISITOR, { id: "tobin-vell", name: "Tobin Vell" }],
-    places: ["lamp_hall"],
-    ...more,
+    n,
+    strength,
+    parts: parts ?? [part(more)],
+    ...(page ? { page } : {}),
+    ...(from ? { from } : {}),
+    to,
   });
 
 const said = (text: string) => ({
@@ -131,6 +149,70 @@ describe("a story's page", () => {
     });
     // Another that day about the same is another page.
     expect(keep({ n: 2 })).toBe(`${id}-2`);
+  });
+
+  it("goes on with what came later, and keeps what people wrote", () => {
+    const first = part();
+    const id = keep({ parts: [first] });
+    const file = path.join(wiki(), `stories/${id}.md`);
+    writeFileSync(
+      file,
+      `${readFileSync(file, "utf8").replace("strength: 60", "strength: 80")}\n## Notes\n\n- 2026-03-08 (my guess, think so): He let me win.\n`,
+    );
+    const later = part({
+      about: "Mara after the lantern again",
+      ended: "lost it to Hope",
+      telling: "Hope Marrow took it while I slept.",
+      date: "2026-03-10",
+      cast: [{ id: "hope-marrow", name: "Hope Marrow" }],
+      places: [],
+    });
+    expect(keep({ page: id, parts: [{ ...first, told: true }, later] })).toBe(
+      id,
+    );
+    const text = read(`stories/${id}.md`);
+    expect(text.match(/chased him down the pier/g)).toHaveLength(1);
+    expect(parsePage(text, `stories/${id}.md`)).toMatchObject({
+      name: "Mara after the stolen lantern",
+      summary: "lost it to Hope",
+      date: "2026-03-08",
+      seen: "2026-03-10",
+      strength: 80,
+      touched: ["discord-abc123", "tobin-vell", "lamp_hall", "hope-marrow"],
+      sections: [
+        {
+          title: "Mar 10: lost it to Hope",
+          text: "[[hope-marrow|Hope Marrow]] took it while I slept.",
+        },
+      ],
+      notes: [{ text: "He let me win." }],
+      problems: [],
+    });
+    // One whose page was deleted is told whole again.
+    rmSync(file);
+    keep({ page: id, parts: [{ ...first, told: true }, later] });
+    expect(read(`stories/${id}.md`)).toContain("chased him down the pier");
+  });
+
+  it("links a story with the one it came out of, on both pages", () => {
+    const from = keep();
+    const id = keep({
+      n: 2,
+      about: "Mara after Tobin's [boat]",
+      from,
+      to: ["2026-03-01-gone"],
+    });
+    keep({ n: 2, about: "Mara after Tobin's [boat]", page: id, from });
+    expect(
+      parsePage(read(`stories/${id}.md`), "stories/x.md").sections.at(-1),
+    ).toEqual({
+      title: "Linked stories",
+      text: `- came out of [[${from}|Mara after the stolen lantern]]`,
+      knownBy: [],
+    });
+    expect(
+      parsePage(read(`stories/${from}.md`), "stories/x.md").sections,
+    ).toMatchObject([{ text: `- led to [[${id}|Mara after Tobin's boat]]` }]);
   });
 
   it("makes a page for whoever is in it and had none", () => {
@@ -210,6 +292,30 @@ describe("recalling a story", () => {
     );
   });
 
+  it("tells how a long one began and what came of it last", async () => {
+    const parts = [
+      part(),
+      ...["Hid it.", "Lost it again, asleep on the pier.", "Sold it."].map(
+        (telling, i) =>
+          part({ telling, ended: "later", date: `2026-03-0${i + 8}` }),
+      ),
+    ];
+    const id = keep({ parts });
+    const other = keep({ n: 5, about: "Mara after a boat", from: id });
+    const { onYourMind } = await memory.prefetch(
+      said("Did anyone catch that lantern thief on the pier?"),
+      { turn: true },
+    );
+    expect(other).toContain("boat");
+    expect(onYourMind).toContain("chased him down the pier");
+    expect(onYourMind).toContain("Mar 10: later: Sold it.");
+    expect(onYourMind).toContain("led to Mara after a boat");
+    expect(onYourMind).not.toContain("asleep on the pier");
+    expect(await call("recall", { query: "stolen lantern" })).toContain(
+      "asleep on the pier",
+    );
+  });
+
   it("puts the strong before the weak, and shows two at most", async () => {
     for (const [n, strength] of [40, 95, 41, 70].entries())
       keep({ n, about: `lantern chase number ${n}`, strength });
@@ -275,6 +381,19 @@ describe("recalling a story", () => {
         at(days),
         0.5,
       );
+    // Counted from the last of it.
+    expect(
+      storyActivation(
+        {
+          date: "2026-01-01",
+          seen: new Date(NOW).toISOString().slice(0, 10),
+          strength: 60,
+        },
+        undefined,
+        NOW,
+        0.5,
+      ),
+    ).toBe(how(60, 0));
     // 25 points more last ten times as long.
     expect(how(65, 100)).toBeCloseTo(how(40, 10), 1);
     expect(how(40, 30, 28)).toBeGreaterThan(how(40, 10));

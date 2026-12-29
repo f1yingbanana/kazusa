@@ -134,12 +134,14 @@ const TENFOLD = 25;
  * in days unless it is thought of again, and one thought of often stays.
  */
 export function storyActivation(
-  page: Pick<Page, "date" | "strength">,
+  page: Pick<Page, "date" | "seen" | "strength">,
   uses: Uses | undefined,
   now: number,
   decay: number,
 ): number {
-  const at = Date.parse(`${(page.date ?? "").slice(0, 10)}T12:00:00Z`);
+  // Since the last of it happened (`seen`), however long ago it began.
+  const last = page.seen ?? page.date ?? "";
+  const at = Date.parse(`${last.slice(0, 10)}T12:00:00Z`);
   // An undated one (written by hand) is as if it happened a day ago.
   const age = Math.max(1, Number.isNaN(at) ? 24 : (now - at) / HOUR_MS);
   const weight =

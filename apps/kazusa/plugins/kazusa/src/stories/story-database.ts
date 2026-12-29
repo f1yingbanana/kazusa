@@ -24,24 +24,47 @@ export interface Story {
   readonly strength?: number;
   /** Its page in their wiki, when it was strong enough for one. */
   readonly page?: string;
+  /** The first part of the story it goes on with, when it isn't one itself. */
+  readonly partOf?: number;
+  /** The first part of the story that led to it. */
+  readonly cameFrom?: number;
 }
 
-/** What its questions and its page need; forgotten once they are answered. */
-export interface StorySource {
-  /** Its lines. */
-  readonly excerpt: string;
+/** Who and what was in it, for its page. */
+export interface Company {
   /** Who spoke in it, themselves aside. */
   readonly cast: readonly { readonly id: string; readonly name: string }[];
   /** Where it happened, by id. */
   readonly places: readonly string[];
 }
 
-export type NewStory = Omit<Story, "n" | "page" | "answers" | "strength"> &
-  StorySource;
+/** Another story: one kept before, or by its place among those of this look. */
+export type Reference = { readonly kept: number } | { readonly told: number };
+
+export interface NewStory
+  extends
+    Omit<Story, "n" | "page" | "answers" | "strength" | "partOf" | "cameFrom">,
+    Company {
+  /** Its lines, for its questions; forgotten once they are answered. */
+  readonly excerpt: string;
+  /** What it goes on with or came from, told before it. */
+  readonly partOf?: Reference;
+  readonly cameFrom?: Reference;
+}
 
 /** A kept story still to be asked about. */
-export interface Unrated extends StorySource {
+export interface Unrated {
   readonly story: Story;
+  readonly excerpt: string;
+}
+
+/** A story and what it is linked with. */
+export interface Whole {
+  /** Its parts so far, first to last. */
+  readonly parts: readonly (Story & Company)[];
+  /** The page of the story that led to it, and of those it led to. */
+  readonly from?: string;
+  readonly to: readonly string[];
 }
 
 /** What someone has set aside since they last looked back. */
@@ -80,11 +103,18 @@ export interface StoryStore {
   ): void;
   /**
    * These characters' kept stories with no answers yet, asked fewer than
-   * `tries` times; the least asked first, so none holds up the rest.
+   * `tries` times; the least asked first, so none holds up the rest. A part
+   * waits for those before it.
    */
   unrated(agentIds: Iterable<string>, tries: number, limit: number): Unrated[];
   /** Counts a time a story was asked about with no usable answer. */
   unanswered(n: number): void;
+  /** The story `n` is a part of, up to `n`. */
+  whole(n: number): Whole;
+  /**
+   * What was answered about `n`, and what its story comes to with it: how
+   * strong, and the page that now tells all of it so far.
+   */
   rate(n: number, answers: Answers, strength: number, page?: string): void;
   /** Someone's kept stories, newest first. */
   stories(agentId: string, limit: number): Story[];
@@ -116,7 +146,10 @@ CREATE TABLE IF NOT EXISTS stories (
   over INTEGER NOT NULL,
   telling TEXT NOT NULL,
   own_lines INTEGER NOT NULL,
-  source TEXT,
+  company TEXT NOT NULL,
+  part_of INTEGER,
+  came_from INTEGER,
+  excerpt TEXT,
   tries INTEGER NOT NULL DEFAULT 0,
   answers TEXT,
   strength INTEGER,
@@ -125,6 +158,10 @@ CREATE TABLE IF NOT EXISTS stories (
 CREATE INDEX IF NOT EXISTS stories_by_agent ON stories (agent_id, n);
 CREATE INDEX IF NOT EXISTS stories_unrated ON stories (tries, n)
   WHERE answers IS NULL;
+CREATE INDEX IF NOT EXISTS stories_by_whole ON stories (part_of, n)
+  WHERE part_of IS NOT NULL;
+CREATE INDEX IF NOT EXISTS stories_by_cause ON stories (came_from)
+  WHERE came_from IS NOT NULL;
 `;
 
 const VERSION = 1;
@@ -159,7 +196,10 @@ interface StoryRow {
   readonly over: number;
   readonly telling: string;
   readonly own_lines: number;
-  readonly source: string | null;
+  readonly company: string;
+  readonly part_of: number | null;
+  readonly came_from: number | null;
+  readonly excerpt: string | null;
   readonly answers: string | null;
   readonly strength: number | null;
   readonly page: string | null;
@@ -181,6 +221,8 @@ const decode = (row: StoryRow): Story => ({
     : { answers: JSON.parse(row.answers) as Answers }),
   ...(row.strength === null ? {} : { strength: row.strength }),
   ...(row.page === null ? {} : { page: row.page }),
+  ...(row.part_of === null ? {} : { partOf: row.part_of }),
+  ...(row.came_from === null ? {} : { cameFrom: row.came_from }),
 });
 
 /** What a line's JSON keeps; the columns hold the rest. */
@@ -234,21 +276,46 @@ function createStore(file: string): StoryStore {
   const keep = db.prepare(
     `INSERT INTO stories
        (agent_id, first_at, last_at, kept_at, about, ended, over, telling,
-        own_lines, source)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        own_lines, excerpt, company, part_of, came_from)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  const firstPart = db.prepare(
+    "SELECT coalesce(part_of, n) AS n FROM stories WHERE n = ?",
   );
   const unrated = db.prepare(
-    `SELECT * FROM stories WHERE answers IS NULL AND tries < ?
-       AND agent_id IN (SELECT value FROM json_each(?))
-     ORDER BY tries, n LIMIT ?`,
+    `SELECT * FROM stories AS s WHERE answers IS NULL AND tries < :tries
+       AND agent_id IN (SELECT value FROM json_each(:agents))
+       AND NOT EXISTS (
+         SELECT 1 FROM stories AS e
+         WHERE (e.n = s.part_of OR e.part_of = s.part_of) AND e.n < s.n
+           AND e.answers IS NULL AND e.tries < :tries)
+     ORDER BY tries, n LIMIT :limit`,
+  );
+  const partsOf = db.prepare(
+    `SELECT * FROM stories WHERE (n = :first OR part_of = :first) AND n <= :n
+     ORDER BY n`,
+  );
+  const pageFrom = db.prepare(
+    `SELECT page FROM stories WHERE page IS NOT NULL
+       AND n = (SELECT came_from FROM stories WHERE n = ?)`,
+  );
+  const pagesTo = db.prepare(
+    "SELECT page FROM stories WHERE came_from = ? AND page IS NOT NULL ORDER BY n",
   );
   const tried = db.prepare("UPDATE stories SET tries = tries + 1 WHERE n = ?");
   const rate = db.prepare(
-    "UPDATE stories SET answers = ?, strength = ?, page = ?, source = NULL WHERE n = ?",
+    "UPDATE stories SET answers = ?, strength = ?, excerpt = NULL WHERE n = ?",
+  );
+  const onPage = db.prepare(
+    `UPDATE stories SET page = :page
+     WHERE (n = :first OR part_of = :first) AND n <= :n`,
   );
   const newest = db.prepare(
     "SELECT * FROM stories WHERE agent_id = ? ORDER BY n DESC LIMIT ?",
   );
+
+  const firstOf = (n: number): number =>
+    (firstPart.get(n) as { n: number } | undefined)?.n ?? n;
 
   /** Asked for every few seconds, so counted once and then kept up. */
   const fresh = new Map<string, Fresh>();
@@ -311,8 +378,13 @@ function createStore(file: string): StoryStore {
     },
     lookedBack(agentId, { at, stories, read, waiting }) {
       transaction(() => {
-        for (const story of stories)
-          keep.run(
+        const told: number[] = [];
+        const first = (other: Reference | undefined): number | null => {
+          const n = other && ("kept" in other ? other.kept : told[other.told]);
+          return n === undefined ? null : firstOf(n);
+        };
+        for (const story of stories) {
+          const { lastInsertRowid } = keep.run(
             agentId,
             Math.floor(story.from),
             Math.floor(story.to),
@@ -322,12 +394,16 @@ function createStore(file: string): StoryStore {
             story.over ? 1 : 0,
             story.telling,
             story.ownLines,
+            story.excerpt,
             JSON.stringify({
-              excerpt: story.excerpt,
               cast: story.cast,
               places: story.places,
-            } satisfies StorySource),
+            } satisfies Company),
+            first(story.partOf),
+            first(story.cameFrom),
           );
+          told.push(Number(lastInsertRowid));
+        }
         for (const sequence of read)
           if (waiting.has(sequence))
             wait.run(Math.floor(at), agentId, sequence);
@@ -338,20 +414,34 @@ function createStore(file: string): StoryStore {
     },
     unrated: (agentIds, tries, limit) =>
       (
-        unrated.all(
+        unrated.all({
           tries,
-          JSON.stringify([...agentIds]),
+          agents: JSON.stringify([...agentIds]),
           limit,
-        ) as unknown as StoryRow[]
-      ).map((row) => ({
-        story: decode(row),
-        ...(JSON.parse(row.source!) as StorySource),
-      })),
+        }) as unknown as StoryRow[]
+      ).map((row) => ({ story: decode(row), excerpt: row.excerpt! })),
     unanswered(n) {
       tried.run(n);
     },
+    whole(n) {
+      const first = firstOf(n);
+      const from = pageFrom.get(first) as { page: string } | undefined;
+      return {
+        parts: (partsOf.all({ first, n }) as unknown as StoryRow[]).map(
+          (row) => ({
+            ...decode(row),
+            ...(JSON.parse(row.company) as Company),
+          }),
+        ),
+        ...(from ? { from: from.page } : {}),
+        to: (pagesTo.all(first) as { page: string }[]).map(({ page }) => page),
+      };
+    },
     rate(n, answers, strength, page) {
-      rate.run(JSON.stringify(answers), strength, page ?? null, n);
+      transaction(() => {
+        rate.run(JSON.stringify(answers), strength, n);
+        if (page) onPage.run({ page, first: firstOf(n), n });
+      });
     },
     stories: (agentId, limit) =>
       (newest.all(agentId, limit) as unknown as StoryRow[]).map(decode),

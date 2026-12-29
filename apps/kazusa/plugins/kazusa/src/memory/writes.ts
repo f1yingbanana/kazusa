@@ -243,7 +243,7 @@ function wholeAt(text: string, words: string): number {
 }
 
 /** The body of one `##` section, or "". */
-function sectionOf(raw: string, title: string): string {
+export function sectionOf(raw: string, title: string): string {
   return (
     raw.match(
       new RegExp(

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { formatClock } from "../context-engine/format.ts";
+import { searchWords } from "../memory/index.ts";
 import { silenceOf, type Medium } from "../messaging/chunks.ts";
 
 /**
@@ -38,18 +39,31 @@ export interface Block {
   readonly text: string;
 }
 
+/**
+ * Characters of a chat before a new block begins. A busy one is never quiet for
+ * long, and as one block every story in it would share all of its lines.
+ */
+const STRETCH_CHARS = 3_000;
+
 /** Lines of one chat with no silence between them, oldest block first. */
 export function blocksOf(lines: readonly Line[]): Block[] {
-  const open = new Map<string, Line[]>();
+  const open = new Map<string, { lines: Line[]; chars: number }>();
   const blocks: Line[][] = [];
   for (const line of lines) {
     const block = open.get(line.chatId);
-    const last = block?.at(-1);
-    if (block && last && line.at - last.at <= silenceOf(line.medium))
-      block.push(line);
-    else {
+    const last = block?.lines.at(-1);
+    if (
+      block &&
+      last &&
+      line.at - last.at <= silenceOf(line.medium) &&
+      (line.medium !== "text" ||
+        block.chars + line.text.length <= STRETCH_CHARS)
+    ) {
+      block.lines.push(line);
+      block.chars += line.text.length;
+    } else {
       const started = [line];
-      open.set(line.chatId, started);
+      open.set(line.chatId, { lines: started, chars: line.text.length });
       blocks.push(started);
     }
   }
@@ -82,9 +96,18 @@ const blockText = (lines: readonly Line[]): string =>
 export const numbered = (blocks: readonly Block[]): string =>
   blocks.map((block, i) => `== ${i + 1}. ${block.text}`).join("\n\n");
 
+/** `K2` or `S1`: a story by its id in the prompt or the answer; else nothing. */
+const REFERENCE = z
+  .union([z.string(), z.number()])
+  .nullish()
+  .transform((value) => /^[KS]\d+$/.exec(String(value ?? "").trim())?.[0]);
+
 const ANSWER = z.object({
   stories: z.array(
     z.object({
+      id: REFERENCE,
+      partOf: REFERENCE,
+      cameFrom: REFERENCE,
       after: z.string().trim().min(1),
       blocks: z.array(z.number().int()),
       ended: z.string().trim(),
@@ -104,6 +127,11 @@ export interface ToldStory {
   readonly telling: string;
   /** Indexes into the blocks that were read. */
   readonly blocks: readonly number[];
+  /** What the answer calls it (`S1`), and each part joined into it. */
+  readonly ids: readonly string[];
+  /** The story it is a new part of, and the one that led to it, by id. */
+  readonly partOf?: string;
+  readonly cameFrom?: string;
 }
 
 /** The JSON object in a reply, whatever stands around it. */
@@ -114,59 +142,95 @@ function jsonIn(reply: string): unknown {
   return JSON.parse(reply.slice(from, to + 1)) as unknown;
 }
 
-/** Two that share this much of the smaller one's chats are one story. */
-const SAME_STORY = 0.6;
+const union = (a: readonly number[], b: readonly number[]): number[] =>
+  [...new Set([...a, ...b])].sort((x, y) => x - y);
 
 /**
- * The stories in a reply; throws when it isn't one. Models still tell one story
- * in parts, so those that happened in mostly the same places are joined, and
- * the one that covers more keeps its words. A crowd's chat says nothing about
- * that: everything is said there.
+ * The stories in a reply; throws when it isn't one. Those it calls parts of one
+ * another are one.
  */
 export function storiesIn(
   reply: string,
   blocks: readonly Block[],
 ): ToldStory[] {
-  const told = ANSWER.parse(jsonIn(reply))
-    .stories.map(({ after, blocks: numbers, ended, over, telling }) => ({
+  const whole: ToldStory[] = [];
+  for (const { id, after, blocks: numbers, over, ...rest } of ANSWER.parse(
+    jsonIn(reply),
+  ).stories) {
+    const story: ToldStory = {
+      ...rest,
+      ids: id ? [id] : [],
       about: after,
-      ended,
       over: over === "yes",
-      telling,
-      blocks: [...new Set(numbers.map((number) => number - 1))]
-        .filter((i) => i in blocks)
-        .sort((a, b) => a - b),
-    }))
-    .filter((story) => story.blocks.length > 0);
-  const chats = (story: ToldStory): Set<string> =>
-    new Set(
-      story.blocks
-        .map((i) => blocks[i].lines[0])
-        .filter((line) => !line.crowd)
-        .map((line) => line.chatId),
-    );
-  const joined: ToldStory[] = [];
-  for (const story of told.toSorted(
-    (a, b) =>
-      chats(b).size - chats(a).size || b.blocks.length - a.blocks.length,
-  )) {
-    const mine = chats(story);
-    const at = joined.findIndex((other) => {
-      const theirs = chats(other);
-      const shared = [...mine].filter((chat) => theirs.has(chat)).length;
-      return mine.size > 0 && shared >= SAME_STORY * mine.size;
-    });
-    if (at < 0) joined.push(story);
+      blocks: union(
+        numbers.map((number) => number - 1).filter((i) => i in blocks),
+        [],
+      ),
+    };
+    if (!story.blocks.length) continue;
+    const at = whole.findIndex(({ ids }) => ids.includes(story.partOf ?? ""));
+    if (at < 0) whole.push(story);
     else
-      joined[at] = {
-        ...joined[at],
-        over: joined[at].over && story.over,
-        blocks: [...new Set([...joined[at].blocks, ...story.blocks])].sort(
-          (a, b) => a - b,
-        ),
+      whole[at] = {
+        ...whole[at],
+        ended: story.ended,
+        over: story.over,
+        telling: `${whole[at].telling} ${story.telling}`.trim(),
+        blocks: union(whole[at].blocks, story.blocks),
+        ids: [...whole[at].ids, ...story.ids],
       };
   }
-  return joined.toSorted((a, b) => a.blocks[0] - b.blocks[0]);
+  return whole.toSorted((a, b) => a.blocks[0] - b.blocks[0]);
+}
+
+/** Words of any answer to who was after what: they tell no two apart. */
+const ANY_STORY =
+  "after want wanted wants wanting getting trying sought seeking".split(" ");
+
+/** What a story is told apart from another by. */
+export interface Told {
+  readonly about: string;
+  /** Sim times of its first and last line. */
+  readonly from: number;
+  readonly to: number;
+}
+
+/** Two that share this much of what the shorter one was about are the same. */
+const SAME_STORY = 0.6;
+/** One about the same that begins this soon after another goes on with it. */
+const LULL_MS = 6 * 3_600_000;
+
+/**
+ * Which of `kept` tells this story already, or began it: the latest with the
+ * same words for what it was about, `names` aside. Models are asked to say so
+ * themselves and often don't. Lines that wait for one story are read again with
+ * those of a finished one beside it, so that is one over mostly the same time;
+ * otherwise one that goes on soon after, with two words at least to tell by.
+ */
+export function sameStory<T extends Told>(
+  story: Told,
+  kept: readonly T[],
+  names: readonly string[],
+): T | undefined {
+  const called = new Set([
+    ...ANY_STORY,
+    ...names.flatMap((name) => searchWords(name)),
+  ]);
+  const topic = (about: string) =>
+    new Set(searchWords(about).filter((word) => !called.has(word)));
+  const mine = topic(story.about);
+  const lasted = Math.max(1, story.to - story.from);
+  return kept
+    .filter((other) => {
+      const theirs = topic(other.about);
+      const least = Math.min(mine.size, theirs.size);
+      const shared = [...mine].filter((word) => theirs.has(word)).length;
+      if (!shared || shared < SAME_STORY * least) return false;
+      const both =
+        Math.min(story.to, other.to) - Math.max(story.from, other.from);
+      return both >= SAME_STORY * lasted || (shared > 1 && both >= -LULL_MS);
+    })
+    .toSorted((a, b) => b.to - a.to)[0];
 }
 
 /** Characters of a story the questions are asked about. */
@@ -240,6 +304,15 @@ export type Answers = z.infer<typeof ANSWERS>;
 
 export const answersIn = (reply: string): Answers =>
   ANSWERS.parse(jsonIn(reply));
+
+/** The most of each, over the parts of one story. */
+export const highest = (all: readonly Answers[]): Answers =>
+  Object.fromEntries(
+    Object.keys(WEIGHTS).map((key) => [
+      key,
+      Math.max(0, ...all.map((answers) => answers[key as keyof Answers])),
+    ]),
+  ) as Answers;
 
 /**
  * How strong a memory starts out, 0 to 100: a sum, so nothing asks a model how

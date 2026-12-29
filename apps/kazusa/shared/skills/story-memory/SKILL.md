@@ -21,9 +21,12 @@ these lines.
 
 ## kept
 
-You already keep these, so leave them out:
+You already keep these stories:
 
 {stories}
+
+Don't tell them again. When one goes on in the lines above, tell only what is
+new, as a part of it.
 
 ## stories
 
@@ -37,14 +40,19 @@ stories are not over yet when the lines stop.
 
 Answer with JSON only, in this shape:
 
-{"stories": [{"after": "…", "blocks": [1, 2], "ended": "…", "over": "yes",
-"telling": "…"}]}
+{"stories": [{"id": "S1", "after": "…", "blocks": [1, 2], "ended": "…", "over":
+"yes", "partOf": "", "cameFrom": "", "telling": "…"}]}
 
+- "id": S1, S2 and so on.
 - "after": who was after what, in a few words.
 - "blocks": only the ones it happened in.
 - "ended": how it ended, in a few words, or "still going".
 - "over": "yes" if they got it, lost it or gave up, "no" if in the last lines
   about it someone was still after it.
+- "partOf": the K story it goes on with: the same person is after the same
+  thing, or this is what came of it. "" if none.
+- "cameFrom": the K or S story it grew out of: without that one, this one would
+  not have happened, but it is about something else. "" if none.
 - "telling": two or three sentences, as you would think back on it: what
   happened, how it ended for you, what you now think of the others. If you left
   before the end, or only came after, tell only that. What someone only claimed

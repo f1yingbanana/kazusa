@@ -113,6 +113,9 @@ export interface Group {
   readonly level: Level;
 }
 
+/** The section of a story's page that links it with others. */
+export const LINKED = "Linked stories";
+
 /** The group every character is in. */
 export const EVERYONE = "everyone";
 
