@@ -64,11 +64,12 @@ gets the same `Clock` module through HTTP (§3).
   same way.
 - **Ordering and paging:** use each endpoint's `nextCursor` + `hasMore`, never
   infer continuation from page length. Message cursors use `sequence`. Timeline
-  `seq` orders and deduplicates events but is noncontiguous; `before`, `after`
-  and `nextCursor` currently use simulation timestamps. Both timeline query
-  directions return newest-first. Strict timestamp bounds can skip events
-  sharing a page boundary timestamp; fixing that requires a backend cursor
-  change, not a client sequence-gap recovery loop.
+  `seq` orders events but is noncontiguous, and two can share one; `id` tells
+  them apart; `before`, `after` and `nextCursor` currently use simulation
+  timestamps. Both timeline query directions return newest-first. Strict
+  timestamp bounds can skip events sharing a page boundary timestamp; fixing
+  that requires a backend cursor change, not a client sequence-gap recovery
+  loop.
 - **Errors:** `{ error: string }` with an appropriate status, matching the
   existing `sendJson` behavior.
 - **Greenfield rule:** when a contract changes (for example `/kazusa/agents` →
@@ -456,7 +457,8 @@ characters; it never parses their prose.
 
 ```ts
 {
-  seq: number;              // simTime * 1000 + hash of the event's identity; stable live and reread
+  id: string;               // the event's identity; stable live and reread
+  seq: number;              // simTime * 1000 + hash of the id; orders, and two can share one
   simTime: number;          // epoch ms, from the clock at the mutation
   kind: JournalKind;        // discriminant
   actors: string[];         // character ids involved (filter key)
