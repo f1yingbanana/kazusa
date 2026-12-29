@@ -562,6 +562,14 @@ connect these modules in process.
   which the client links to. Accept native catalog display clipping; add no
   source quotas or further per-message clipping, incognito feature, or
   external-channel adapter.
+- **Simulation settings** (`simulation/settings.ts`,
+  `SimulationSettingsSchema`): when characters slow down
+  ([minor characters](perception.md#123-minor-characters)) and the shortest
+  activity they can start. The whole world's, in the retained
+  `"simulationSettings"` store (key `world`, sparse) over the plugin config's
+  `simulation` and `taskman.minDuration`. Served by
+  `GET /kazusa/simulation/settings` and `POST /kazusa/simulation/settings/save`;
+  a save applies at once.
 - **Multi-Media Architecture**: Grounded preflight + on-demand inspection. Media
   processors receive the Context Engine's assembled background (location,
   identities, conversation thread) to produce situation-aware descriptions.

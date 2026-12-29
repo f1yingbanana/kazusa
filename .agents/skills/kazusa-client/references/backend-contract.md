@@ -234,6 +234,13 @@ pushed as SSE `desires`. The timeline route skips reading chat ledgers when
 | `GET /kazusa/context/settings`       | `?agentId=` optional → `ContextSettingsResponse` (`inherited`, `overrides`, `effective`, and for a character `modelContextTokens` from their brain session)               | Retained `"contextSettings"` store (`world`, `agent:<id>`) over the plugin config |
 | `POST /kazusa/context/settings/save` | `ContextSettingsSavePayload` (`agentId?`, `overrides`: the scope's whole set; a field left out inherits) → `ContextSettingsResponse`; 400 out of range, 404 unknown agent | Same store; the next brain turn reads it. No SSE: the writer refetches            |
 
+### Built: simulation settings
+
+| Route                                   | Request / response                                                                                                                       | Backed by                                                              |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `GET /kazusa/simulation/settings`       | → `SimulationSettingsResponse` (`inherited`, `overrides`, `effective`)                                                                   | Retained `"simulationSettings"` store (`world`) over the plugin config |
+| `POST /kazusa/simulation/settings/save` | `SimulationSettingsSavePayload` (`overrides`: the whole set; a field left out inherits) → `SimulationSettingsResponse`; 400 out of range | Same store; applies at once. No SSE: the writer refetches              |
+
 ### Built: models
 
 | Route                   | Request / response                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Backed by                                                                                                                             |

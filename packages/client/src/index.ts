@@ -516,6 +516,7 @@ export const DomainSchema = z.enum([
   "brain",
   "usage",
   "context",
+  "simulation",
   "scene",
   "stats",
 ]);

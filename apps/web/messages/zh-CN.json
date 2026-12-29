@@ -145,6 +145,10 @@
         "label": "上下文",
         "description": "记忆窗口和提示词上限"
       },
+      "simulation": {
+        "label": "模拟",
+        "description": "角色多久思考一次"
+      },
       "states": {
         "label": "状态",
         "description": "角色和世界的变量"
@@ -227,6 +231,9 @@
       "moveError": "无法前往该地点"
     },
     "context": {
+      "saveError": "无法保存该设置"
+    },
+    "simulation": {
       "saveError": "无法保存该设置"
     },
     "sceneReplay": {
@@ -2871,6 +2878,52 @@
         "off": "关闭",
         "unlimited": "模型完整窗口",
         "tokens": "{count, number} Token"
+      }
+    },
+    "simulation": {
+      "title": "模拟",
+      "description": "控制角色思考和行动的频率。所有时长均按世界时间计算。",
+      "unavailableTitle": "模拟设置需要在线的 Gateway",
+      "loadErrorTitle": "无法加载模拟设置",
+      "loading": "正在加载模拟设置…",
+      "reset": "重置",
+      "savedToast": "模拟设置已保存",
+      "sections": {
+        "minor": {
+          "title": "配角",
+          "description": "有一段时间没有收到玩家消息的角色。"
+        },
+        "activities": {
+          "title": "活动"
+        }
+      },
+      "fields": {
+        "slow": {
+          "label": "放慢配角",
+          "hint": "减少思考次数，节省 token。玩家发来消息后会恢复正常。"
+        },
+        "slowAfterHours": {
+          "label": "多久后放慢",
+          "description": "没有收到玩家消息的时长。"
+        },
+        "slowTurnMinutes": {
+          "label": "最短思考间隔",
+          "description": "在此期间，其他配角发来的消息会先等着。"
+        },
+        "minActivityMinutes": {
+          "label": "最短活动时长",
+          "description": "角色安排的活动不能短于此时长。"
+        }
+      },
+      "units": {
+        "hours": "小时",
+        "minutes": "分钟"
+      },
+      "validation": {
+        "enterNumber": "请输入数字。",
+        "wholeNumber": "请输入整数。",
+        "atLeast": "最少 {min, number} {unit}。",
+        "atMost": "最多 {max, number} {unit}。"
       }
     },
     "states": {

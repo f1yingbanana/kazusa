@@ -4,6 +4,7 @@ import {
   BoxesIcon,
   ChartColumnIcon,
   CircleArrowUpIcon,
+  GaugeIcon,
   HistoryIcon,
   MessagesSquareIcon,
   PaletteIcon,
@@ -24,6 +25,7 @@ import { ContextSettings } from "./context-settings";
 import { GeneralSettings } from "./general-settings";
 import { ModelSettings } from "./model-settings";
 import { PublishingSettings } from "./publishing-settings";
+import { SimulationSettings } from "./simulation-settings";
 import { StateSettings } from "./state-settings";
 import { UpdateSettings } from "./update-settings";
 import { UsageSettings } from "./usage-settings";
@@ -95,6 +97,13 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
     icon: HistoryIcon,
     requiresPermission: "manage",
     component: ContextSettings,
+  },
+  {
+    id: "simulation",
+    group: "world",
+    icon: GaugeIcon,
+    requiresPermission: "manage",
+    component: SimulationSettings,
   },
   {
     id: "states",

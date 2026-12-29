@@ -595,12 +595,12 @@ in a chat updates without one. That save is the only undo of an update (§4.7):
   working changes again), and what belongs to the machine, read before, is
   written back over the save's: all of `config_machine_state` (provider keys and
   their health, model catalogs, update checks) and Kazusa's settings stores
-  (`models`, `embedding`, `contextSettings`). What can't be written back is
-  reported as a warning, shown once after the reload. The memory search's
-  vectors (`kazusa/memory-vectors.sqlite`, keyed by each text and model) are
-  neither saved nor touched. No autosave first. Not split yet: `openclaw.json`
-  comes back whole from the save, the cast (`agents.entries`) with this
-  machine's Gateway, provider and tool settings.
+  (`models`, `embedding`, `contextSettings`, `simulationSettings`). What can't
+  be written back is reported as a warning, shown once after the reload. The
+  memory search's vectors (`kazusa/memory-vectors.sqlite`, keyed by each text
+  and model) are neither saved nor touched. No autosave first. Not split yet:
+  `openclaw.json` comes back whole from the save, the cast (`agents.entries`)
+  with this machine's Gateway, provider and tool settings.
 - **Not while an update is open** (its report exists): saving and staging
   refuse, and a load drops a leftover report, since no save holds one.
 - **Saves stay on their version.** A save made before an update sits on the old
