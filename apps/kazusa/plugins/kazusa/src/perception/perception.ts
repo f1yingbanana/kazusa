@@ -17,6 +17,7 @@ import type {
 } from "openclaw/plugin-sdk/decisions";
 import type { GetReplyOptions } from "openclaw/plugin-sdk/reply-runtime";
 import type { Clock } from "../clock/clock.ts";
+import { NEVER } from "../clock/types.ts";
 import {
   formatSessionHeader,
   formatSimTime,
@@ -959,7 +960,7 @@ export class Perception {
         agentId,
         state,
         await this.taskStore.lookup(agentId),
-      )) ?? 0) > this.deps.clock.time()
+      )) ?? NEVER) > this.deps.clock.time()
         ? { waits: true as const }
         : {}),
       ...(state?.failure ? { failure: state.failure } : {}),
@@ -2021,10 +2022,11 @@ export class Perception {
         // Looked at in their own next turn at the earliest, and judged then,
         // which is what ends the looking. Nobody wonders at a slowed friend's
         // silence before that friend had a turn.
-        let look = notBefore ?? 0;
+        let look = notBefore ?? NEVER;
         const turn = await this.slowed(item.sender);
         if (turn !== undefined && turn > now) {
-          const { turnAt = 0 } = (await this.store.lookup(item.sender)) ?? {};
+          const { turnAt = NEVER } =
+            (await this.store.lookup(item.sender)) ?? {};
           if (turnAt < item.silence.since)
             look = Math.max(look, turn + FIRST_SILENCE_MS);
         }

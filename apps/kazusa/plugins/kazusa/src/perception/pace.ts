@@ -1,4 +1,5 @@
 import type { SimulationSettings } from "@kazusa/client";
+import { NEVER } from "../clock/types.ts";
 import type { ActiveTask } from "../taskman/types.ts";
 
 /** When a character last heard a player, and last had a turn, in sim time. */
@@ -32,8 +33,8 @@ export function slowedUntil(
     now - playerAt < slowAfterHours * 3_600_000
   )
     return undefined;
-  const next = turnAt === undefined ? 0 : turnAt + slowTurnMinutes * 60_000;
+  const next = turnAt === undefined ? NEVER : turnAt + slowTurnMinutes * 60_000;
   return task?.type === "sleeping"
-    ? Math.max(next, Date.parse(task.endAt) || 0)
+    ? Math.max(next, Date.parse(task.endAt) || NEVER)
     : next;
 }

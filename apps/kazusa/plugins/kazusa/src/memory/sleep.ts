@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { NEVER } from "../clock/types.ts";
 import type { TaskExtension } from "../taskman/types.ts";
 import { START } from "../wiki-layout.ts";
 import { NIGHTS_KEPT, writeStart } from "../world/starts.ts";
@@ -49,8 +50,6 @@ export type Reflection = z.infer<typeof REFLECT>;
 const ME = new Set(["me", "myself"]);
 /** However they name the day; a date counts too (`reflect`). */
 const TODAY = new Set(["today", "the day", "day", "my day", "tonight"]);
-/** Before any sim time: a world may start long before 1970, below 0. */
-const NEVER = -8_640_000_000_000_000;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**

@@ -4702,7 +4702,11 @@ describe("Brain runs that keep failing", () => {
   });
 });
 
-describe("Minor characters", () => {
+// A world may be set long before 1970, where sim time is below 0.
+describe.each([
+  ["now", NOW],
+  ["in 1200", Date.parse("1200-06-01T12:00Z")],
+])("Minor characters, %s", (_era, NOW) => {
   const MINUTE = 60_000;
   const HOUR = 60 * MINUTE;
   const SETTINGS = {
@@ -4719,6 +4723,7 @@ describe("Minor characters", () => {
   /** Alice and Bob heard no player for a day; Alice just had a turn. */
   function slowed(settings = SETTINGS, options: SetupOptions = {}) {
     const h = setupWake({ simulation: () => settings, ...options });
+    h.setTime(NOW);
     for (const id of ["alice", "bob"])
       h.states.set(id, {
         pending: [],
