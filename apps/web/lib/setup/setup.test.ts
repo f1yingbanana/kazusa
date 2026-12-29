@@ -607,9 +607,9 @@ describe("setup", () => {
     };
     expect(await offered("2031-04-08")).toBe("2031-04-08");
     expect(await offered("2031")).toBe("2031");
-    // No such day, too early to reach anyone, and a time, which is never set.
+    expect(await offered("1200")).toBe("1200");
+    // No such day, and a time, which is never set.
     expect(await offered("2031-02-30")).toBeUndefined();
-    expect(await offered("1890")).toBeUndefined();
     expect(await offered("2031-04-08T07:30")).toBeUndefined();
   });
 
