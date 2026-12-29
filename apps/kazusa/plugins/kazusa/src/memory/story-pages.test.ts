@@ -97,11 +97,11 @@ afterEach(() => {
 type Kept = Parameters<MemoryService["keepStory"]>[1];
 const part = (more: Partial<Kept["parts"][number]> = {}) => ({
   about: "Mara after the stolen lantern",
+  title: more.about ?? "Mara after the stolen lantern",
   ended: "won it back on the pier",
   telling:
     "saltyfan bet me I'd never catch the thief. I chased him down the pier with Tobin Vell and won the lantern back.",
   account: "",
-  over: true,
   date: "2026-03-08",
   cast: [VISITOR, { id: "tobin-vell", name: "Tobin Vell" }],
   places: ["lamp_hall"],
@@ -162,6 +162,7 @@ describe("a story's page", () => {
     );
     const later = part({
       about: "Mara after the lantern again",
+      title: "Hope takes the lantern",
       ended: "lost it to Hope",
       telling: "Hope Marrow took it while I slept.",
       date: "2026-03-10",
@@ -182,7 +183,7 @@ describe("a story's page", () => {
       touched: ["discord-abc123", "tobin-vell", "lamp_hall", "hope-marrow"],
       sections: [
         {
-          title: "Mar 10: lost it to Hope",
+          title: "Mar 10: Hope takes the lantern",
           text: "[[hope-marrow|Hope Marrow]] took it while I slept.",
         },
       ],
@@ -361,7 +362,7 @@ describe("recalling a story", () => {
       part(),
       ...["Hid it.", "Lost it again, asleep on the pier.", "Sold it."].map(
         (telling, i) =>
-          part({ telling, ended: "later", date: `2026-03-0${i + 8}` }),
+          part({ telling, title: "later", date: `2026-03-0${i + 8}` }),
       ),
     ];
     const id = keep({ parts });

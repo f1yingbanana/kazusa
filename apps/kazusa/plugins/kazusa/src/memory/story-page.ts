@@ -4,15 +4,16 @@ import { sectionOf, withField, withSection } from "./writes.ts";
 
 /**
  * Something that happened to a character, as a page of their own wiki
- * (memory.md §7.8): what happened as its name, how it stands as its summary,
- * and their telling, with links to who and what is in it. What came later has a
- * section each, and a last one links the stories it came out of or led to.
+ * (memory.md §7.8): what they call it as its name, how it stands as its
+ * summary, and their telling, with links to who and what is in it. What came
+ * later has a section each, and a last one links the stories it came out of or
+ * led to.
  */
 export interface StoryPart {
   readonly about: string;
   readonly ended: string;
-  /** False when it was still going. */
-  readonly over: boolean;
+  /** What they call it. */
+  readonly title: string;
   /** In two or three sentences: what comes to mind of it. */
   readonly telling: string;
   /** In full, in paragraphs; empty when there is none. */
@@ -129,16 +130,16 @@ export function storyText(
   part: StoryPart,
   touched: readonly Linkable[],
 ): string {
-  const { about, ended, date } = part;
+  const { title, ended, date } = part;
   return [
     "---",
-    `name: ${JSON.stringify(flat(about))}`,
+    `name: ${JSON.stringify(flat(title))}`,
     `summary: ${JSON.stringify(flat(ended))}`,
     `date: ${date}`,
     `touched: ${JSON.stringify(touched.map(({ id }) => id))}`,
     "---",
     "",
-    `# ${flat(about)}`,
+    `# ${flat(title)}`,
     "",
     toldIn(part, touched),
     "",
@@ -147,15 +148,15 @@ export function storyText(
 
 const AFTER_PARTS = new RegExp(`^## (?:${LINKED}|Notes)[ \\t]*$`, "m");
 
-/** The page with what came later, under its day and how it ended. */
+/** The page with what came later, under its day and what they call it. */
 export function withPart(
   raw: string,
   part: StoryPart,
   touched: readonly Linkable[],
 ): string {
-  const { about, ended, over, date } = part;
+  const { title, ended, date } = part;
   const section = [
-    `## ${shortDate(date)}: ${flat(over ? ended : about)}`,
+    `## ${shortDate(date)}: ${flat(title)}`,
     "",
     toldIn(part, touched),
     "",

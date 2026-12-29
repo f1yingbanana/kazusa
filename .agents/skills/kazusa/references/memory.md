@@ -827,13 +827,15 @@ moment or for sleep, since some characters have neither.
   more than 20, only their own lines and those naming them. The first pass
   begins at the present, and so does one that finds itself more than 48 sim
   hours behind.
-- A block is one place or one talk. A chat that is never quiet is cut into
-  stretches of 3,000 characters: as one block of hours, every story in it had
-  the same lines and so the same strength.
+- A block is one place or one talk, cut into stretches of 1,200 characters: a
+  story is known by its blocks, so in a block of hours every story has the lines
+  of all, the same strength, and an account that wanders into the others.
 - **One story**: someone is after something, until they get it, lose it or give
-  up, across however many places and chats. Two are never joined for happening
-  in the same chats: that made 339 joins in 76 looks, nearly all of them wrong,
-  and lost some of the biggest stories inside small ones.
+  up, across however many places and chats, and they were part of it themselves.
+  Two told from the same lines (60% of what they said in the shorter one) are
+  one: the longer, with what the other tells beside it, so that its account has
+  both. By whole chats instead of short blocks this went wrong: 339 joins in 76
+  looks, which lost some of the biggest stories inside small ones.
 - **Waiting lines**: a story still going when the lines stop isn't kept. Its
   lines wait, and the next look reads them again with the new ones, so it is
   told once, whole. After `patience` (4) looks it is kept as it stands. Lines
@@ -841,48 +843,52 @@ moment or for sleep, since some characters have neither.
   can't be reached, nothing changes and it is tried again, less and less often.
 - **What comes later** is a part of the story it goes on with, not a new one. A
   look is shown the 12 stories that moved last, by number, and says which one a
-  new story is `partOf`. Where it doesn't, words do (`sameStory`): the same ones
-  for what it was about, names aside, over the same time, or two of them within
-  six sim hours. Only what came after the last part counts, so one told again
-  with nothing new is dropped.
+  new story is `partOf`. Where it doesn't, the lines do: those that wait are
+  marked with the story they were told in, and one told mostly (60%) from such
+  lines goes on with that story. Else words do (`sameStory`): two of the same
+  for what it was about, names aside, within six sim hours. Only lines not told
+  yet count, so one told again with nothing new is dropped.
 - **Another story that grew out of one** is kept on its own and linked to it
   (`cameFrom`). Neither can point at one older than those 12.
 - A story, or a new part, in which they said fewer than three things isn't kept:
   it was someone else's.
 
 **Strength** (0 to 100). No model is asked how long something will be
-remembered. It answers six plain questions about each story from 0 to 4
+remembered. It answers plain questions about each story from 0 to 4
 (`story-memory#questions`: what physically happened to them, what was at stake,
 how hurt they were, how rare it is, how many people know, how good a story it
-is) and code adds them up:
+is) and code adds six of them up:
 
 `7·rare + 5·tell + 4·(body + known + hurt + stake) + 2.5·log₂(1 + own lines) − 14`
 
 Each part is asked about on its own, in order. The story goes by the highest
 answer to each question and all their lines, so a weak one can become strong,
-and a dull end takes nothing away.
+and a dull end takes nothing away. The seventh, `part`, says how much of it they
+were part of: under 2 it was other people's, however big, and gets no page.
 
 A story whose questions got no usable answer four times is kept without a
 strength. The weights were fitted on 200 stories from a saved world and agree
 with one reader's own marks on 22 of them at 0.72 (correlation).
 
 **Told in full.** The same request also has the story told from its own lines
-(up to 12,000 characters), as long as what happened needs. The first look can't:
-it reads a whole day and doesn't know yet which story is big, so it tells each
-in two or three sentences (20 to 49 words in the lab, for the biggest too).
+(up to 24,000 characters), like a page of a diary: a title, two or three
+sentences, then all of it, as long as what happened needs. The first look can't:
+it reads a whole day and doesn't know yet which story is big. A later part is
+told on from what is written down already.
 
 **The page.** One of at least `pageFrom` (40) becomes
-`wiki/stories/<date>-<about>-<n>.md`, told in short, then in full, as they'd
-tell it, with `date`, `strength`, how it ended as its `summary`, and who and
-what is in it as links and `touched`. Anyone who speaks in it, is named in the
+`wiki/stories/<date>-<about>-<n>.md` under its title, told in short, then in
+full, with `date`, `strength`, how it ended as its `summary`, and who and what
+is in it as links and `touched`. Anyone who speaks in it, is named in the
 telling and has no page of theirs gets one, with the story as its first note,
 visitors included, known also by the short of their name ("ann" for "ann (night
 courier)"). Each later part becomes a section under its day
-(`## Mar 10: lost it to Hope`); `summary` is then how it stands now, `seen` that
-day, and what people wrote on the page stays. `## Linked stories`, on both
-pages, says what it came out of and led to. Weaker ones are only counted. In the
-lab week that is about 5 pages a day for the busiest two characters and under 1
-for a calm one. Sleep never rewrites a story, and none is published.
+(`## Mar 10: Hope takes the lantern`); `summary` is then how it stands now,
+`seen` that day, and what people wrote on the page stays. `## Linked stories`,
+on both pages, says what it came out of and led to. Weaker ones are only
+counted. In the lab week that is about 5 pages a day for the busiest two
+characters and under 1 for a calm one. Sleep never rewrites a story, and none is
+published.
 
 **How easily it is recalled** (`storyActivation`), on the scale of familiarity
 (§7.7): what happened counts as many uses as it was strong, and each time it
@@ -926,9 +932,20 @@ were missing. 8 of those 9 had been told, then joined into another story, which
 no longer happens. Known faults: pages about what others did while they only
 watched, visitors' claims told as fact, one story told as two. By words alone 9
 of the 156 would now be parts of another, all rightly. How well Gemma answers
-`partOf` and `cameFrom` is not yet measured, nor is a run without the joining,
-nor the full accounts. The run began at 06:00, so it left out the night before,
-the busiest hours of three of them, and one of the biggest moments with it.
+`partOf` and `cameFrom` is not yet measured. The run began at 06:00, so it left
+out the night before, the busiest hours of three of them, and one of the biggest
+moments with it.
+
+**One character again, from the noon before** (2.8 days, no joining, blocks of
+3,000 characters, full accounts): the biggest moment was there and the strongest
+of all, but the same hours were told over and over. There were 241 parts and 102
+pages; for the stretch both runs share, 112 parts against 42. Of the 153 parts
+rated 40 or more, 70 were about someone else. In the 41 whose lines could still
+be read, up to ten shared most of theirs. Hence the short blocks, the joining,
+the marked lines and `part`. With them one hour was run again, the one with the
+biggest moment: one story where there had been four, 230 words, with some turns
+missing and all in lower case. The wording has changed since; nothing longer has
+been run.
 
 **What recall showed** (no model asked): 63 pages from the lab week, 22
 questions about the big ones in other words, matched by words alone. The right

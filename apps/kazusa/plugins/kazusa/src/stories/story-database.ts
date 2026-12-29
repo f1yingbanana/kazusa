@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { Answers, Line } from "./stories.ts";
+import type { Account, Answers, Line } from "./stories.ts";
 
 /** A story kept for one character. */
 export interface Story {
@@ -15,6 +15,8 @@ export interface Story {
   readonly ended: string;
   /** False when it was kept as it stood, still going. */
   readonly over: boolean;
+  /** What they call it: once it is asked about, else what it was about. */
+  readonly title: string;
   readonly telling: string;
   /** In full, once it is asked about; empty before. */
   readonly account: string;
@@ -47,11 +49,20 @@ export interface NewStory
   extends
     Omit<
       Story,
-      "n" | "account" | "page" | "answers" | "strength" | "partOf" | "cameFrom"
+      | "n"
+      | "title"
+      | "account"
+      | "page"
+      | "answers"
+      | "strength"
+      | "partOf"
+      | "cameFrom"
     >,
     Company {
   /** Its lines, for its questions; forgotten once they are answered. */
   readonly excerpt: string;
+  /** Those lines, by sequence. */
+  readonly sequences: readonly number[];
   /** What it goes on with or came from, told before it. */
   readonly partOf?: Reference;
   readonly cameFrom?: Reference;
@@ -94,7 +105,8 @@ export interface StoryStore {
   lines(agentId: string, maxChars: number): Line[];
   /**
    * Ends a look, in one write: keeps its stories and lets its lines go, except
-   * those of stories still going, which wait for the next.
+   * those of stories still going, which wait for the next, marked with the
+   * story they were told in if they were.
    */
   lookedBack(
     agentId: string,
@@ -117,14 +129,13 @@ export interface StoryStore {
   /** The story `n` is a part of, up to `n`. */
   whole(n: number): Whole;
   /**
-   * What was answered about `n`, its account, and what its story comes to with
-   * it: how strong, and the page that now tells all of it so far.
+   * What was answered about `n`, how it is told, and what its story comes to
+   * with it: how strong, and the page that now tells all of it so far.
    */
   rate(
     n: number,
-    rated: {
+    rated: Account & {
       readonly answers: Answers;
-      readonly account: string;
       readonly strength: number;
       readonly page?: string;
     },
@@ -145,6 +156,7 @@ CREATE TABLE IF NOT EXISTS lines (
   looked_at INTEGER,
   at INTEGER NOT NULL,
   chars INTEGER NOT NULL,
+  told INTEGER,
   line TEXT NOT NULL,
   PRIMARY KEY (agent_id, sequence)
 ) STRICT, WITHOUT ROWID;
@@ -157,6 +169,7 @@ CREATE TABLE IF NOT EXISTS stories (
   about TEXT NOT NULL,
   ended TEXT NOT NULL,
   over INTEGER NOT NULL,
+  title TEXT,
   telling TEXT NOT NULL,
   account TEXT NOT NULL DEFAULT '',
   own_lines INTEGER NOT NULL,
@@ -208,6 +221,7 @@ interface StoryRow {
   readonly about: string;
   readonly ended: string;
   readonly over: number;
+  readonly title: string | null;
   readonly telling: string;
   readonly account: string;
   readonly own_lines: number;
@@ -229,6 +243,7 @@ const decode = (row: StoryRow): Story => ({
   about: row.about,
   ended: row.ended,
   over: row.over === 1,
+  title: row.title ?? row.about,
   telling: row.telling,
   account: row.account,
   ownLines: row.own_lines,
@@ -242,7 +257,7 @@ const decode = (row: StoryRow): Story => ({
 });
 
 /** What a line's JSON keeps; the columns hold the rest. */
-type LineBody = Omit<Line, "sequence" | "looks" | "at">;
+type LineBody = Omit<Line, "sequence" | "looks" | "at" | "told">;
 
 function createStore(file: string): StoryStore {
   const db = new DatabaseSync(file);
@@ -279,7 +294,7 @@ function createStore(file: string): StoryStore {
      FROM lines WHERE :agent IS NULL OR agent_id = :agent GROUP BY agent_id`,
   );
   const oldest = db.prepare(
-    `SELECT sequence, looks, at, chars, line FROM lines
+    `SELECT sequence, looks, at, chars, told, line FROM lines
      WHERE agent_id = ? ORDER BY sequence`,
   );
   const drop = db.prepare(
@@ -288,6 +303,9 @@ function createStore(file: string): StoryStore {
   const wait = db.prepare(
     `UPDATE lines SET looks = looks + 1, looked_at = ?
      WHERE agent_id = ? AND sequence = ?`,
+  );
+  const mark = db.prepare(
+    "UPDATE lines SET told = ? WHERE agent_id = ? AND sequence = ?",
   );
   const keep = db.prepare(
     `INSERT INTO stories
@@ -320,7 +338,8 @@ function createStore(file: string): StoryStore {
   );
   const tried = db.prepare("UPDATE stories SET tries = tries + 1 WHERE n = ?");
   const rate = db.prepare(
-    "UPDATE stories SET answers = ?, account = ?, strength = ?, excerpt = NULL WHERE n = ?",
+    `UPDATE stories SET answers = ?, title = ?, telling = ?, account = ?,
+       strength = ?, excerpt = NULL WHERE n = ?`,
   );
   const onPage = db.prepare(
     `UPDATE stories SET page = :page
@@ -379,6 +398,7 @@ function createStore(file: string): StoryStore {
           looks: number;
           at: number;
           chars: number;
+          told: number | null;
           line: string;
         };
         chars += rest.chars;
@@ -388,6 +408,7 @@ function createStore(file: string): StoryStore {
           sequence,
           looks,
           at,
+          ...(rest.told === null ? {} : { told: rest.told }),
         });
       }
       return lines;
@@ -418,7 +439,10 @@ function createStore(file: string): StoryStore {
             first(story.partOf),
             first(story.cameFrom),
           );
-          told.push(Number(lastInsertRowid));
+          const n = Number(lastInsertRowid);
+          told.push(n);
+          for (const sequence of story.sequences)
+            if (waiting.has(sequence)) mark.run(firstOf(n), agentId, sequence);
         }
         for (const sequence of read)
           if (waiting.has(sequence))
@@ -453,9 +477,9 @@ function createStore(file: string): StoryStore {
         to: (pagesTo.all(first) as { page: string }[]).map(({ page }) => page),
       };
     },
-    rate(n, { answers, account, strength, page }) {
+    rate(n, { answers, title, telling, account, strength, page }) {
       transaction(() => {
-        rate.run(JSON.stringify(answers), account, strength, n);
+        rate.run(JSON.stringify(answers), title, telling, account, strength, n);
         if (page) onPage.run({ page, first: firstOf(n), n });
       });
     },

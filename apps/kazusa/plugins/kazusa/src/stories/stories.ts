@@ -5,7 +5,7 @@ import { silenceOf, type Medium } from "../messaging/chunks.ts";
 
 /**
  * What a character's lines become (memory.md §7.8), without a model or a
- * database: lines into numbered blocks, an answer into stories, and six plain
+ * database: lines into numbered blocks, an answer into stories, and plain
  * answers into how strong a memory is.
  */
 
@@ -31,6 +31,8 @@ export interface Line {
   readonly company: readonly string[];
   /** How many looks it has waited through. */
   readonly looks: number;
+  /** The kept story it was told in already, by its first part. */
+  readonly told?: number;
 }
 
 /** One stretch of one chat, as one place or one talk. */
@@ -40,13 +42,17 @@ export interface Block {
 }
 
 /**
- * Characters of a chat before a new block begins. A busy one is never quiet for
- * long, and as one block every story in it would share all of its lines.
+ * Characters of a talk before a new block begins. Hours in one room or a chat
+ * that is never quiet hold many stories, and in one block each would have the
+ * lines of all.
  */
-const STRETCH_CHARS = 3_000;
+const STRETCH_CHARS = 1_200;
 
 /** Lines of one chat with no silence between them, oldest block first. */
-export function blocksOf(lines: readonly Line[]): Block[] {
+export function blocksOf(
+  lines: readonly Line[],
+  stretch = STRETCH_CHARS,
+): Block[] {
   const open = new Map<string, { lines: Line[]; chars: number }>();
   const blocks: Line[][] = [];
   for (const line of lines) {
@@ -56,8 +62,7 @@ export function blocksOf(lines: readonly Line[]): Block[] {
       block &&
       last &&
       line.at - last.at <= silenceOf(line.medium) &&
-      (line.medium !== "text" ||
-        block.chars + line.text.length <= STRETCH_CHARS)
+      block.chars + line.text.length <= stretch
     ) {
       block.lines.push(line);
       block.chars += line.text.length;
@@ -145,9 +150,50 @@ function jsonIn(reply: string): unknown {
 const union = (a: readonly number[], b: readonly number[]): number[] =>
   [...new Set([...a, ...b])].sort((x, y) => x - y);
 
+/** Two that share this much of what they said in one of them are the same. */
+export const SAME_LINES = 0.6;
+
+/**
+ * Stories told from the same lines of theirs, as one: the longer, with what the
+ * other tells beside it, so that nothing in either is lost.
+ */
+function joinShared(
+  stories: readonly ToldStory[],
+  blocks: readonly Block[],
+): ToldStory[] {
+  const own = blocks.map(
+    ({ lines }) => lines.filter((line) => line.own).length,
+  );
+  const said = (indexes: readonly number[]): number =>
+    indexes.reduce((sum, i) => sum + own[i], 0);
+  const whole: ToldStory[] = [];
+  for (const story of stories.toSorted(
+    (a, b) => said(b.blocks) - said(a.blocks),
+  )) {
+    const least = SAME_LINES * said(story.blocks);
+    const at = whole.findIndex(
+      (other) =>
+        least > 0 &&
+        said(story.blocks.filter((i) => other.blocks.includes(i))) >= least,
+    );
+    if (at < 0) whole.push(story);
+    else {
+      whole[at] = {
+        ...whole[at],
+        telling: `${whole[at].telling} ${story.telling}`.trim(),
+        blocks: union(whole[at].blocks, story.blocks),
+        ids: [...whole[at].ids, ...story.ids],
+        partOf: whole[at].partOf ?? story.partOf,
+        cameFrom: whole[at].cameFrom ?? story.cameFrom,
+      };
+    }
+  }
+  return whole;
+}
+
 /**
  * The stories in a reply; throws when it isn't one. Those it calls parts of one
- * another are one.
+ * another are one, and so are those told from the same lines.
  */
 export function storiesIn(
   reply: string,
@@ -180,7 +226,9 @@ export function storiesIn(
         ids: [...whole[at].ids, ...story.ids],
       };
   }
-  return whole.toSorted((a, b) => a.blocks[0] - b.blocks[0]);
+  return joinShared(whole, blocks).toSorted(
+    (a, b) => a.blocks[0] - b.blocks[0],
+  );
 }
 
 /** Words of any answer to who was after what: they tell no two apart. */
@@ -196,16 +244,14 @@ export interface Told {
 }
 
 /** Two that share this much of what the shorter one was about are the same. */
-const SAME_STORY = 0.6;
+const SAME_WORDS = 0.6;
 /** One about the same that begins this soon after another goes on with it. */
 const LULL_MS = 6 * 3_600_000;
 
 /**
- * Which of `kept` tells this story already, or began it: the latest with the
- * same words for what it was about, `names` aside. Models are asked to say so
- * themselves and often don't. Lines that wait for one story are read again with
- * those of a finished one beside it, so that is one over mostly the same time;
- * otherwise one that goes on soon after, with two words at least to tell by.
+ * Which of `kept` this story goes on with, soon after: the latest with the same
+ * words for what it was about, two at least, `names` aside. Models are asked to
+ * say so themselves and often don't.
  */
 export function sameStory<T extends Told>(
   story: Told,
@@ -219,23 +265,23 @@ export function sameStory<T extends Told>(
   const topic = (about: string) =>
     new Set(searchWords(about).filter((word) => !called.has(word)));
   const mine = topic(story.about);
-  const lasted = Math.max(1, story.to - story.from);
   return kept
     .filter((other) => {
       const theirs = topic(other.about);
       const least = Math.min(mine.size, theirs.size);
       const shared = [...mine].filter((word) => theirs.has(word)).length;
-      if (!shared || shared < SAME_STORY * least) return false;
-      const both =
-        Math.min(story.to, other.to) - Math.max(story.from, other.from);
-      const later = story.to > other.to && both >= -LULL_MS;
-      return both >= SAME_STORY * lasted || (shared > 1 && later);
+      return (
+        shared > 1 &&
+        shared >= SAME_WORDS * least &&
+        story.to > other.to &&
+        story.from - other.to <= LULL_MS
+      );
     })
     .toSorted((a, b) => b.to - a.to)[0];
 }
 
 /** Characters of a story that are asked about, and that it is told from. */
-const EXCERPT_CHARS = 12_000;
+const EXCERPT_CHARS = 24_000;
 
 /**
  * A story's lines, short enough to ask about: each block has room by its
@@ -292,7 +338,10 @@ const LINES_WEIGHT = 2.5;
 const BASE = -14;
 
 const LEVEL = z.number().int().min(0).max(4);
+/** They were at least one of those it was about, or it is no page of theirs. */
+export const OWN_PART = 2;
 const ANSWERS = z.object({
+  part: LEVEL,
   body: LEVEL,
   stake: LEVEL,
   hurt: LEVEL,
@@ -300,8 +349,20 @@ const ANSWERS = z.object({
   known: LEVEL,
   tell: LEVEL,
 });
-/** Six plain questions about a story, each answered from 0 to 4. */
+/** Plain questions about a story, each answered from 0 to 4. */
 export type Answers = z.infer<typeof ANSWERS>;
+
+/** A story told once all of it was read; what a reply left out is empty. */
+export interface Account {
+  readonly title: string;
+  /** In two or three sentences. */
+  readonly telling: string;
+  /** In full, in paragraphs. */
+  readonly account: string;
+}
+
+/** Longer than this, a first line is no title. */
+const TITLE_CHARS = 100;
 
 /**
  * What a reply answers, and the account under it: plain text, since a small
@@ -309,23 +370,34 @@ export type Answers = z.infer<typeof ANSWERS>;
  */
 export function answersIn(reply: string): {
   readonly answers: Answers;
-  readonly account: string;
+  readonly told: Account;
 } {
   const json = /\{[^{}]*\}/.exec(reply);
   if (!json) throw new Error("The reply holds no JSON.");
+  const [first = "", ...rest] = reply
+    .slice(json.index + json[0].length)
+    .replace(/^(?:```.*|#+ )/gm, "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const titled = first.length <= TITLE_CHARS && rest.length > 0;
+  const [telling = "", ...account] = titled ? rest : [first, ...rest];
   return {
     answers: ANSWERS.parse(JSON.parse(json[0])),
-    account: reply
-      .slice(json.index + json[0].length)
-      .replace(/^(?:```.*|#+ )/gm, "")
-      .trim(),
+    told: {
+      title: titled
+        ? first.replace(/^[\s*"“”]*(?:title:)?[\s*"“”]*|[\s*"“”]+$/gi, "")
+        : "",
+      telling,
+      account: account.join("\n\n"),
+    },
   };
 }
 
 /** The most of each, over the parts of one story. */
 export const highest = (all: readonly Answers[]): Answers =>
   Object.fromEntries(
-    Object.keys(WEIGHTS).map((key) => [
+    Object.keys(ANSWERS.shape).map((key) => [
       key,
       Math.max(0, ...all.map((answers) => answers[key as keyof Answers])),
     ]),
@@ -336,7 +408,7 @@ export const highest = (all: readonly Answers[]): Answers =>
  * long something will be remembered.
  */
 export function strengthOf(answers: Answers, ownLines: number): number {
-  const sum = (Object.keys(WEIGHTS) as (keyof Answers)[]).reduce(
+  const sum = (Object.keys(WEIGHTS) as (keyof typeof WEIGHTS)[]).reduce(
     (total, key) => total + WEIGHTS[key] * answers[key],
     BASE + LINES_WEIGHT * Math.log2(1 + ownLines),
   );

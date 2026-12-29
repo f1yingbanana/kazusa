@@ -2,7 +2,7 @@
 name: story-memory
 description:
   "What the memory model is asked about a character's day: which stories are in
-  it, and six plain questions about each."
+  it, and a few plain questions about each."
 user-invocable: false
 ---
 
@@ -10,15 +10,15 @@ user-invocable: false
 
 Characters never read this. A cheap model does, twice (`src/stories/look.ts`):
 `look`, the lines, `kept` when there is any, and `stories` find what happened;
-`story`, its lines, `questions` and `account` ask about each one and have it
-told in full. Code adds the answers up, so a question's name and its scale from
-0 to 4 stay as they are.
+`story`, `before` when it goes on with one, its lines, `questions` and `account`
+ask about each one and have it told in full. Code adds the answers up, so a
+question's name and its scale from 0 to 4 stay as they are.
 
 ## look
 
 You are {me}. Below is what you saw, heard, said and did lately, in numbered
-blocks: each block is one place or one chat. You know nothing that is not in
-these lines.
+blocks: each block is one place or one chat, or a stretch of it. You know
+nothing that is not in these lines.
 
 ## kept
 
@@ -31,13 +31,19 @@ new, as a part of it.
 
 ## stories
 
-Go through these lines in order and list every story in them, small ones too.
+Go through these lines in order and list every story you were part of, small
+ones too. What others did among themselves while you only watched or joked about
+it is their story, not yours: leave it out.
+
 One story: someone is after something, and it ends when they get it, lose it or
 give up. It can run across many blocks and places. Getting it, being chased for
 it, losing it and winning it back are parts of that one story, not stories of
 their own. What they go after next is another story, even with the same people.
 Talk that is after nothing is no story, so most hours hold one to four. Some
 stories are not over yet when the lines stop.
+
+Tell each moment once. If two of your stories go through the same moments, they
+are one story.
 
 Answer with JSON only, in this shape:
 
@@ -46,7 +52,7 @@ Answer with JSON only, in this shape:
 
 - "id": S1, S2 and so on.
 - "after": who was after what, in a few words.
-- "blocks": only the ones it happened in.
+- "blocks": every one it happened in, and none where only other things did.
 - "ended": how it ended, in a few words, or "still going".
 - "over": "yes" if they got it, lost it or gave up, "no" if in the last lines
   about it someone was still after it.
@@ -65,6 +71,14 @@ Below is one thing that happened in the life of {me}. In the lines, "you" is
 {me}.
 
 What it is about: {about} -> {ended}
+
+What {me} thought of it at first: {telling}
+
+## before
+
+This came before it, and is written down already:
+
+{before}
 
 ## questions
 
@@ -120,19 +134,37 @@ is 0 or 1.
 - 3 = a story everyone would want to hear
 - 4 = a story people would still ask for years later
 
+"part": How much of it was {me} part of?
+
+- 0 = none: they only watched, or joked about it
+- 1 = a little: they said or did something small while others did it
+- 2 = they were one of several who did it, or who it was done to
+- 3 = most of it was done by them or to them
+- 4 = all of it was about them
+
 Answer first with JSON, in this shape:
 
-{"body": 0, "stake": 0, "hurt": 0, "rare": 0, "known": 0, "tell": 0}
+{"body": 0, "stake": 0, "hurt": 0, "rare": 0, "known": 0, "tell": 0, "part": 0}
 
 ## account
 
-Then, under the JSON, write down what happened, the way {me} would tell it to a
-close friend who missed it: as "I", in the past, in the manner they talk in the
-lines. Begin with how it came about. Go through it in order: who did what, what
-went wrong, what was said at the best moments, in the words it was said in. End
-with how it came out and what {me} makes of it, and of the others, now.
+Then, under the JSON, write it down as {me} would in a diary: as "I", in the
+past, with their own humor and opinions, but written with care and not like a
+text message: whole sentences that begin with a capital letter, no emoji, no
+greeting. Use the language {me} speaks in the lines.
 
-Write as much as happened: a few sentences for a small thing, several paragraphs
-for one with many turns. Use only what the lines show; "…" on its own is a gap
-you know nothing about. What someone only claimed did not happen because they
-said so: say who claimed it, or leave it out. No title and no lists.
+- The first line is a title: what {me} would call it later, in at most eight
+  words.
+- Then one paragraph of two or three sentences: what happened, how it came out,
+  and what {me} makes of it now.
+- Then the whole of it, in paragraphs, for someone who wasn't there. Begin with
+  how it came about: where, with whom, and why. Go through it in order and leave
+  out no turn: each time someone came in, tried something, got away, was caught
+  or changed their mind, say who, how, and what came of it. Quote the best
+  things that were said, word for word. Write as much as happened: a few
+  sentences for a small thing, many paragraphs for one with many turns.
+
+Other things may go on in the same lines: leave out what has nothing to do with
+it, and don't tell again what is written down already. Use only what the lines
+show; "…" on its own is a gap you know nothing about. What someone only claimed
+did not happen because they said so: say who claimed it, or leave it out.

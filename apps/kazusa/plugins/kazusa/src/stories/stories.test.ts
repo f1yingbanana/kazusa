@@ -72,8 +72,9 @@ it("cuts a chat that is never quiet into stretches of their own", () => {
     line("group:busy", i, { text: `Tobi: ${i} ${"word ".repeat(18)}` }),
   );
   const blocks = blocksOf(busy);
-  expect(blocks.length).toBe(3);
+  expect(blocks.length).toBe(8);
   expect(blocks.flatMap(({ lines }) => lines)).toEqual(busy);
+  expect(blocksOf(busy, Infinity)).toHaveLength(1);
 });
 
 describe("the stories in an answer", () => {
@@ -126,6 +127,44 @@ describe("the stories in an answer", () => {
     expect(nap.partOf).toBeUndefined();
   });
 
+  it("joins those told from the same lines of theirs, and loses nothing of either", () => {
+    const own = blocksOf(
+      ["a", "a", "b", "b", "c", "d"].map((chat, i) =>
+        line(`huddle:${chat}`, i, { own: true }),
+      ),
+    );
+    const one = { ended: "done", over: "yes" };
+    const answer = JSON.stringify({
+      stories: [
+        {
+          id: "S1",
+          after: "crown",
+          blocks: [2, 3],
+          telling: "No crown.",
+          ...one,
+        },
+        {
+          id: "S2",
+          after: "throne",
+          blocks: [1, 2],
+          telling: "I lost.",
+          ...one,
+        },
+        { id: "S3", after: "nap", blocks: [3, 4], telling: "I slept.", ...one },
+      ],
+    });
+    // Two of the crown's three lines are in the throne, one of the nap's two.
+    expect(storiesIn(answer, own)).toMatchObject([
+      {
+        about: "throne",
+        blocks: [0, 1, 2],
+        telling: "I lost. No crown.",
+        ids: ["S2", "S1"],
+      },
+      { about: "nap", blocks: [2, 3] },
+    ]);
+  });
+
   it("is refused when it isn't one", () => {
     expect(() => storiesIn("Nothing.", blocks)).toThrow();
     expect(() => storiesIn('{"stories": [{}]}', blocks)).toThrow();
@@ -137,9 +176,8 @@ it("knows a story it goes on with, by what it was about and when", () => {
   const kept = [{ about: "Mara after the apple soda", from: 0, to: 30 }];
   const known = (about: string, from: number, to: number) =>
     sameStory({ about, from, to }, kept, names) === kept[0];
-  // Told again over the same time, one word is enough; later on, two are.
-  expect(known("Tobi after apple soda", 0, 32)).toBe(true);
-  expect(known("the soda", 0, 32)).toBe(true);
+  expect(known("Tobi after apple soda", 10, 32)).toBe(true);
+  // One word is not enough to tell by.
   expect(known("the soda", 40, 90)).toBe(false);
   expect(known("Mara after the apple soda", 40, 90)).toBe(true);
   // One over before it began isn't it.
@@ -152,22 +190,23 @@ it("knows a story it goes on with, by what it was about and when", () => {
 });
 
 it("shortens a long story to what is theirs, and more of its end", () => {
-  const talk = Array.from({ length: 200 }, (_, i) =>
+  const talk = Array.from({ length: 400 }, (_, i) =>
     line("huddle:a", i, {
       own: i % 4 === 0,
       text: `${i % 4 === 0 ? "you" : "Tobi"}: ${i} ${"word ".repeat(20)}`,
     }),
   );
-  const excerpt = excerptOf(blocksOf(talk), () => false);
-  expect(excerpt.length).toBeLessThan(13_000);
+  const excerpt = excerptOf(blocksOf(talk, Infinity), () => false);
+  expect(excerpt.length).toBeLessThan(25_000);
   const [start, end] = excerpt.split("…");
   expect(start).toContain("you: 0 ");
-  expect(end).toContain("Tobi: 198 ");
+  expect(end).toContain("Tobi: 398 ");
   expect(end.length).toBeGreaterThan(start.length);
 });
 
 describe("strength", () => {
   const all = (level: number) => ({
+    part: level,
     body: level,
     stake: level,
     hurt: level,
@@ -192,18 +231,34 @@ describe("strength", () => {
   });
 
   it("takes only answers on the scale", () => {
+    const told = (text: string) =>
+      answersIn(`\`\`\`json\n${JSON.stringify(all(1))}\n\`\`\`\n\n${text}\n`);
     expect(answersIn(JSON.stringify(all(2)))).toEqual({
       answers: all(2),
-      account: "",
+      told: { title: "", telling: "", account: "" },
     });
-    // Told under them in plain text, whatever is in it.
+    // Told under them in plain text, whatever is in it: a title, in short, then
+    // in full.
     expect(
-      answersIn(
-        `\`\`\`json\n${JSON.stringify(all(1))}\n\`\`\`\n\n## The key\n\nI said "{mine}".\n\nHe ran.\n`,
-      ),
+      told('## **Title: "The key"**\n\nI got it.\nI said "{mine}".\n\nHe ran.'),
     ).toEqual({
       answers: all(1),
-      account: 'The key\n\nI said "{mine}".\n\nHe ran.',
+      told: {
+        title: "The key",
+        telling: "I got it.",
+        account: 'I said "{mine}".\n\nHe ran.',
+      },
+    });
+    // One without a title begins at once.
+    const long = "I went up to the roof and looked for it. ".repeat(4).trim();
+    expect(told(`${long}\n\nHe ran.`).told).toEqual({
+      title: "",
+      telling: long,
+      account: "He ran.",
+    });
+    expect(told("I got it.").told).toMatchObject({
+      title: "",
+      telling: "I got it.",
     });
     expect(() => answersIn(JSON.stringify(all(5)))).toThrow();
     expect(() => answersIn('{"body": 1}')).toThrow();

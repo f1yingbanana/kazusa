@@ -21,6 +21,8 @@ import {
   highest,
   type Line,
   numbered,
+  OWN_PART,
+  SAME_LINES,
   sameStory,
   storiesIn,
   strengthOf,
@@ -85,7 +87,7 @@ const REMINDERS = 12;
 /** Kept parts of stories that what it tells is checked against. */
 const RECENT = 50;
 const LOOK_TOKENS = 4_000;
-const QUESTION_TOKENS = 2_000;
+const QUESTION_TOKENS = 2_500;
 const HOUR_MS = 3_600_000;
 
 const flat = (text: string): string => text.replace(/\s+/g, " ").trim();
@@ -224,6 +226,16 @@ function wholesOf(rows: readonly Story[]): (Told & {
   return [...wholes.values()].toSorted((a, b) => b.to - a.to);
 }
 
+/** The kept story most of these lines were told in, if most were told. */
+function toldIn(lines: readonly Line[]): number | undefined {
+  const times = new Map<number, number>();
+  for (const { told } of lines)
+    if (told !== undefined) times.set(told, (times.get(told) ?? 0) + 1);
+  const all = [...times.values()].reduce((sum, count) => sum + count, 0);
+  if (!all || all < SAME_LINES * lines.length) return undefined;
+  return [...times].toSorted(([, a], [, b]) => b - a)[0][0];
+}
+
 /** One look back over what someone has set aside. */
 export async function lookBack(
   deps: LookDeps,
@@ -282,23 +294,16 @@ export async function lookBack(
     store.lookedBack(agentId, { at, stories: [], read, waiting });
     throw error;
   }
-  const kept = new Map<number, Reference>(
-    wholes.map(({ n }) => [n, { kept: n }]),
-  );
-  const earlier = rows.map((row) => ({
-    about: row.about,
-    from: row.from,
-    to: row.to,
-    story: kept.get(row.partOf ?? row.n)!,
-  }));
+  const earlier = rows.map((row) => ({ ...row, first: row.partOf ?? row.n }));
   /** The stories the answer can speak of, by id. */
   const called = new Map<string, Reference>(
-    known.map(({ n }, i) => [`K${i + 1}`, kept.get(n)!]),
+    known.map(({ n }, i) => [`K${i + 1}`, { kept: n }]),
   );
   const stories: NewStory[] = [];
   for (const story of told) {
-    const its = story.blocks.map((i) => blocks[i].lines);
-    const all = its.flat();
+    const all = story.blocks
+      .flatMap((i) => blocks[i].lines)
+      .toSorted((a, b) => a.sequence - b.sequence);
     if (!story.over && all.every(({ looks }) => looks + 1 < config.patience)) {
       for (const { sequence } of all) waiting.add(sequence);
       continue;
@@ -307,23 +312,21 @@ export async function lookBack(
       senderName,
       ...deps.namesOf(sender),
     ]);
-    const goesOn =
-      called.get(story.partOf ?? "") ??
+    const kept =
+      toldIn(all.filter(({ own }) => own)) ??
       sameStory({ about: story.about, ...spanOf(all) }, earlier, [
         me,
         ...deps.namesOf(agentId),
         ...names,
-      ])?.story;
-    // Of a story they keep, only what came after is new.
-    const until = Math.max(
-      ...earlier.filter((one) => one.story === goesOn).map(({ to }) => to),
-    );
-    const fresh = its
-      .map((block) => block.filter((line) => line.at > until))
-      .filter((block) => block.length > 0);
-    const lines = fresh.flat();
+      ])?.first;
+    const goesOn =
+      called.get(story.partOf ?? "") ??
+      (kept === undefined ? undefined : { kept });
+    // Of a story they keep, only what wasn't told yet is new.
+    const untold = all.filter(({ told }) => told === undefined);
+    const isNew = untold.filter(({ own }) => own).length >= OWN_LINES;
+    const lines = goesOn ? untold : all;
     const ownLines = lines.filter(({ own }) => own).length;
-    const isNew = ownLines >= OWN_LINES;
     const reference = goesOn ?? (isNew ? { told: stories.length } : undefined);
     const cameFrom = goesOn ? undefined : called.get(story.cameFrom ?? "");
     if (reference) for (const id of story.ids) called.set(id, reference);
@@ -342,9 +345,10 @@ export async function lookBack(
       over: story.over,
       telling: story.telling,
       ownLines,
-      excerpt: excerptOf(fresh.flatMap(blocksOf), (line) =>
+      excerpt: excerptOf(blocksOf(lines, Infinity), (line) =>
         namesThem(line, deps.namesOf(agentId)),
       ),
+      sequences: lines.map(({ sequence }) => sequence),
       cast: [...cast].map(([id, name]) => ({ id, name })),
       places: [...new Set(lines.flatMap(({ placeId }) => placeId ?? []))],
       ...(goesOn ? { partOf: goesOn } : {}),
@@ -367,10 +371,16 @@ export async function rate(
 ): Promise<void> {
   const context = { agentId: story.agentId };
   const me = nameOf(story.agentId);
-  const { about, ended } = story;
+  const { about, ended, telling } = story;
+  const { parts, from, to } = store.whole(story.n);
+  const before = parts
+    .slice(0, -1)
+    .map((part) => `- ${part.telling}`)
+    .join("\n");
   const reply = await ask(
     [
-      text("story-memory#story", { me, about, ended }, context),
+      text("story-memory#story", { me, about, ended, telling }, context),
+      ...(before ? [text("story-memory#before", { before }, context)] : []),
       excerpt,
       text("story-memory#questions", { me }, context),
       text("story-memory#account", { me }, context),
@@ -379,22 +389,30 @@ export async function rate(
     signal,
   );
   try {
-    const { answers, account } = answersIn(reply);
-    const { parts, from, to } = store.whole(story.n);
+    const { answers, told } = answersIn(reply);
+    const rated = {
+      title: told.title || about,
+      telling: told.telling || telling,
+      account: told.account,
+    };
+    const all = highest([
+      answers,
+      ...parts.flatMap((part) => part.answers ?? []),
+    ]);
     const strength = strengthOf(
-      highest([answers, ...parts.flatMap((part) => part.answers ?? [])]),
+      all,
       parts.reduce((sum, { ownLines }) => sum + ownLines, 0),
     );
     const written = parts.find((part) => part.page)?.page;
     const page =
-      !written && strength < config.pageFrom
+      !written && (strength < config.pageFrom || all.part < OWN_PART)
         ? undefined
         : keepPage(story.agentId, {
             n: parts[0].n,
             strength,
             parts: parts.map(({ page: told, from: began, ...part }) => ({
               ...part,
-              ...(part.n === story.n ? { account } : {}),
+              ...(part.n === story.n ? rated : {}),
               date: dayOf(began),
               told: told !== undefined,
             })),
@@ -402,7 +420,7 @@ export async function rate(
             ...(from ? { from } : {}),
             to,
           });
-    store.rate(story.n, { answers, account, strength, page });
+    store.rate(story.n, { answers, ...rated, strength, page });
   } catch (error) {
     // Counted, so that nothing is asked about forever.
     store.unanswered(story.n);

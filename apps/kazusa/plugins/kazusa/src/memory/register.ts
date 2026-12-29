@@ -1079,7 +1079,7 @@ export function registerMemory(
       /** Who and what a part has in it; whoever had no page gets one. */
       const inIt = ({ cast, places, ...part }: (typeof parts)[number]) => {
         const personal = index.personal(agentId);
-        const words = `${part.about}. ${part.ended}. ${part.telling}\n${part.account}`;
+        const words = `${part.about}. ${part.title}. ${part.ended}. ${part.telling}\n${part.account}`;
         const touched = new Map<string, Linkable>();
         for (const person of cast) {
           if (isUser(person.id) || person.id === agentId) continue;
@@ -1123,7 +1123,7 @@ export function registerMemory(
                   date: part.date,
                   source: "seen it",
                   certainty: "sure",
-                  text: `${linkTo(id, part.about)}: ${part.ended}`,
+                  text: `${linkTo(id, part.title)}: ${part.ended}`,
                 },
               ),
           );
@@ -1166,7 +1166,7 @@ export function registerMemory(
         applyOperation(fileOf(other), (raw) =>
           withStory(raw!, how === "led to" ? "came out of" : "led to", {
             id,
-            name: parts[0].about,
+            name: parts[0].title,
           }),
         );
       embedInBackground(agentId);

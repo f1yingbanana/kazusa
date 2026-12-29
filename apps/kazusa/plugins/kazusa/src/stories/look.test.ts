@@ -251,16 +251,37 @@ describe("looking back", () => {
       chatId: "group:all",
       audience: ["mara", ...Array.from({ length: 30 }, (_, i) => `p${i}`)],
     };
-    for (const line of ["My soda!", "Give it!", "And my key!"])
-      await say("mara", line, crowd);
+    for (const [times, chat] of [
+      [5, crowd],
+      [4, { chatId: "huddle:b" }],
+      [4, { chatId: "huddle:c" }],
+    ] as const)
+      for (let i = 0; i < times; i += 1) await say("mara", "Mine!", chat);
     pass();
-    const key = story("Mara after the key", [1], "no");
-    replies.push({ stories: [story("Mara after the soda", [1]), key] });
+    const key = (blocks: number[]) => story("Mara after the key", blocks, "no");
+    replies.push({
+      stories: [story("Mara after the soda", [1, 2]), key([1, 3])],
+    });
     await lookBack(deps, "mara");
     // The crowd's lines wait for the key, and hold the soda as well.
-    replies.push({ stories: [story("the lost soda", [1]), key] });
+    expect(
+      store.lines("mara", 9_999).map(({ told }) => told ?? "not yet"),
+    ).toEqual([...Array(5).fill(1), ...Array(4).fill("not yet")]);
+    replies.push({ stories: [story("a drink", [1]), key([1, 2])] });
     await lookBack(deps, "mara");
     expect(about(store.stories("mara", 9))).toEqual(["Mara after the soda"]);
+
+    // With more to it, it goes on with that one, by what wasn't told yet.
+    for (let i = 0; i < 3; i += 1)
+      await say("mara", "Ha!", { chatId: "huddle:d" });
+    pass();
+    replies.push({ stories: [story("a drink", [1, 3])] });
+    await lookBack(deps, "mara");
+    expect(store.stories("mara", 9)[0]).toMatchObject({
+      about: "a drink",
+      partOf: 1,
+      ownLines: 3,
+    });
   });
 
   it("goes on with a story it kept, and only with what is new of it", async () => {
@@ -395,8 +416,18 @@ it("adds up plain answers about a story, and gives a strong one a page", async (
   replies.push({ stories: [story("Mara after the key", [1])] });
   await lookBack(deps, "mara");
   const [unrated] = store.unrated(["mara"], 4, 9);
-  const answers = { body: 3, stake: 2, hurt: 1, rare: 2, known: 2, tell: 3 };
-  replies.push(`${JSON.stringify(answers)}\n\nI saw it.\n\nThen I ran.`);
+  const answers = {
+    part: 3,
+    body: 3,
+    stake: 2,
+    hurt: 1,
+    rare: 2,
+    known: 2,
+    tell: 3,
+  };
+  replies.push(
+    `${JSON.stringify(answers)}\n\nThe key\n\nI got it.\n\nI saw it.\n\nThen I ran.`,
+  );
   await rate(deps, unrated);
   expect(prompts[1]).toContain("Mara after the key -> got it");
   expect(prompts[1]).toContain("you: Mine!");
@@ -405,6 +436,8 @@ it("adds up plain answers about a story, and gives a strong one a page", async (
   expect(store.stories("mara", 9)).toMatchObject([
     {
       answers,
+      title: "The key",
+      telling: "I got it.",
       account: "I saw it.\n\nThen I ran.",
       strength: 52,
       page: "page-1",
@@ -419,7 +452,8 @@ it("adds up plain answers about a story, and gives a strong one a page", async (
           {
             about: "Mara after the key",
             ended: "got it",
-            telling: "I was after it: Mara after the key.",
+            title: "The key",
+            telling: "I got it.",
             account: "I saw it.\n\nThen I ran.",
             date: "2026-01-05",
             told: false,
@@ -460,18 +494,38 @@ it("adds up plain answers about a story, and gives a strong one a page", async (
   replies.push({ ...answers, body: 0, stake: 0, rare: 0, tell: 0 });
   await rate(deps, store.unrated(["mara"], 4, 9)[0]);
   expect(store.stories("mara", 1)[0]).not.toHaveProperty("page");
+
+  // So is a big one that was other people's.
+  for (let i = 0; i < 3; i += 1) await say("mara", "Go, Tobi!");
+  pass();
+  replies.push({ stories: [story("Tobi after the crane", [1])] });
+  await lookBack(deps, "mara");
+  replies.push({ ...answers, part: 1, rare: 4 });
+  await rate(deps, store.unrated(["mara"], 4, 9)[0]);
+  expect(store.stories("mara", 1)[0]).toMatchObject({
+    strength: 66,
+    title: "Tobi after the crane",
+  });
   expect(pages).toHaveLength(1);
 });
 
 it("adds up a story over its parts, in order, and puts what is new on its page", async () => {
-  const { deps, store, replies, pages, say, pass, story } = world();
+  const { deps, store, prompts, replies, pages, say, pass, story } = world();
   const kept = async (told: object) => {
     for (let i = 0; i < 3; i += 1) await say("mara", "Mine!");
     pass();
     replies.push({ stories: [told] });
     await lookBack(deps, "mara");
   };
-  const answers = { body: 0, stake: 0, hurt: 0, rare: 0, known: 0, tell: 0 };
+  const answers = {
+    part: 2,
+    body: 0,
+    stake: 0,
+    hurt: 0,
+    rare: 0,
+    known: 0,
+    tell: 0,
+  };
   const strong = { ...answers, body: 4, rare: 4, tell: 4 };
   const next = () => store.unrated(["mara"], 4, 9);
   await kept(story("the key", [1]));
@@ -489,6 +543,8 @@ it("adds up a story over its parts, in order, and puts what is new on its page",
     deps,
     next().find(({ story: { n } }) => n === 2)!,
   );
+  // Told on from what was written down before it.
+  expect(prompts.at(-1)).toContain("already:\n\n- I was after it: the key.");
   // Weak at first, it has a page now, with how it began.
   expect(pages[0][1]).toMatchObject({
     n: 1,
