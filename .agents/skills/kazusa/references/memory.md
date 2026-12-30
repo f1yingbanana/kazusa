@@ -76,15 +76,23 @@ five kinds of question. This is to take its place:
    keeping, each told whole in a paragraph or two; for whom it changed
    something, how things are between them now; and what they will do
    differently, if anything. A story that goes on is told again as a whole, not
-   added to.
+   added to. Under a story come the people, things, places and ideas it changed
+   something about, one to three: what they are to them now, what is promised,
+   and what they think that person makes of them.
 3. **One judgment.** The decision model answers the same plain questions about
    each story, and code makes its strength of them.
 4. **Pages.** Each story is a page of their wiki with its strength and its
-   lines. How things are goes on the person's page, in place of what was there.
+   lines. How things are goes on that person's or thing's page, in place of what
+   was there. Someone or something without a page gets one that says what a
+   stranger would need: who they are, how they met, what they did and gave; or
+   what it is, where it comes from and what happened with it. A page everyone
+   can look up keeps its facts; only the character's own view of it changes.
    Strong stories come to mind; weak ones only when asked for.
 
 No notes, no database of its own, no writing step, no people step, no end of
-day. Code checks that a person it names was really there.
+day. Nothing searches the chats for concepts: a thing earns a page when a story
+turned around it and it has a name. Code checks that a person was really there,
+that a thing's name was really said, and that it isn't a chat.
 
 **What it showed** (8 characters from the busiest to a quiet one, the same two
 saved days, Gemma 4 31B; readers who weren't told which was which listed the
@@ -103,11 +111,19 @@ biggest moments from the chats first):
 Five characters it was not tried on before, most of them quiet, each got three
 to twelve stories in their own voice; nobody has judged those.
 
-**Not good enough yet:** the busiest still tell one event in two stories, and a
-second wording didn't mend it; about one claim in six is wrong, mostly small
-things, such as who gave them what; promises are kept for some and lost for
-others; titles still like "the great". Not tried: weeks of it, states, a restart
-in the middle, and whether a character does anything differently for it.
+Pages for people and things were tried on four characters. Visitors came out
+recognizable, with what they gave and asked for. An eater of strange food got
+pages for six foods, a gravy and a pudding from visitors among them; a quiet
+genius got three small ones. Nobody has judged these against the chats blind.
+The model laid the parts out in three different ways, so the reader has to take
+all of them.
+
+**Not good enough yet:** two names for much the same thing get two pages; the
+busiest still tell one event in two stories, and a second wording didn't mend
+it; about one claim in six is wrong, mostly small things, such as who gave them
+what; promises are kept for some and lost for others; titles still like "the
+great". Not tried: weeks of it, states, a restart in the middle, and whether a
+character does anything differently for it.
 
 ## 0. Principles applied
 
