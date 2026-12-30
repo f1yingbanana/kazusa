@@ -1307,8 +1307,9 @@ connect these modules in process.
 - **Handing back** (`release`): desires resume from `playedSince`, the wake
   returns, and an idle check-in follows; with no activity, `task-lifecycle`
   picks what is next. What was said as them is in their chats like anything
-  else, so it becomes stories (memory.md §7.8) with no turn of its own; an
-  activity nobody said a word in stays in the ledger alone.
+  else, so it gets no turn of its own: if their stories are kept, they look back
+  on it too and keep what is worth it (memory.md §7.8). An activity nobody said
+  a word in stays in the ledger alone.
 - **Going offstage**: a group sent off skips whoever is played (they stay on); a
   played character can't be sent off or deleted on their own.
 - **No states of the player**: `on: "player"` entries in `shared/stats.json` are
