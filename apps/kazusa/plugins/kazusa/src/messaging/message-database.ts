@@ -1106,6 +1106,7 @@ function createStore({
     `SELECT sender_name AS name FROM messages
      WHERE sender = ? ORDER BY timestamp DESC LIMIT 1`,
   );
+  // An id is only ever that visitor, whatever another calls themself.
   // From one visitor to the next by index: reading all their messages for a
   // name took 110 ms of the main thread (41,000 messages, 2026-12-28).
   const visitorsCalled = db.prepare(
@@ -1120,7 +1121,8 @@ function createStore({
      FROM visitor JOIN messages m ON m.n = (
        SELECT n FROM messages WHERE sender = visitor.id
        ORDER BY timestamp DESC LIMIT 1)
-     WHERE m.sender = :name OR m.sender_name = :name COLLATE NOCASE`,
+     WHERE m.sender = :name
+       OR (m.sender_name = :name COLLATE NOCASE AND :name NOT LIKE 'guest:%')`,
   );
   const heardThemAt = db.prepare(
     `SELECT m.timestamp AS at FROM messages m CROSS JOIN received r

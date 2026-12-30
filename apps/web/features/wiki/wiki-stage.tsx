@@ -144,9 +144,18 @@ function FrontPage({ agent }: { agent: string | undefined }) {
                   <span className="text-xs font-bold text-ui-soft tabular-nums">
                     {page.id.slice(0, 10)}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-sm">
-                    {page.summary || page.name}
-                  </span>
+                  {page.kind === "story" ? (
+                    <span className="flex min-w-0 flex-1 flex-col text-sm">
+                      <span className="truncate font-bold">{page.name}</span>
+                      <span className="truncate text-ui-soft">
+                        {page.summary}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="min-w-0 flex-1 truncate text-sm">
+                      {page.summary || page.name}
+                    </span>
+                  )}
                   <ChevronRightIcon
                     aria-hidden
                     className="size-4 text-ui-soft transition-transform group-hover/row:translate-x-0.5 rtl:-scale-x-100"

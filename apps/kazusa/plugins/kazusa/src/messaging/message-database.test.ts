@@ -450,6 +450,8 @@ describe("message database", () => {
       ["guest:3", "Old Name", ["alice"]],
       ["guest:3", "New Name", ["alice"]],
       ["carol", "Carol", ["alice"]],
+      // Calls themself what another's id is.
+      ["guest:6", "guest:1", ["alice"]],
     ];
     for (const [index, [sender, senderName, heard]] of lines.entries()) {
       const said = message(index + 1, sender, "group:a", heard, index + 1);
@@ -466,6 +468,7 @@ describe("message database", () => {
     expect(store.visitorNamed("bob", "Dee")?.id).toBe("guest:4");
     expect(store.visitorNamed("alice", "New Name")?.id).toBe("guest:3");
     expect(store.visitorNamed("alice", "guest:3")?.name).toBe("New Name");
+    expect(store.visitorNamed("alice", "guest:1")?.id).toBe("guest:1");
     expect(store.visitorNamed("alice", "Old Name")).toBeUndefined();
     expect(store.visitorNamed("bob", "New Name")).toBeUndefined();
     expect(store.visitorNamed("alice", "Carol")).toBeUndefined();
