@@ -646,7 +646,15 @@ describe("a thing's page", () => {
     );
     expect(text()).toContain("Buy more.");
     expect(text()).toContain("All right.");
-    cola({ ...more, whole: true });
+    // A name added by hand stays one it goes by.
+    writeFileSync(file, text().replace("aliases: [", 'aliases: ["pop", '));
+    cola({ ...more, whole: true, each: [["lemon cola", "sour"]] });
+    expect(parsePage(text(), "concepts/x.md").aliases).toEqual([
+      "pop",
+      "plum cola",
+      "lime cola",
+      "lemon cola",
+    ]);
     expect(text()).toContain("Fizz.");
     expect(text()).not.toMatch(/sweet black|Buy more/);
   });
@@ -762,6 +770,15 @@ describe("what they know, as they look back", () => {
     });
     const [last] = memory.life.stories("mara-vell", 1);
     expect(last).toMatchObject({ id: first, title: "The stolen lantern" });
+    // One written by hand may say no day.
+    writeFileSync(
+      path.join(wiki(), "stories/by-hand.md"),
+      "# By hand\n\nHm.\n",
+    );
+    expect(memory.life.stories("mara-vell", 9)[0]).toMatchObject({
+      id: "by-hand",
+      seen: "",
+    });
     // Without the links and what it is linked with.
     expect(last.told).toMatch(/^saltyfan bet me[^]*\n\nThen it broke\.$/);
   });
@@ -783,7 +800,9 @@ describe("what they learned", () => {
         }),
       ],
     });
-    const story = learn("Hope Marrow knows who took it: ask her first.");
+    const story = learn("Hope Marrow knows who took it: ask her first.", {
+      title: "The [stolen] lantern",
+    });
     const page = parsePage(
       read("characters/hope-marrow.md"),
       "characters/x.md",
