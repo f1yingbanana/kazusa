@@ -150,7 +150,7 @@ export const numbered = (blocks: readonly { readonly text: string }[]) =>
   blocks.map((block, i) => `== ${i + 1}. ${block.text}`).join("\n\n");
 
 /** `Mar 8 14:05`. */
-export const momentOf = (at: number): string => {
+const momentOf = (at: number): string => {
   const iso = new Date(at).toISOString();
   return `${shortDate(iso.slice(0, 10))} ${iso.slice(11, 16)}`;
 };
