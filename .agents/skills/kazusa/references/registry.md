@@ -301,11 +301,11 @@ it has a character's AI go by, such as `workspaces/<id>/AGENTS.md`.
 With `explained`, a registry says that an AI reviewed all of that in this
 version, and tells people what it does. The warning is then a notice that leads
 to that page. Without it, as for every world from a repository's own address,
-the warning says that no AI reviewed it. Any site can be a registry, so only one
-this copy asks is believed. Kazusa keeps the page in
-`kazusa.<commit>.explained`, so it holds for that version alone, and drops it
-when the registry takes it back. A registry answers only for its newest version,
-so an older one that waits here keeps its page.
+the warning stays, and says nothing of a review: nobody knows whether there was
+one. Any site can be a registry, so only one this copy asks is believed. Kazusa
+keeps the page in `kazusa.<commit>.explained`, so it holds for that version
+alone, and drops it when the registry takes it back. A registry answers only for
+its newest version, so an older one that waits here keeps its page.
 
 `kazusa.config` is still held to a list: a setting such as
 `memory.embedding.baseUrl` would send players' keys elsewhere, and no warning

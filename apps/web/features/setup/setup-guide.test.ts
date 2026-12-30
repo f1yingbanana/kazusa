@@ -425,7 +425,9 @@ describe("SetupGuide", () => {
     );
     fireEvent.click(screen.getByRole("radio", { name: /Bay/ }));
     await waitFor(() =>
-      expect(screen.getByText(/^Not reviewed by AI\./)).toBeTruthy(),
+      expect(
+        screen.getByText("Only start it if you trust its creator."),
+      ).toBeTruthy(),
     );
     expect(screen.queryByRole("link", { name: "See what it does" })).toBeNull();
   });
@@ -460,20 +462,16 @@ describe("SetupGuide", () => {
         }),
       }),
     );
-    const trust = "Not reviewed by AI. Only start it if you trust its creator.";
+    const trust = "Only start it if you trust its creator.";
     expect(screen.queryByText(trust)).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: /Harbor/ }));
-    expect(
-      screen.getByText("Runs its creator's code on your computer"),
-    ).toBeTruthy();
+    expect(screen.getByText("Runs code on your computer")).toBeTruthy();
     expect(screen.getByText(trust)).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: /Inland/ }));
     expect(screen.getByText("Uses its creator's AI skills")).toBeTruthy();
     // It says so still, but nobody has to go by trust.
     fireEvent.click(screen.getByRole("radio", { name: /Bay/ }));
-    expect(
-      screen.getByText("Runs its creator's code on your computer"),
-    ).toBeTruthy();
+    expect(screen.getByText("Runs code on your computer")).toBeTruthy();
     expect(screen.queryByText(trust)).toBeNull();
     expect(
       screen.getByRole("link", { name: "See what it does" }),

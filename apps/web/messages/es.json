@@ -3376,7 +3376,7 @@
         "description": "Si la actualización falla, carga este guardado para volver atrás. Reemplaza tu último guardado previo a una actualización.",
         "code": "Ejecuta código nuevo en tu equipo",
         "skills": "Tiene nuevas habilidades de IA",
-        "trust": "Sin revisión por IA. Actualiza solo si confías en su creador.",
+        "trust": "Actualiza solo si confías en su creador.",
         "updateWithoutSaving": "Actualizar sin guardar",
         "saveThenUpdate": "Guardar y actualizar",
         "supervisedNote": "Guardar requiere la app de Kazusa o <code>npm run dev</code>.",
@@ -3573,9 +3573,9 @@
     },
     "guide": {
       "worldWarning": {
-        "code": "Ejecuta código de su creador en tu equipo",
+        "code": "Ejecuta código en tu equipo",
         "skills": "Usa habilidades de IA de su creador",
-        "trust": "Sin revisión por IA. Empiézalo solo si confías en su creador."
+        "trust": "Empiézalo solo si confías en su creador."
       },
       "stepsNavLabel": "Pasos de configuración",
       "steps": {

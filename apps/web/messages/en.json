@@ -3376,7 +3376,7 @@
         "description": "If the update goes wrong, load this save to go back. It replaces your last one from before an update.",
         "code": "Runs new code on your computer",
         "skills": "Has new AI skills",
-        "trust": "Not reviewed by AI. Only update if you trust its creator.",
+        "trust": "Only update if you trust its creator.",
         "updateWithoutSaving": "Update without saving",
         "saveThenUpdate": "Save, then update",
         "supervisedNote": "Saving needs Kazusa's app or <code>npm run dev</code>.",
@@ -3573,9 +3573,9 @@
     },
     "guide": {
       "worldWarning": {
-        "code": "Runs its creator's code on your computer",
+        "code": "Runs code on your computer",
         "skills": "Uses its creator's AI skills",
-        "trust": "Not reviewed by AI. Only start it if you trust its creator."
+        "trust": "Only start it if you trust its creator."
       },
       "stepsNavLabel": "Setup steps",
       "steps": {

@@ -44,15 +44,13 @@ export function WorldWarning({
           icon={own.explained ? <InfoIcon /> : <TriangleAlertIcon />}
           title={own.title}
         >
-          {own.explained ? (
-            t.rich("explained", {
-              link: (text) => (
-                <PageLink href={own.explained ?? undefined}>{text}</PageLink>
-              ),
-            })
-          ) : (
-            <span className="text-ui-ink">{own.trust}</span>
-          )}
+          {own.explained
+            ? t.rich("explained", {
+                link: (text) => (
+                  <PageLink href={own.explained ?? undefined}>{text}</PageLink>
+                ),
+              })
+            : own.trust}
         </Callout>
       ) : null}
     </div>

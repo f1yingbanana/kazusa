@@ -3376,7 +3376,7 @@
         "description": "如果更新出错，可以读取此存档恢复。它会覆盖你上次更新前创建的存档。",
         "code": "会在你的电脑上运行新代码",
         "skills": "有新的 AI 技能",
-        "trust": "未经 AI 审核。只在信任作者时更新。",
+        "trust": "只在信任作者时更新。",
         "updateWithoutSaving": "直接更新",
         "saveThenUpdate": "先存档再更新",
         "supervisedNote": "存档需要 Kazusa 桌面应用或 <code>npm run dev</code>。",
@@ -3573,9 +3573,9 @@
     },
     "guide": {
       "worldWarning": {
-        "code": "会在你的电脑上运行作者的代码",
+        "code": "会在你的电脑上运行代码",
         "skills": "会使用作者的 AI 技能",
-        "trust": "未经 AI 审核。只在信任作者时开始。"
+        "trust": "只在信任作者时开始。"
       },
       "stepsNavLabel": "配置步骤",
       "steps": {

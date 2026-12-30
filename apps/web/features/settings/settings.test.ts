@@ -1367,7 +1367,7 @@ describe("UpdateSaveDialog", () => {
   });
 
   it("says what new code does where somebody explained it", async () => {
-    const trust = "Not reviewed by AI. Only update if you trust its creator.";
+    const trust = "Only update if you trust its creator.";
     mocks.worldUpdate = { changes: ["code"] };
     render(wrapSWR(createElement(UpdateSaveDialog)));
     act(() => openUpdateSaveDialog());
