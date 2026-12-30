@@ -57,8 +57,7 @@ const SHELF_KIND: Readonly<Partial<Record<Shelf, NewKind>>> = {
 /**
  * The index of one wiki: the World Wiki's, or one character's own while reading
  * as them. Pages stand on shelves, places inside their areas; a search lays the
- * matches out flat. Each night's changes sit at the foot in a character's
- * wiki.
+ * matches out flat.
  */
 export function WikiSidebar({ onNavigated }: SectionSidebarProps) {
   const t = useTranslations("wiki");

@@ -42,7 +42,8 @@ export function WikiStage() {
 
 /**
  * Where the Wiki opens: how much is written, shelf by shelf, and the latest
- * diary days. In a character's wiki, the same of what they keep.
+ * stories, or diary days where nobody has told one yet. In a character's wiki,
+ * the same of what they keep.
  */
 function FrontPage({ agent }: { agent: string | undefined }) {
   const t = useTranslations("wiki");
@@ -53,14 +54,15 @@ function FrontPage({ agent }: { agent: string | undefined }) {
   const target = usePageTarget();
   const [, setParams] = useQueryStates(wikiParsers);
   const index = useMemo(() => buildIndex(data?.pages ?? []), [data]);
-  const recent = useMemo(
-    () =>
+  const [told, recent] = useMemo(() => {
+    const latest = (kind: "story" | "day") =>
       (data?.pages ?? [])
-        .filter((page) => page.kind === "day")
+        .filter((page) => page.kind === kind)
         .sort((a, b) => b.id.localeCompare(a.id))
-        .slice(0, 3),
-    [data],
-  );
+        .slice(0, 3);
+    const stories = latest("story");
+    return [stories.length > 0, stories.length ? stories : latest("day")];
+  }, [data]);
   const called = viewer ? shortName(viewer) : undefined;
   const findings = (lint?.findings ?? []).filter((f) =>
     agent ? f.agent === agent : true,
@@ -121,11 +123,11 @@ function FrontPage({ agent }: { agent: string | undefined }) {
       <ShelfTiles counts={index.counts} />
       {recent.length ? (
         <section
-          aria-label={t("stage.latestDiaryAria")}
+          aria-label={t(told ? "stage.latestStories" : "stage.latestDiaryAria")}
           className="flex flex-col gap-2"
         >
           <h2 className="text-[0.9375rem] font-extrabold">
-            {t("stage.latestDiaryHeading")}
+            {t(told ? "stage.latestStories" : "stage.latestDiaryHeading")}
           </h2>
           <ul className="flex flex-col">
             {recent.map((page) => (
@@ -137,17 +139,17 @@ function FrontPage({ agent }: { agent: string | undefined }) {
                       ? void setParams(wikiPatch(page.id, { agent }))
                       : target(page).open()
                   }
-                  className="group/day flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-start transition-colors hover:bg-ui-tint focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary"
+                  className="group/row flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-start transition-colors hover:bg-ui-tint focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary"
                 >
                   <span className="text-xs font-bold text-ui-soft tabular-nums">
-                    {page.id}
+                    {page.id.slice(0, 10)}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-sm">
                     {page.summary || page.name}
                   </span>
                   <ChevronRightIcon
                     aria-hidden
-                    className="size-4 text-ui-soft transition-transform group-hover/day:translate-x-0.5 rtl:-scale-x-100"
+                    className="size-4 text-ui-soft transition-transform group-hover/row:translate-x-0.5 rtl:-scale-x-100"
                   />
                 </button>
               </li>

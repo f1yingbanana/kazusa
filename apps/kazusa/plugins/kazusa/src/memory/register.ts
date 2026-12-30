@@ -1263,7 +1263,7 @@ export function registerMemory(
         agentId,
       );
       if (["me", "myself"].includes(args.about.trim().toLowerCase())) {
-        applyOperation(path.join(workspace, "MEMORY.md"), (raw) =>
+        writeOwn(agentId, path.join(workspace, "MEMORY.md"), (raw) =>
           withPlan(raw ?? "", args.on ?? simDate(), args.note),
         );
         return plain("Noted in your plans.");
@@ -1292,7 +1292,7 @@ export function registerMemory(
         readSource(path.join(workspace, "wiki"), id, kind).path,
       );
       const certainty: Certainty = args.certainty;
-      applyOperation(file, (raw) =>
+      writeOwn(agentId, file, (raw) =>
         withNote(raw ?? newPage(name, source, personId), {
           date: simDate(),
           source,
