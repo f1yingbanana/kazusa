@@ -891,15 +891,16 @@ familiar, and from a stranger, which should bring up nothing about the stranger.
 
 ### 7.8 Looking back (`src/stories/`, `memory/own-life.ts`)
 
-This is being added in parts. Story pages are here. Looking back comes next, and
-until it takes their place `reflect` and the night (§7.5) go on as they are.
+This is being added in parts, and what follows (with §12's word on `reflect`) is
+how it ends. So far there are story pages. Looking back comes next, and until it
+takes their place `reflect` and the night (§7.5) go on as they are.
 
 Now and then a character looks back on what they lived through. What stood out
 becomes a story, told as they tell it, on a page of their own wiki; how things
 stand with the people and things it changed goes on theirs; and once in a while
 it teaches them something. It is the one way a character's memory grows by
-itself. `stories.characters` names who does (ids, or `everyone`, the default);
-with nobody named, no timer runs and no model is asked.
+itself. `stories.characters` names who does (ids, or `everyone`); with nobody
+named, no timer runs and no model is asked.
 
 **When.** Once `lookAfterChars` (20,000) of new lines wait and the oldest is
 `restHours` (3, sim) old, or `lookAfterHours` (24) after it at the latest. Code

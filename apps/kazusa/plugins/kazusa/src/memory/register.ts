@@ -701,7 +701,8 @@ export function registerMemory(
     startKept.add(agentId);
   };
   /** A write to their memories that playing makes, not they themselves. */
-  // A look back is no part of a night: undoing the night leaves it.
+  // A look back is no part of a night: only what the night changed too goes
+  // back with it when it is undone.
   const writeOwn: (
     agentId: string,
     ...write: Parameters<typeof applyOperation>
