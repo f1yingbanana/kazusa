@@ -4,6 +4,9 @@ import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import type sharp from "sharp";
 import { drawWith } from "./draw.ts";
 
+/** Once for all registrations: OpenClaw registers the plugin more than once. */
+let warned = false;
+
 /**
  * Draws with the `sharp` installed beside the plugin. OpenClaw runs plugins
  * from a copy that puts `libvips` where `sharp` doesn't look for it on Linux:
@@ -15,7 +18,6 @@ export function registerSharp(
 ): void {
   if (!api.rootDir) return;
   const installed = createRequire(path.join(api.rootDir, "package.json"));
-  let warned = false;
   drawWith(async () => {
     try {
       return installed("sharp") as typeof sharp;

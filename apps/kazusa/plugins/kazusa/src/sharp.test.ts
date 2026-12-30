@@ -45,8 +45,10 @@ function brokenPlugin(): string {
 
 it("draws with the sharp beside the plugin, and says once when it can't", async () => {
   const logger = { ...console, warn: vi.fn() };
-  registerSharp({ rootDir: brokenPlugin(), logger });
+  const broken = brokenPlugin();
+  registerSharp({ rootDir: broken, logger });
   expect(await cut(1)).toBeUndefined();
+  registerSharp({ rootDir: broken, logger });
   expect(await cut(2)).toBeUndefined();
   expect(logger.warn.mock.calls).toEqual([
     [expect.stringContaining("libvips-cpp.so")],
