@@ -204,7 +204,6 @@ export interface Answer {
 
 /** What each part of the answer begins with, in capitals at a line's start. */
 const FIELDS = [
-  "GOES ON",
   "STORY",
   "BLOCKS",
   "TITLE",
@@ -264,8 +263,7 @@ export function answerIn(
     const [, name, rest] = FIELD.exec(line) ?? [];
     if (name) {
       field = name as Field;
-      if (/^(?:GOES ON|STORY|PAGE|LATELY|STATES)$/.test(name))
-        parts.push((part = {}));
+      if (/^(?:STORY|PAGE|LATELY|STATES)$/.test(name)) parts.push((part = {}));
       if (part) part[field] = rest;
     } else if (part && field) part[field] = `${part[field]}\n${line}`;
   }

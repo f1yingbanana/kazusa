@@ -64,18 +64,14 @@ being chased for it, being caught or getting away, and what was said about it
 afterwards are all the same story. Most times one or two stories are worth
 keeping, and on a quiet day one small one.
 
-Last time you may have stopped to think back in the middle of something. So
-before anything else, look at the K stories, if there are any, and write one
-line:
-
-GOES ON: the K numbers of those that were not over yet and that these blocks
-finish or carry on, or none
-
-A story goes on when it is still the same scene or the same try, or when this is
-how it came out or what was said about it afterwards. What you have told of it
-stays as it is, so under its K number you only add what came next. A new plan,
-or the next adventure on the same day, is a new story. The same thing is never
-told in two stories, neither an old one and a new one nor two new ones.
+The K stories are told already, and these blocks come after them. A story goes
+on when it is still the same scene or the same try, or when this is how it came
+out or what was said about it afterwards: then you add what came next under its
+K number. If one was not over when you stopped, you were in the middle of it, so
+these blocks begin with the rest of it: that goes under its K number first, and
+only what you were after next is a new story. A new plan, or the next adventure
+on the same day, is a new story too. The same thing is never told in two
+stories, neither an old one and a new one nor two new ones.
 
 Then write the one or two stories that are worth it, three if it was a wild
 time, each like this and nothing else:
@@ -93,10 +89,13 @@ one together
 TOLD: all of it, every part, as it comes back to you weeks later, as "I", in
 your own voice but quieter than you talk: nobody is listening. How it began and
 what you were after, then each turn it took: who did what, what was really said,
-what went through your head, and how it came out. Something small is told in one
-paragraph, something with many turns takes four or five. Don't hurry it, and
-don't fill it up either. For a K story go on where you left off, without telling
-the old part again.
+what went through your head, and how it came out. Begin with the first thing in
+its blocks: what led up to it is told in the K stories already, so it gets half
+a sentence at most. Something small is told in one paragraph, something with
+many turns takes four or five. Don't hurry it, and don't fill it up either. For
+a K story the first sentence is what happened right after its last line above,
+as if you had never stopped: nothing of the old part again, not how it began and
+not what you were after.
 
 LEARNED: only if this very story came out otherwise than you thought, and you
 will do something differently next time because of it: what, in one plain

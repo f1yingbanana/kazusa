@@ -146,7 +146,7 @@ NOW: my favourite. I want more.`;
 
   it("is read in its parts, however they are laid out", () => {
     const whole = answerIn(
-      `GOES ON: none\n\n${race}\n===\n${tobi}\n===\n${cola}\n===\nLATELY: Restless.`,
+      `${race}\n===\n${tobi}\n===\n${cola}\n===\nLATELY: Restless.`,
       count,
     );
     expect(whole).toEqual({
@@ -220,7 +220,7 @@ NOW: my favourite. I want more.`;
   });
 
   it("may hold no story, but not nothing", () => {
-    expect(answerIn("GOES ON: none\n===", count).stories).toEqual([]);
+    expect(answerIn("LATELY: none\n===", count).stories).toEqual([]);
     expect(() => answerIn("I can't help with that.", count)).toThrow(
       UnreadableAnswer,
     );

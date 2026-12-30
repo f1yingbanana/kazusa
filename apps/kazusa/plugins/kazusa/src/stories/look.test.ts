@@ -137,7 +137,7 @@ function world(config: Partial<LookDeps["config"]> = {}) {
     text: bundledSkillText(),
     ask: async (prompt) => {
       prompts.push(prompt);
-      const reply = replies.shift() ?? "GOES ON: none\n===";
+      const reply = replies.shift() ?? "LATELY: none\n===";
       if (reply instanceof Error) throw reply;
       return reply;
     },
@@ -343,7 +343,6 @@ describe("looking back", () => {
     await pass();
     replies.push(
       [
-        "GOES ON: none",
         story("1", "the bet", "LEARNED: Tobi cheats, so no more bets."),
         page(
           "Tobi Lund",
@@ -453,6 +452,28 @@ describe("looking back", () => {
     });
     expect(chase.cameFrom).toBeUndefined();
     expect(tea).not.toHaveProperty("cameFrom");
+  });
+
+  it("says which story they stopped in the middle of", async () => {
+    const { deps, say, pass, replies, prompts } = world();
+    await say("mara", "I'll steal it.");
+    await say("mara", "Tea?", { chatId: "huddle:b" });
+    await pass(11 * MINUTE);
+    replies.push([story("1", "the theft"), story("2", "tea")].join("\n"));
+    await lookBack(deps, "mara");
+    await say("mara", "Quiet...", { chatId: "direct:c" });
+    await say("mara", "Got it!");
+    await pass();
+    await lookBack(deps, "mara");
+    expect(prompts[1]).toContain(
+      "K1. the theft (last 2026-01-05, not over when you stopped: block 2 goes right on from here)\n",
+    );
+    expect(prompts[1]).toContain("K2. tea (last 2026-01-05)\n");
+    // Hours later it is another time.
+    await say("mara", "Another one?");
+    await pass();
+    await lookBack(deps, "mara");
+    expect(prompts[2]).not.toContain("not over when you stopped:");
   });
 
   it("links two stories of one look", async () => {
@@ -746,7 +767,7 @@ it("tries again later what failed, and goes on with the rest", async () => {
         prompts.push(prompt);
         return prompt.startsWith("You are Mara")
           ? Promise.reject(new Error("offline"))
-          : Promise.resolve("GOES ON: none");
+          : Promise.resolve("LATELY: none");
       },
     },
     (message) => warnings.push(message),

@@ -162,8 +162,17 @@ interface Shown {
 }
 
 /** One story as they are shown it: what they told, or its end if that is long. */
-const storyShown = ({ title, what, told, seen }: ToldStory, i: number) =>
-  `K${i + 1}. ${title} (last ${seen})\n${
+const storyShown = (
+  { title, what, told, seen }: ToldStory,
+  i: number,
+  /** The block that takes it up again, where they stopped in the middle. */
+  next?: number,
+) =>
+  `K${i + 1}. ${title} (last ${seen}${
+    next === undefined
+      ? ""
+      : `, not over when you stopped: block ${next + 1} goes right on from here`
+  })\n${
     told.length > TOLD_CHARS ? `${what}\n[…]${told.slice(-TOLD_CHARS)}` : told
   }`;
 
@@ -213,6 +222,16 @@ async function askThem(
     lines.map(({ text }) => text).join("\n"),
   );
   const shown = { stories: life.stories(agentId, LATEST), pages };
+  // Talk moves on while a look is asked, so most begin in the middle of a
+  // scene. Asked whether one goes on, a small model says no.
+  const next = blocks.findIndex(({ medium }) => medium === "in person");
+  const going =
+    next < 0
+      ? undefined
+      : cameFrom(
+          [spanOf(blocks[next])],
+          shown.stories.map((story) => spansOf(deps, story)),
+        );
   const standing = await states?.text(agentId, stateIds(speakers));
   const { card, lately } = life.self(agentId);
   const count = String(blocks.length);
@@ -230,7 +249,13 @@ async function askThem(
       say("who", { card }),
       lately ? say("lately", { lately }) : undefined,
       shown.stories.length
-        ? say("before", { stories: shown.stories.map(storyShown).join("\n\n") })
+        ? say("before", {
+            stories: shown.stories
+              .map((story, i) =>
+                storyShown(story, i, i === going ? next : undefined),
+              )
+              .join("\n\n"),
+          })
         : undefined,
       pages.length || unknown.length
         ? say("wiki", {
@@ -404,6 +429,13 @@ function sorted(
   ];
 }
 
+const spanOf = ({ at, until, medium, said }: Block): Span => ({
+  at,
+  until,
+  medium,
+  chatId: said.chatId,
+});
+
 /** Where and when a story of theirs happened, as far as the chats still say. */
 const spansOf = ({ messages }: LookDeps, { said }: ToldStory): Span[] =>
   said
@@ -450,12 +482,7 @@ function storiesIn(
     .slice(0, STORIES)
     .map(({ title, what, told, learned, page, blocks: where }, n) => {
       const its = where.map((i) => blocks[i]);
-      const here: Span[] = its.map(({ at, until, medium, said }) => ({
-        at,
-        until,
-        medium,
-        chatId: said.chatId,
-      }));
+      const here = its.map(spanOf);
       const cause = page ? undefined : cameFrom(here, spans);
       if (!page) {
         spans.push(here);
