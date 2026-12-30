@@ -345,6 +345,8 @@ export function registerLocation(
       ids: readonly string[],
       at: number,
     ) => Promise<void>;
+    /** They are about to be put somewhere else: what they did here ends. */
+    readonly leaving?: (id: string) => Promise<void>;
     /** Offstage characters are nowhere. Absent: everyone is onstage. */
     readonly stage?: Pick<
       Stage,
@@ -1121,6 +1123,7 @@ export function registerLocation(
     const was = previous && positionAt(previous, at);
     if (previous && was?.kind === "at" && was.placeId === placeId)
       return previous;
+    await deps.leaving?.(id);
     const placed: LocationRecord = { placeId, since: at };
     await save(id, placed);
     await moved(id, placed, was?.kind === "at" ? was.placeId : undefined, at);

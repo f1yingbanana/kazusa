@@ -4,7 +4,7 @@ import type { PlayedActivityPayload } from "@kazusa/client";
 import { useCallback } from "react";
 import { useCharacterStatus } from "@/hooks/use-characters";
 import { usePlay } from "@/hooks/use-play";
-import { updateStatuses } from "@/lib/live/state";
+import { updateStatuses, useLiveStore } from "@/lib/live/state";
 import { setActivity } from "@/lib/source/player/http";
 import { useSources } from "@/lib/source/provider";
 
@@ -19,9 +19,11 @@ export function useMyActivity() {
   const status = useCharacterStatus(canAct ? player.id : undefined);
   const change = useCallback(
     async (activity: PlayedActivityPayload["activity"]) => {
+      const current = () => useLiveStore.getState().statuses.get(player.id);
+      const before = current();
       const { status: next } = await setActivity(activity);
-      // SSE brings the same status; don't wait for it.
-      updateStatuses([[player.id, next]]);
+      // SSE brings the same status; don't wait for it, or undo a newer one.
+      if (current() === before) updateStatuses([[player.id, next]]);
     },
     [player.id],
   );

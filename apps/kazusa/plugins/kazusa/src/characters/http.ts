@@ -101,19 +101,6 @@ async function castReloaded(
 /** One queue for the process: the plugin can be registered more than once. */
 const CAST_CHANGES = Symbol.for("kazusa.cast-changes");
 
-/**
- * One at a time: each reads the cast and the wiki, then changes both. Who is
- * played too, and what they are doing: nobody can start playing someone being
- * deleted.
- */
-export function changeCast<T>(change: () => Promise<T>): Promise<T> {
-  const scope = globalThis as { [CAST_CHANGES]?: KeyedAsyncQueue };
-  return (scope[CAST_CHANGES] ??= new KeyedAsyncQueue()).enqueue(
-    "cast",
-    change,
-  );
-}
-
 /** Every page id in the World Wiki, any folder. */
 function wikiPageIds(wikiDir: string): Set<string> {
   const ids = new Set<string>();
@@ -356,11 +343,16 @@ export function registerCharactersHttp(
     sendJson(res, 200, { statuses } satisfies StageResponse);
   });
 
+  // One at a time: each reads the cast and the wiki, then changes both.
+  // Who is played too: nobody can start playing someone being deleted.
+  const scope = globalThis as { [CAST_CHANGES]?: KeyedAsyncQueue };
+  const changes = (scope[CAST_CHANGES] ??= new KeyedAsyncQueue());
+
   // Who the person plays: a character of the cast, or nobody (watching). The
   // character they leave goes back to their own model first.
   route("player", "POST", async (req, res, viewer) => {
     const { characterId } = PlayPayloadSchema.parse(await readJsonBody(req));
-    await changeCast(async () => {
+    await changes.enqueue("cast", async () => {
       const config = getConfig();
       if (characterId !== null) {
         if (!castOf(config).includes(characterId)) {
@@ -395,7 +387,7 @@ export function registerCharactersHttp(
     const { activity } = PlayedActivityPayloadSchema.parse(
       await readJsonBody(req),
     );
-    await changeCast(async () => {
+    await changes.enqueue("cast", async () => {
       const actor = await players.of(viewer).playing();
       if (!actor) throw new WatchingError();
       await deps.taskman.setPlayed(actor.id, activity ?? undefined);
@@ -421,7 +413,7 @@ export function registerCharactersHttp(
 
   const changing = (handle: Parameters<RouteRegistrar>[2]) =>
     ((req, res, viewer) =>
-      changeCast(() => handle(req, res, viewer))) as typeof handle;
+      changes.enqueue("cast", () => handle(req, res, viewer))) as typeof handle;
 
   route(
     "character/create",

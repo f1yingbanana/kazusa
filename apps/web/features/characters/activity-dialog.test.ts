@@ -24,6 +24,7 @@ import { ActivityDialog } from "./activity-dialog";
 const mocks = vi.hoisted(() => ({
   activity: undefined as TaskSummary | undefined,
   canAct: true,
+  playing: "sensei",
   change: vi.fn(async (_activity: unknown) => {}),
 }));
 
@@ -33,6 +34,10 @@ vi.mock("@/hooks/use-my-activity", () => ({
     kinds: ["sleeping", "eating", "studying", "working", "night patrol"],
     change: mocks.canAct ? mocks.change : undefined,
   }),
+}));
+
+vi.mock("@/hooks/use-play", () => ({
+  usePlay: () => ({ player: { id: mocks.playing } }),
 }));
 
 beforeAll(() => {
@@ -58,6 +63,7 @@ beforeAll(() => {
 beforeEach(() => {
   mocks.activity = undefined;
   mocks.canAct = true;
+  mocks.playing = "sensei";
   mocks.change.mockClear();
 });
 afterEach(() => {
@@ -67,7 +73,7 @@ afterEach(() => {
 
 async function open() {
   openActivityDialog();
-  render(createElement(ActivityDialog));
+  const { rerender } = render(createElement(ActivityDialog));
   const dialog = await screen.findByRole("dialog", {
     name: "What are you doing?",
   });
@@ -76,6 +82,7 @@ async function open() {
   });
   return {
     details,
+    refresh: () => rerender(createElement(ActivityDialog)),
     pick: (name: string) =>
       fireEvent.click(within(dialog).getByRole("radio", { name })),
     write: (value: string) => fireEvent.input(details, { target: { value } }),
@@ -117,6 +124,18 @@ describe("ActivityDialog", () => {
         description: "",
       }),
     );
+  });
+
+  it("starts over when they play someone else meanwhile", async () => {
+    const form = await open();
+    form.pick("Sleeping");
+    mocks.playing = "kazusa";
+    form.refresh();
+    expect(
+      screen
+        .getByRole("radio", { name: "Nothing" })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
   });
 
   it("clears it with Nothing", async () => {

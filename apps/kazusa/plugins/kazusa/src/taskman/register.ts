@@ -514,7 +514,7 @@ export function registerTaskman(
         ...(activity.description ? { description: activity.description } : {}),
         startedAt: at,
       };
-      const { activity: before } = await deps.stage.setActivity(agentId, next);
+      const before = (await deps.stage.setActivity(agentId, next))?.activity;
       if (!next && !before) return;
       notifyTaskChange(agentId);
       if (!next) return await finishPlayed(agentId, before!, at);

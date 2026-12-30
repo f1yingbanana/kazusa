@@ -6,6 +6,7 @@ import { useId, useState, type FormEvent } from "react";
 import { useTranslations } from "use-intl";
 import { useActivityLabel } from "@/hooks/use-activity-label";
 import { useMyActivity } from "@/hooks/use-my-activity";
+import { usePlay } from "@/hooks/use-play";
 import { taskIcon } from "@/lib/state/task-icon";
 import { closeActivityDialog, useUiStore } from "@/lib/state/ui-store";
 import { Button } from "@/ui/button";
@@ -19,6 +20,7 @@ const NOTHING = "";
 /** What the character you play is doing, for the others there to see. */
 export function ActivityDialog() {
   const { open } = useUiStore((state) => state.activityDialog);
+  const { player } = usePlay();
   const { activity, kinds, change } = useMyActivity();
   const [saving, setSaving] = useState(false);
   return (
@@ -30,6 +32,7 @@ export function ActivityDialog() {
     >
       {open && change ? (
         <ActivityForm
+          key={player.id}
           current={activity}
           kinds={kinds}
           change={change}

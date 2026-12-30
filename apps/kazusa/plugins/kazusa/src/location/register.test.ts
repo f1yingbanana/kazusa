@@ -123,6 +123,7 @@ const temporary = (prefix: string): string => {
 function setup(
   options: {
     readonly stage?: Stage;
+    readonly leaving?: (id: string) => Promise<void>;
     readonly rememberedPlaces?: (
       agentId: string,
       text: string,
@@ -232,6 +233,7 @@ function setup(
       sightings.push({ agentId, text, metadata });
     },
     ...(options.stage ? { stage: options.stage } : {}),
+    ...(options.leaving ? { leaving: options.leaving } : {}),
     ...(options.rememberedPlaces
       ? { rememberedPlaces: options.rememberedPlaces }
       : {}),
@@ -1006,6 +1008,27 @@ describe("location registration", () => {
     expect(await location.justLeft("kurimura-airi", minutes(25))).toEqual([]);
   });
 
+  it("ends what they did here before putting them elsewhere, and only then", async () => {
+    let fail = false;
+    const left: (string | undefined)[] = [];
+    const { location } = setup({
+      leaving: async (id) => {
+        if (fail) throw new Error("database still starting");
+        left.push((await location.record(id))?.placeId);
+      },
+    });
+    await location.place("kazusa", "club");
+    left.length = 0;
+    await location.place("kazusa", "club");
+    expect(left).toEqual([]);
+    fail = true;
+    await expect(location.place("kazusa", "room_kazusa")).rejects.toThrow();
+    expect((await location.record("kazusa"))?.placeId).toBe("club");
+    fail = false;
+    await location.place("kazusa", "room_kazusa");
+    expect(left).toEqual(["club"]);
+  });
+
   it("shows what those in your conversation are doing, a played one included", async () => {
     const stage = createStage(createInMemoryStore<StageRecord>(), {
       defaultOnstage: true,
@@ -1013,9 +1036,10 @@ describe("location registration", () => {
     });
     const { call, location, stores, tasks } = setup({ stage });
     const group = ["kazusa", "kurimura-airi"];
+    const huddles = [{ address: "chat:huddle:h1", members: group }];
     location.attachConversations({
       renamePlace: async () => {},
-      huddlesAt: async () => [{ address: "chat:huddle:h1", members: group }],
+      huddlesAt: async () => huddles,
       leavePlace: async () => {},
     });
     for (const id of [...group, "yutori-natsu"])
@@ -1040,6 +1064,11 @@ describe("location registration", () => {
     expect(await seen()).toContain(
       "With you: `kurimura-airi` (studying: Baking chemistry; talking with you); `yutori-natsu` (studying)",
     );
+    // In a conversation of her own, what exactly she studies stays there.
+    huddles.push({ address: "chat:huddle:h2", members: ["yutori-natsu"] });
+    expect(await seen()).toContain("`yutori-natsu` (studying; talking)");
+    expect(await seen()).not.toContain("Philosophy of cream");
+    huddles.pop();
     // Played, she does what the person says, and nothing until they say so.
     await stage.setPlayer("kurimura-airi", { id: "user:s", name: "S" }, T0);
     expect(await seen()).toContain("`kurimura-airi` (talking with you)");

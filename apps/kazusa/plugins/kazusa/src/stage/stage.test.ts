@@ -75,15 +75,30 @@ describe("stage", () => {
     const eating = { id: "a1", type: "eating", startedAt: T0 };
     await expect(stage.setActivity("airi", eating)).rejects.toThrow(/played/);
     await stage.setPlayer("airi", SENSEI, T0);
-    expect((await stage.setActivity("airi", eating)).activity).toBeUndefined();
+    expect((await stage.setActivity("airi", eating))?.activity).toBeUndefined();
     expect(await stage.lookup("airi")).toMatchObject({
       playedBy: SENSEI.id,
       activity: eating,
     });
-    expect((await stage.setActivity("airi", undefined)).activity).toEqual(
+    expect((await stage.setActivity("airi", undefined))?.activity).toEqual(
       eating,
     );
     expect(await stage.lookup("airi")).not.toHaveProperty("activity");
+  });
+
+  it("leaves nobody played by someone who stopped while saying what they do", async () => {
+    const stage = createStage(memoryStore(), {
+      defaultOnstage: true,
+      cast: [],
+    });
+    const eating = { id: "a1", type: "eating", startedAt: T0 };
+    await stage.setPlayer("airi", SENSEI, T0);
+    const [, said] = await Promise.allSettled([
+      stage.setPlayer("airi", undefined, T0),
+      stage.setActivity("airi", eating),
+    ]);
+    expect(said.status).toBe("rejected");
+    expect(await stage.isSimulated("airi")).toBe(true);
   });
 
   it("finds who plays whom from the records, once", async () => {
