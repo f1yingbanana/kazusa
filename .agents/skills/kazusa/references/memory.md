@@ -76,9 +76,9 @@ five kinds of question. This is to take its place:
    keeping, each told whole in a paragraph or two; for whom it changed
    something, how things are between them now; and what they will do
    differently, if anything. A story that goes on is told again as a whole, not
-   added to. Under a story come the people, things, places and ideas it changed
-   something about, one to three: what they are to them now, what is promised,
-   and what they think that person makes of them.
+   added to. After the stories come the people, things, places and ideas they
+   changed something about, two to five, each once: what they are to them now,
+   what is promised, and what they think that person makes of them.
 3. **One judgment.** The decision model answers the same plain questions about
    each story, and code makes its strength of them.
 4. **Pages.** Each story is a page of their wiki with its strength and its
@@ -91,8 +91,13 @@ five kinds of question. This is to take its place:
 
 No notes, no database of its own, no writing step, no people step, no end of
 day. Nothing searches the chats for concepts: a thing earns a page when a story
-turned around it and it has a name. Code checks that a person was really there,
-that a thing's name was really said, and that it isn't a chat.
+turned around it and it has a name. One page is for a whole kind of thing, with
+a line for each single one, which stays when the page is told again. The
+character sees their pages numbered and says which one a thing goes on. The
+decision model, in the same question as the stories, says whether each new line
+is one of those; what isn't (under 0.3) gets a page of its own. Code checks that
+a person was really there, that a thing's name was really said, and that it
+isn't a chat.
 
 **What it showed** (8 characters from the busiest to a quiet one, the same two
 saved days, Gemma 4 31B; readers who weren't told which was which listed the
@@ -115,15 +120,19 @@ Pages for people and things were tried on four characters. Visitors came out
 recognizable, with what they gave and asked for. An eater of strange food got
 pages for six foods, a gravy and a pudding from visitors among them; a quiet
 genius got three small ones. Nobody has judged these against the chats blind.
+Six foods for much the same thing were then brought together on one eater's
+saved days: with the pages numbered and the kinds said plainly, all glowing food
+was one page in 10 of the last 11 runs, and with the check nothing foreign
+stayed on it in the last five. In a real wiki the numbered pages have to be the
+closest ones, found by the search `recall` uses, since all of them won't fit.
 The model laid the parts out in three different ways, so the reader has to take
 all of them.
 
-**Not good enough yet:** two names for much the same thing get two pages; the
-busiest still tell one event in two stories, and a second wording didn't mend
-it; about one claim in six is wrong, mostly small things, such as who gave them
-what; promises are kept for some and lost for others; titles still like "the
-great". Not tried: weeks of it, states, a restart in the middle, and whether a
-character does anything differently for it.
+**Not good enough yet:** the busiest still tell one event in two stories, and a
+second wording didn't mend it; about one claim in six is wrong, mostly small
+things, such as who gave them what; promises are kept for some and lost for
+others; titles still like "the great". Not tried: weeks of it, states, a restart
+in the middle, and whether a character does anything differently for it.
 
 ## 0. Principles applied
 
