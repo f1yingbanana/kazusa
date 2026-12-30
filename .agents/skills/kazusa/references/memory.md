@@ -122,7 +122,7 @@ pages for six foods, a gravy and a pudding from visitors among them; a quiet
 genius got three small ones. Nobody has judged these against the chats blind.
 Six foods for much the same thing were then brought together on one eater's
 saved days: with the pages numbered and the kinds said plainly, all glowing food
-was one page in 10 of the last 11 runs, and with the check nothing foreign
+was one page in all of the last 11 runs, and with the check nothing foreign
 stayed on it in the last five. In a real wiki the numbered pages have to be the
 closest ones, found by the search `recall` uses, since all of them won't fit.
 The model laid the parts out in three different ways, so the reader has to take
