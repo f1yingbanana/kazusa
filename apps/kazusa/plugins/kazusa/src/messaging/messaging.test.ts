@@ -3473,6 +3473,20 @@ describe("huddles", () => {
       said: ["*waves*"],
       ended: expect.stringContaining("heading toward Main Gate"),
     });
+
+    // Both on their way by then: neither is anywhere, so nobody turned away.
+    h.places.set("bob", "club");
+    const fourth = await say("fourth", [wave, "Me too!"]);
+    justLeft.mockResolvedValue([]);
+    h.places.delete("bob");
+    h.places.delete("alice");
+    await h.messaging.leavePlace("bob", "BOB", "club", { at: NOW });
+    h.setNow(NOW + 240_000);
+    expect(await fourth.said).toMatchObject({
+      status: "interrupted",
+      said: ["*waves*"],
+      ended: expect.stringContaining("isn't here with you"),
+    });
   });
 
   it("starts a group with createGroup and nobody hears of it until a send", async () => {

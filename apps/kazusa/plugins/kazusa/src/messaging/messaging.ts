@@ -1783,7 +1783,10 @@ export class Messaging {
       (await this.deps.placeOf?.(who))?.placeId;
     const here = await placeOf(sender);
     const places = await Promise.all(listeners.map(placeOf));
-    const stayed = listeners.filter((_, at) => places[at] === here);
+    // Two people on their way are nowhere, not in one place.
+    const stayed = listeners.filter(
+      (_, at) => here !== undefined && places[at] === here,
+    );
     if (stayed.length)
       return this.refusal("turned-away", sender, {
         who: await this.namesOf(stayed),
