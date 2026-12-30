@@ -234,7 +234,7 @@ export interface WorldOption {
   readonly cover?: string;
   /** What it brings that acts on its own, as far as is known by now. */
   readonly includes: readonly Included[];
-  /** The page that explains what that does, once somebody read it. */
+  /** The page that explains what that does, once an AI reviewed it. */
   readonly explained?: string | null;
   /** The Kazusa it was made with, when it's newer than this one. */
   readonly newerKazusa?: string | null;

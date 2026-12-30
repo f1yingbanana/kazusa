@@ -3435,7 +3435,7 @@
       "codeAndSkills": "包含代码和 AI 技能",
       "includesCode": "包含代码",
       "includesSkills": "包含 AI 技能",
-      "reviewed": "发布前会经过审核，并在世界页面上说明其作用。",
+      "warned": "如果没有 AI 审核说明，玩家会看到警告。",
       "yoursFrom": "这个世界来自 {repository}",
       "yoursElsewhere": "这个世界不是在这里创建的",
       "yours": "只有它是你的作品时才能发布。",

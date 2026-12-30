@@ -3435,7 +3435,7 @@
       "codeAndSkills": "코드와 AI 스킬 포함",
       "includesCode": "코드 포함",
       "includesSkills": "AI 스킬 포함",
-      "reviewed": "공개되기 전에 심사를 거치며, 월드 페이지에 설명이 표시됩니다.",
+      "warned": "AI 심사 설명이 없으면 플레이어에게 경고가 표시됩니다.",
       "yoursFrom": "이 월드는 {repository}에서 왔습니다",
       "yoursElsewhere": "이 월드는 여기서 시작한 것이 아닙니다",
       "yours": "내 월드일 때만 게시하세요.",

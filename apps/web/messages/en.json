@@ -3435,7 +3435,7 @@
       "codeAndSkills": "Includes code and AI skills",
       "includesCode": "Includes code",
       "includesSkills": "Includes AI skills",
-      "reviewed": "Reviewed before it goes out, and explained on your world's page.",
+      "warned": "Players are warned unless an AI review explains it.",
       "yoursFrom": "This world came from {repository}",
       "yoursElsewhere": "This world wasn't started here",
       "yours": "Only publish it if it's yours.",

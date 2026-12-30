@@ -64,7 +64,7 @@ A world:
 | `repository`                  | Where git fetches it, without signing in                      |
 | `version`, `commit`           | The newest released version, and exactly its files            |
 | `includes`                    | `code`, `skills`, both or neither, for the warning            |
-| `explained`                   | The page that says what those do, once checked, or null       |
+| `explained`                   | Where an AI review says what all of those do, or null         |
 | `madeWith`                    | `kazusa.madeWith` of its `package.json`, or null              |
 
 Kazusa writes its own release in `kazusa.madeWith` when it publishes, such as

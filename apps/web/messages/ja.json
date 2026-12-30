@@ -3435,7 +3435,7 @@
       "codeAndSkills": "コードとAIスキルを含みます",
       "includesCode": "コードを含みます",
       "includesSkills": "AIスキルを含みます",
-      "reviewed": "公開前に審査され、ワールドのページで説明されます。",
+      "warned": "AIの審査による説明がなければ、プレイヤーに警告が表示されます。",
       "yoursFrom": "このワールドは{repository}から来ています",
       "yoursElsewhere": "このワールドはここで始めたものではありません",
       "yours": "自分のワールドの場合だけ公開してください。",

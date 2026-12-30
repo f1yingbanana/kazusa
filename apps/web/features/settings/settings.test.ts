@@ -1374,7 +1374,7 @@ describe("UpdateSaveDialog", () => {
     expect(screen.getByText("Runs new code on your computer")).toBeTruthy();
     expect(screen.getByText(trust)).toBeTruthy();
     cleanup();
-    const page = "https://openrp.example.com/me/harbor/code";
+    const page = "https://worlds.example.com/harbor/code";
     mocks.worldUpdate = { changes: ["code"], explained: page };
     render(wrapSWR(createElement(UpdateSaveDialog)));
     expect(screen.getByText("Runs new code on your computer")).toBeTruthy();

@@ -405,7 +405,7 @@ describe("SetupGuide", () => {
       title: "Bay",
       downloaded: false,
       includes: ["code"],
-      explained: "https://openrp.example.com/me/bay/code",
+      explained: "https://worlds.example.com/bay/code",
     };
     vi.stubGlobal(
       "fetch",
@@ -442,7 +442,7 @@ describe("SetupGuide", () => {
       includes,
       explained,
     });
-    const page = "https://openrp.example.com/me/bay/code";
+    const page = "https://worlds.example.com/bay/code";
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => Response.json({ progress: null })),

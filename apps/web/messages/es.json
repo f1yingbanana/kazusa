@@ -3435,7 +3435,7 @@
       "codeAndSkills": "Incluye código y habilidades de IA",
       "includesCode": "Incluye código",
       "includesSkills": "Incluye habilidades de IA",
-      "reviewed": "Se revisa antes de publicarse y se explica en la página de tu mundo.",
+      "warned": "Se advierte a los jugadores, salvo que una revisión por IA lo explique.",
       "yoursFrom": "Este mundo viene de {repository}",
       "yoursElsewhere": "Este mundo no se empezó aquí",
       "yours": "Publícalo solo si es tuyo.",
