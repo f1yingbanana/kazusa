@@ -133,7 +133,8 @@ three different ways, so the reader has to take all of them.
 Stories link through the pages they share. Asked what a story came out of, the
 model says nothing; code can say it: a story that begins where another ended, in
 the same place within 20 minutes, came out of it. On two saved runs that found
-eight links, all of them right.
+ten links: eight right, and two between things that only went on at the same
+time.
 
 **Not good enough yet:** the busiest still tell one event in two stories, and a
 second wording didn't mend it; about one claim in six is wrong, mostly small
