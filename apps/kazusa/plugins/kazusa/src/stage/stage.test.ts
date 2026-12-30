@@ -295,7 +295,7 @@ describe("playControl", () => {
     h.advance(HOUR);
     await h.play(SENSEI, undefined);
     expect(h.calls[0]).toBe(`finish eating airi ${T0 + HOUR}`);
-    expect(h.calls).toContain(`hand back airi ${T0}`);
+    expect(h.calls).toContain("hand back airi");
     // The next play starts with nothing.
     await h.play(SENSEI, "airi");
     expect((await h.stage.lookup("airi"))?.activity).toBeUndefined();
