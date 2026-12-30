@@ -642,6 +642,46 @@
           }
         }
       },
+      "stories": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Long-term memory kept as stories: what happened to someone, as pages of their own wiki that come to mind like the rest of it, and what they learn from it.",
+        "properties": {
+          "characters": {
+            "anyOf": [
+              { "const": "everyone" },
+              { "type": "array", "items": { "type": "string", "minLength": 1 } }
+            ],
+            "default": [],
+            "description": "Ids of the characters whose stories are kept, or everyone. Nobody's until this is set."
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "provider/model that looks back. Left out: the world's chat model."
+          },
+          "lookAfterChars": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 60000,
+            "default": 20000,
+            "description": "Characters of new lines after which someone looks back."
+          },
+          "restHours": {
+            "type": "number",
+            "minimum": 0,
+            "default": 3,
+            "description": "But not before their oldest new line is this old, in sim hours."
+          },
+          "lookAfterHours": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 48,
+            "default": 24,
+            "description": "Sim hours after which they look back anyway, if there is anything new."
+          }
+        }
+      },
       "voices": {
         "type": "object",
         "additionalProperties": false,

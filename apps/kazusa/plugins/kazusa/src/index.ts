@@ -107,6 +107,7 @@ import { registerScene } from "./scene/http.ts";
 import { createRouteRegistrar } from "./http/helpers.ts";
 import { usesOfMessage } from "./memory/familiarity.ts";
 import { registerRecorder } from "./recorder/register.ts";
+import { registerStories } from "./stories/register.ts";
 
 /** How far back speech in person counts as what just happened to them. */
 const VOICE_LATELY_MS = 30 * 60_000;
@@ -601,6 +602,12 @@ export default definePluginEntry({
     });
     voices.follow(messaging);
     messagingRef.current = messaging;
+    registerStories(api, {
+      clock,
+      worldModel: models.worldModel,
+      memory,
+      stats,
+    });
     // Off unless KAZUSA_RECORD=1: keeps prompts, calls, replies and memory
     // versions for measuring a run (`recorder/register.ts`).
     registerRecorder(api, {
