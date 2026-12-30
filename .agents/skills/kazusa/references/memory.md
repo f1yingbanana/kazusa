@@ -900,8 +900,8 @@ Now and then a character looks back on what they lived through. What stood out
 becomes a story, told as they tell it, on a page of their own wiki; how things
 stand with the people and things it changed goes on theirs; and once in a while
 it teaches them something. It is the one way a character's memory grows by
-itself. `stories.characters` names who does (ids, or `everyone`, the default);
-with nobody named, no timer runs and no model is asked.
+itself. `stories.characters` names who does (ids, or `everyone`); with nobody
+named, no timer runs and no model is asked.
 
 **When.** Once `lookAfterChars` (20,000) of new lines wait and the oldest is
 `restHours` (3, sim) old, or `lookAfterHours` (24) after it at the latest. Code
