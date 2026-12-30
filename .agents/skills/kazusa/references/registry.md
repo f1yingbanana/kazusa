@@ -304,7 +304,8 @@ to that page. Without it, as for every world from a repository's own address,
 the warning says that no AI reviewed it. Any site can be a registry, so only one
 this copy asks is believed. Kazusa keeps the page in
 `kazusa.<commit>.explained`, so it holds for that version alone, and drops it
-once the registry takes it back.
+when the registry takes it back. A registry answers only for its newest version,
+so an older one that waits here keeps its page.
 
 `kazusa.config` is still held to a list: a setting such as
 `memory.embedding.baseUrl` would send players' keys elsewhere, and no warning
