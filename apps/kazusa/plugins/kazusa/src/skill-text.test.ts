@@ -206,6 +206,7 @@ describe("skill text", () => {
       "kazusa-results#aloud-not-here",
       "kazusa-results#aloud-not-there",
       "kazusa-results#aloud-unheard",
+      "kazusa-results#turned-away",
       "kazusa-results#chats-none",
       "kazusa-results#speak-empty",
       "kazusa-deliveries#check-in",

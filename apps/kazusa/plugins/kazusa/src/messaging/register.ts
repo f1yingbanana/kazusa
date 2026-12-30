@@ -673,6 +673,10 @@ export function registerMessaging(
             ...(details.unheard === undefined
               ? []
               : [{ type: "text" as const, text: details.unheard }]),
+            // Who went before they finished.
+            ...(details.ended === undefined
+              ? []
+              : [{ type: "text" as const, text: details.ended }]),
           ],
           details,
         });
