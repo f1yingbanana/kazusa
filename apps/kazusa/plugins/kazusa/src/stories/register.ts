@@ -11,44 +11,44 @@ import type { registerClock } from "../clock/register.ts";
 import { castOf } from "../console.ts";
 import { pluginSkillLoader } from "../context-engine/skill-loader.ts";
 import { currentConfig } from "../current-config.ts";
-import {
-  createRouteRegistrar,
-  refuseSystemAgent,
-  sendJson,
-} from "../http/helpers.ts";
 import type { MemoryService } from "../memory/register.ts";
 import { openMessageDatabase } from "../messaging/message-database.ts";
 import { pluginSkillText } from "../skill-text.ts";
 import { resolveStateDir } from "../state-dir.ts";
 import type { StatsService } from "../stats/register.ts";
 import { STORIES_CONFIG } from "./config.ts";
-import { due, lookBack, type LookDeps, setAside } from "./look.ts";
-import { openStoryDatabase } from "./story-database.ts";
+import { type Heard, listen, type Mark, nothingHeard } from "./listen.ts";
+import { due, lookBack, type LookDeps, noLooks, type Looks } from "./look.ts";
 
-/** How often new messages are set aside and due looks begin (real time). */
+/** How often new messages are read and due looks begin (real time). */
 const INTERVAL_MS = 5_000;
 /** Characters who look back at once. */
 const LOOKING = 4;
-const CALL_TIMEOUT_MS = 120_000;
+const CALL_TIMEOUT_MS = 180_000;
 const DECISION_TIMEOUT_MS = 30_000;
 /** After a look back that failed the wait doubles, up to the most. */
 const BACKOFF_MS = 60_000;
 const MAX_BACKOFF_MS = 6 * 3_600_000;
-/** Stories one read of someone's returns. */
-const PAGE = 500;
 
 const PASSES = Symbol.for("kazusa.stories.passes");
 const RUNNING = Symbol.for("kazusa.stories.running");
+const LIVED = Symbol.for("kazusa.stories.lived");
+
+/** One for the process, however often the plugin registers. */
+function lived(): { readonly heard: Heard; readonly looks: Looks } {
+  const scope = globalThis as { [LIVED]?: ReturnType<typeof lived> };
+  return (scope[LIVED] ??= { heard: nothingHeard(), looks: noLooks() });
+}
 
 type Warn = (message: string) => void;
 
 /**
- * One pass: sets new messages aside, then begins the looks back that are due
- * while there is room, waiting for none of them. One that fails goes on later
- * from where it stopped.
+ * One pass: reads new messages, then begins the looks back that are due while
+ * there is room, waiting for none of them. One that fails is tried again
+ * later.
  */
 export function createPasses(deps: LookDeps, warn: Warn, signal?: AbortSignal) {
-  const running = deps.store.looking;
+  const { running } = deps.looks;
   const failed = new Map<string, { times: number; until: number }>();
   const begin = async (agentId: string): Promise<void> => {
     running.add(agentId);
@@ -67,9 +67,9 @@ export function createPasses(deps: LookDeps, warn: Warn, signal?: AbortSignal) {
       running.delete(agentId);
     }
   };
-  return (): void => {
+  return async (): Promise<void> => {
     if (signal?.aborted) return;
-    setAside(deps);
+    await listen(deps);
     if (running.size >= LOOKING) return;
     for (const agentId of due(deps)) {
       if (running.size >= LOOKING) return;
@@ -96,7 +96,7 @@ export async function askModel(
   const { text } = await complete({
     ...rest,
     messages: [{ role: "user", content: prompt }],
-    purpose: "Find the stories in a character's day",
+    purpose: "A character looks back",
     reasoning: "off",
     // Without this, OpenClaw may load every plugin again for one call.
     execution: { mode: "isolated-agent-runtime", timeoutMs: CALL_TIMEOUT_MS },
@@ -108,7 +108,7 @@ export async function askModel(
 export const askDecision =
   (evaluate: DecisionRuntimeV1["evaluate"] | undefined): LookDeps["decide"] =>
   async (agentId, batch, rubricVersion, signal) => {
-    // Then no story is strong, and people and lessons still get their pages.
+    // Then the stories are kept all the same, none stronger than another.
     if (!evaluate) return undefined;
     const timeout = AbortSignal.timeout(DECISION_TIMEOUT_MS);
     const outcome = await evaluate(batch, {
@@ -125,9 +125,9 @@ export const askDecision =
   };
 
 /**
- * Keeps the stories of the characters `stories.characters` names (memory.md
- * §7.8), and what they learn from them, as pages of their wikis. With nobody
- * named it does nothing at all.
+ * Lets the characters `stories.characters` names look back (memory.md §7.8),
+ * and keeps what comes of it in their wikis. With nobody named it does nothing
+ * at all.
  */
 export function registerStories(
   api: OpenClawPluginApi,
@@ -140,20 +140,13 @@ export function registerStories(
     readonly clock: ReturnType<typeof registerClock>;
     /** The world's chat model, when no other is set. */
     readonly worldModel: () => Promise<string | undefined>;
-    readonly memory: Pick<
-      MemoryService,
-      "pageName" | "callNames" | "keepStory" | "people" | "learning"
-    >;
+    readonly memory: Pick<MemoryService, "pageName" | "callNames" | "life">;
     readonly stats: Pick<StatsService, "review">;
   },
 ): void {
   const config = STORIES_CONFIG.parse(api.pluginConfig?.stories ?? {});
   const { characters } = config;
   if (!characters.length) return;
-  const folder = path.join(resolveStateDir(), "kazusa");
-  const store = openStoryDatabase({
-    path: path.join(folder, "stories.sqlite"),
-  });
   const cast = (): ReadonlySet<string> => {
     const all = castOf(currentConfig(api));
     return new Set(
@@ -167,9 +160,13 @@ export function registerStories(
   const share = hostShare<() => Promise<void>>(PASSES);
   const pass = createPasses(
     {
-      store,
+      ...lived(),
+      marks: api.runtime.state.openKeyedStore<Mark>({
+        namespace: "looked-back",
+        retention: "retained",
+      }),
       messages: openMessageDatabase({
-        path: path.join(folder, "messages.sqlite"),
+        path: path.join(resolveStateDir(), "kazusa", "messages.sqlite"),
       }),
       config,
       characters: cast,
@@ -198,9 +195,7 @@ export function registerStories(
         )(...asked),
       rubric: (agentId) =>
         skills.loadSkillDocument("story-judgment", { agentId }),
-      keepPage: memory.keepStory,
-      people: memory.people,
-      learning: memory.learning,
+      life: memory.life,
       states: stats.review,
       now: () => clock.time(),
     },
@@ -209,7 +204,7 @@ export function registerStories(
   );
   share.offer(api, async () => {
     await clock.init();
-    pass();
+    await pass();
   });
   // One timer for the process, through whichever registration still stands.
   const process = globalThis as { [RUNNING]?: boolean };
@@ -224,22 +219,4 @@ export function registerStories(
     }, INTERVAL_MS);
     timer.unref();
   }
-
-  createRouteRegistrar(api)(
-    "memory/stories",
-    "GET",
-    async (req, res, viewer) => {
-      const agent = new URL(req.url ?? "/", "http://kazusa").searchParams.get(
-        "agent",
-      );
-      refuseSystemAgent(currentConfig(api), viewer, agent);
-      if (!agent) {
-        sendJson(res, 400, {
-          error: "Missing required agent query parameter.",
-        });
-        return;
-      }
-      sendJson(res, 200, { stories: store.stories(agent, PAGE) });
-    },
-  );
 }

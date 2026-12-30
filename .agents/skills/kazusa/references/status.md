@@ -62,7 +62,7 @@ classifies and cannot reason about a rubric (tried first, removed 2026-11-16).
 | `changedBy` | For                            | How                                                                                                  |
 | :---------- | :----------------------------- | :--------------------------------------------------------------------------------------------------- |
 | `character` | outfit, mood, HP               | Awake, in their own turn: `changes` on `start_task`, or `change_state` in the middle of an activity. |
-| `reviewed`  | regard, anything with a rubric | Once a day is over: the question about what it taught them (memory.md §7.8) also asks what moved.    |
+| `reviewed`  | regard, anything with a rubric | When they look back (memory.md §7.8): the same question also asks what moved.                        |
 | `manual`    | STR, level, a chapter          | Nobody. The user and the system agent only.                                                          |
 
 The user (`POST /kazusa/stats/set`, by `user`) and the system agent
@@ -175,12 +175,12 @@ reads a process-wide copy of each character's outfit entry, filled at
   A character tool: it needs `contracts.tools` and `base.json`'s `alsoAllow`; a
   world made before it gets it at the next start (`allowNewCharacterTools`,
   `scripts/plugin-startup.mjs`).
-- **Review** (`LookDeps.states`, `stats.review`; memory.md §7.8): once a day is
-  over, the one question about what it taught them shows each `reviewed` state
-  as described, where their own stand, and where those toward the people of the
-  day's stories stand (`reviewText`, in `story-memory#states`). The answer
-  carries `states`: `own`, and `toward` each person. Only reviewed states, given
-  the way the state takes them, are applied (`reviewedChanges`), by `reviewed`.
+- **Review** (`LookDeps.states`, `stats.review`; memory.md §7.8): when a
+  character looks back, the same question shows each `reviewed` state as
+  described, where their own stand, and where those toward the people who spoke
+  stand (`reviewText`, in `story-memory#states`). The answer carries `states`:
+  `own`, and `toward` each person. Only reviewed states, given the way the state
+  takes them, are applied (`reviewedChanges`), by `reviewed`.
 - **Prompt**: `### Your state` in the situation message, after How you feel
   (`statsText`): their own; `Toward <person>` for people with them or named in
   what arrived; other people's `everyone` states that differ from the initial;
@@ -236,8 +236,8 @@ Measured on replays (2026-11-17, `tools/quality/labs/state-lab/`, about 4,500
 replays on GLM-5.3-flash; its README says how). A replay is a captured prompt
 with one thing changed, so a night costs one model run instead of a simulated
 day. The harness applies states with this module's own functions. The nights are
-from when a character went over the day in the turn that goes to bed; the
-question that took its place has the same rules and is not measured yet.
+from when a character went over the day in the turn that goes to bed; looking
+back, which took its place, has the same rules and is not measured yet.
 
 - **A day moves a meter.** With bands about 8 steps apart and the wording
   `story-memory#states` still has, a kept promise raised trust on all 24 nights

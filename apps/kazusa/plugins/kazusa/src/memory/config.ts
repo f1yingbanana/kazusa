@@ -27,8 +27,8 @@ export const MEMORY_CONFIG = z.strictObject({
     .record(z.string(), z.enum(["heard of", "familiar", "intimate"]))
     .optional(),
   /**
-   * Deprecated: a day is gone over with its stories now (`stories/look.ts`).
-   * Read and ignored, so an older world's config still loads.
+   * Deprecated: characters look back by day now (`stories/look.ts`). Read and
+   * ignored, so an older world's config still loads.
    */
   sleep: z.unknown().optional(),
   /**

@@ -228,7 +228,7 @@ export function ownChanges(
   });
 }
 
-/** States reviewed once a day is over: how it left them. */
+/** States reviewed when a character looks back: how it left them. */
 function reviewed(catalog: StatCatalog): StatDefinition[] {
   return catalog.filter(
     (stat) => stat.on !== "world" && stat.changedBy === "reviewed",

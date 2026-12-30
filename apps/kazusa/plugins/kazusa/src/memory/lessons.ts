@@ -45,12 +45,3 @@ export function withLesson(
   left.splice(first < 0 ? left.length : first, 0, line);
   return withSection(raw, LEARNED, left.join("\n").trim());
 }
-
-/** Takes one that turned out wrong off. */
-export function withoutLesson(raw: string, text: string): string {
-  const lines = sectionOf(raw, LEARNED).split("\n");
-  const left = lines.filter((line) => lessonOf(line)?.text !== text);
-  return left.length === lines.length
-    ? raw
-    : withSection(raw, LEARNED, left.join("\n").trim());
-}

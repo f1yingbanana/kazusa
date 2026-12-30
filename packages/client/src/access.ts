@@ -250,8 +250,6 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["wiki/source", policy("GET", "observe")],
   ["wiki/save", policy("POST", "manage")],
   ["wiki/delete", policy("POST", "manage")],
-  // Every story of theirs, told on a page or not, with how strong it is.
-  ["memory/stories", policy("GET", "manage")],
   ["wiki/form", policy("GET", "manage")],
   // Who knows a page how well: shown on the page itself, to anyone reading it.
   ["wiki/reach", policy("GET", "observe")],

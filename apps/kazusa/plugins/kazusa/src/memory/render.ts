@@ -344,8 +344,8 @@ export function inFocus(
         .map((part) => part.text),
     );
   // Something that happened to them, as they tell it: only what comes to mind
-  // easily enough (`STORY`), or was named. In short: how it began and stands,
-  // and what it is linked with. The rest comes with `recall`.
+  // easily enough (`STORY`), or was named. In a sentence, and what it is linked
+  // with: the rest is for those they still have in full (`renderOnYourMind`).
   if (
     entity.personal?.kind === "story" &&
     (front || (entity.recalled ?? 0) >= PASSAGE_FLOOR)
@@ -378,9 +378,7 @@ export function inFocus(
           // of them.
           (front &&
             (part.kind === "summary" ||
-              (entity.personal?.kind === "person" &&
-                part.kind === "section" &&
-                part.text.startsWith(`${LATELY}:`)) ||
+              (part.kind === "section" && part.text.startsWith(`${LATELY}:`)) ||
               // What they learned of whom or what is at hand: to go by now.
               (part.kind === "section" &&
                 part.text.startsWith(`${LEARNED}:`)) ||
@@ -422,8 +420,9 @@ export { PASSAGE_FLOOR };
  */
 export const MAX_PASSAGES = 3;
 
-/** Stories a turn shows at most. */
+/** Stories a turn shows at most, and in full: nobody tells two at once. */
 export const MAX_STORIES = 2;
+export const MAX_WHOLE_STORIES = 1;
 
 /** The name a page goes by, for `recall` on it. */
 export const entityName = (entity: Entity): string =>
@@ -443,6 +442,8 @@ export function renderOnYourMind(
   entities: readonly Entity[],
   options: RenderOptions & {
     readonly focus?: Focus;
+    /** Stories they still have in full (`wholeStories`). */
+    readonly whole?: ReadonlySet<string>;
     readonly more?: (entity: Entity, words: number) => string | undefined;
   },
 ): { readonly text: string; readonly ids: readonly string[] } {
@@ -455,6 +456,7 @@ export function renderOnYourMind(
   let recentDayLeft = 1;
   let olderDayLeft = 1;
   let storiesLeft = MAX_STORIES;
+  let wholeLeft = MAX_WHOLE_STORIES;
   for (const entity of entities) {
     if (options.focus && entity.personal?.kind === "day") {
       if (isRecentDay(entity, options.focus)) {
@@ -485,6 +487,26 @@ export function renderOnYourMind(
             .find((text) => !rendered.includes(text))
         : undefined;
     if (shown && shown.size <= 1 && !passage) continue;
+    // One they still have in full comes back so, if there is room for it, and
+    // any that is named: that is asking for it.
+    if (
+      shown &&
+      isStory &&
+      wholeLeft > 0 &&
+      (options.whole?.has(entity.id) || entity.signals.includes("mention"))
+    ) {
+      const whole = renderEntity(entity, options.nameOf);
+      const tokens =
+        options.estimate(whole) + (parts.length ? options.estimate("\n") : 0);
+      if (tokens <= remaining) {
+        parts.push(whole);
+        ids.push(entity.id);
+        remaining -= tokens;
+        storiesLeft -= 1;
+        wholeLeft -= 1;
+        continue;
+      }
+    }
     let text = passage ? `${rendered}\n  ${passage}` : rendered;
     if (shown && options.more) {
       // What `recall` shows of it: everything they know.
@@ -544,7 +566,7 @@ export function renderRoster(
 export const RECALL_ENTRY_WORDS = 120;
 
 /**
- * An entry as `recall` shows it: whole when they named it, else its first
+ * An entry as `recall` shows it: `whole` when they named it, else its first
  * `RECALL_ENTRY_WORDS` words, with `more` saying how much is left and how to
  * get it. Five whole pages led every recall, ahead of what was said.
  */
@@ -553,6 +575,8 @@ export function recallEntry(
   nameOf: RenderOptions["nameOf"],
   query: string,
   more: (words: number) => string | undefined,
+  /** The story they were after: all of it, whatever they called it. */
+  isSought = false,
 ): string {
   const whole = renderEntity(entity, nameOf);
   const page = entity.world ?? entity.personal;
@@ -560,7 +584,7 @@ export function recallEntry(
   const named = [page?.name, ...(page?.aliases ?? []), entity.id].some(
     (name) => name && name.length > 1 && asked.includes(name.toLowerCase()),
   );
-  if (named) return whole;
+  if (named || isSought) return whole;
   let count = 0;
   const kept: string[] = [];
   for (const line of whole.split("\n")) {

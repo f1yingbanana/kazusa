@@ -187,7 +187,7 @@
           },
           "sleep": {
             "type": "object",
-            "description": "Going over the day at bedtime. deprecated: a day is gone over with its stories now; read and ignored"
+            "description": "Going over the day at bedtime. deprecated: characters look back by day now; read and ignored"
           },
           "anchors": {
             "type": "object",
@@ -631,27 +631,26 @@
           "model": {
             "type": "string",
             "minLength": 1,
-            "description": "provider/model that finds the stories. Left out: the world's chat model."
+            "description": "provider/model that looks back. Left out: the world's chat model."
           },
           "lookAfterChars": {
             "type": "integer",
             "minimum": 1000,
-            "maximum": 24000,
+            "maximum": 60000,
             "default": 20000,
             "description": "Characters of new lines after which someone looks back."
+          },
+          "restHours": {
+            "type": "number",
+            "minimum": 0,
+            "default": 3,
+            "description": "But not before their oldest new line is this old, in sim hours."
           },
           "lookAfterHours": {
             "type": "number",
             "exclusiveMinimum": 0,
             "default": 24,
             "description": "Sim hours after which they look back anyway, if there is anything new."
-          },
-          "pageFrom": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 100,
-            "default": 70,
-            "description": "How strong a story has to be, 0 to 100, for a page in their wiki."
           }
         }
       },

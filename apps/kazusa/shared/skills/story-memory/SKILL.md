@@ -1,316 +1,166 @@
 ---
 name: story-memory
 description:
-  "What the memory model is asked about a character's life: short notes of what
-  happened, which stories they belong to, the telling of the big ones, and what
-  they change between people."
+  "What the memory model is asked when a character looks back: what of it they
+  will still remember, told as themselves, and what it changed for them."
 user-invocable: false
 ---
 
 # Story Memory
 
-Characters never read this. A cheap model does (`src/stories/look.ts`):
+Characters never read this. The world's chat model does, as them, once for each
+look back (`src/stories/look.ts`): `who`, `lately`, `before`, `wiki`, `heard`,
+the lines themselves, `ask`, and `states` where the world keeps any. How strong
+a story is, the decision model says (`story-judgment`); how much of it comes
+back later, code does.
 
-- `going-over`, `kept`, `loose`, `day`, the lines, and `look`: short notes of
-  the lines, which story each belongs to, and what each story is called and
-  comes to by now.
-- `diary`, `so-far`, `led-up`, `came-out-of`, `in-short` or `since`, `lines`,
-  `elsewhere`, `write` or `write-on`, `how-to-write`, and `title-first` or
-  `text-only`: its page.
-- `people`, for each `person` or `someone-new` with `between`, then
-  `people-questions` and `person-voice`: what stories change on their pages.
-- `day-over`, `from-before`, `learned-before`, `learn`, `states` and
-  `own-voice`: what a day taught them.
+The words in capitals are what code reads the answer by (`answerIn`).
 
-How strong a story is, the decision model says (`story-judgment`).
+## who
 
-## going-over
+You are {me}. This is who you are:
 
-You are {me}, going over the last hours.
+{card}
 
-## kept
+## lately
 
-These stories of yours you have already:
+How you have been lately, and what life has taught you:
 
-{stories}
+{lately}
 
-## loose
+## before
 
-Notes left over from before, in no story yet:
-
-{notes}
-
-## day
-
-And this is new: what you saw, heard, said and did, in order, in {count}
-numbered blocks.
-
-## look
-
-First list what happened to you in these blocks, in order, as short notes, all
-the way to block {count}. One note for each turn: you set out to do something,
-tried something, got it, lost it, were caught, got away, found something out, or
-somebody came in and changed things. Say who, what, where, and how it came out.
-Leave out talk that changed nothing, and what others did while you only watched.
-What someone only claimed did not happen because they said so: write that they
-claimed it. That goes for you too: a try, or a shout of victory, is no success
-unless somebody else's words or what came next show it was.
-
-Then say which of your notes belong to a story: one you have, or a new one. No
-note is in two stories, and many are in none. A note left over from before may
-go in a story too, if you see now that it belongs there.
-
-- A story is one event with a beginning, a middle and an end: someone is after
-  something, until they get it, lose it or give up. How it came about, each try,
-  what they are made to do on the way, the chase, how it came out and what was
-  said about it afterwards all belong to it, also when other things happen in
-  between.
-- Somebody coming in to stop it, or a second and third try at the same thing, is
-  the middle of that story and not a new one.
-- What is written or told about it in texts belongs to the same story as the
-  thing itself.
-- It goes on with a K story when it is the same event: the same thing is still
-  wanted, or this is what came of it right after. Then use that K, also when it
-  seemed over.
-- A K story can end in the middle of the new notes. From the note on where they
-  set out for something else, a new story begins, also when it is the same night
-  with the same people and one led to the other: getting hold of a thing is one
-  story, and what they set out to do next is another. If it would not have
-  happened without a K story or another new one, name that one in "cameFrom".
-- A new story needs something that happened, in at least three notes: a try and
-  what came of it. Most hours hold one or two, and some none.
-- Leave the rest out of the stories: small talk, teasing, snacks, waiting, and
-  what has only been offered or planned. If more comes of it you can still use
-  it next time.
-
-Answer with JSON only:
-
-{"notes": [{"n": 1, "blocks": "3-5", "what": "…"}], "stories": [{"story": "K1 or
-N1", "wanted": "…", "notes": "3-7, 9", "before": "L2", "over": "yes or no",
-"cameFrom": "", "title": "…", "what": "…"}]}
-
-For a note:
-
-- "n": its number, from 1 on.
-- "blocks": the numbers of the blocks it happened in.
-- "what": one sentence.
-
-For a story:
-
-- "story": the K number it goes on with, or N1, N2 for new ones.
-- "wanted": in a few words, what someone is after in it.
-- "notes": the numbers of your notes that belong to it.
-- "before": those left over from before that do, or "".
-- "over": "yes" if they got it, lost it or gave up, "no" if someone is still
-  after it.
-- "title": at most eight words, what you would call it later: by what happened
-  in it and never again. Not "The Great …".
-- "what": the whole story so far in two sentences, as "I": how it began, and how
-  it came out or stands now. Say the biggest thing that happened. For a K story,
-  begin as it does now.
-
-## diary
-
-You are {me}, writing your diary. This page is about one thing that happened to
-you: {title}. {what}
-
-## so-far
-
-This is what the page says so far. It stays, and you go on from it:
-
-{account}
-
-## led-up
-
-It came out of this, which is told nowhere else:
-
-{notes}
-
-So begin with that, in one short paragraph: whoever reads this page has to know
-how it came to it.
-
-## came-out-of
-
-Before that was "{title}", which has a page of its own. Say in half a sentence
-that this comes after it, and tell nothing of it again.
-
-## in-short
-
-This is what happened, in short:
-
-{notes}
-
-## since
-
-This is what has happened since, in short:
-
-{notes}
-
-## lines
-
-And these are the lines, as you saw, heard and said them. "you" is you:
-
-{lines}
-
-## elsewhere
-
-These are told somewhere else. Leave them out here, beyond a word where this one
-begins or ends:
+What you remember of the last days, as you would tell it now:
 
 {stories}
 
-## write
+## wiki
 
-Write how it came about, where and with whom, and then all of it in order.
-Length: about {paragraphs} paragraphs.
+Your wiki, as far as it is about who and what came up. "known" is what everybody
+can look up, with your own view of it. "yours" is a page you wrote yourself.
 
-## write-on
+{pages}
 
-Write only what is new, going on from where the page stops, with nothing told
-again. Length: about {paragraphs} paragraphs.
+## heard
 
-## how-to-write
+And this is what you lived through since, in {count} numbered blocks. ME is you.
+Everyone else is somebody else: what they say of themselves is about them, never
+about you.
 
-Write as "I", in the past, with your own humor and opinions, but with care and
-not like a text message, in whole sentences and without emoji. Use the language
-you speak in the lines.
+## ask
 
-- Leave out no turn: who came in, tried something, got away or was caught, and
-  what came of it. Where nothing changed, one sentence is enough, and chatter
-  that has nothing to do with it is left out.
-- Quote the best things that were said, word for word.
-- Use only what the lines show. What someone only claimed did not happen because
-  they said so: say who claimed it, or leave it out. That goes for you too: a
-  try, or a shout of victory, is no success unless somebody else's words or what
-  came next show it was.
-- If it is not over yet, stop there. Do not sum up at the end.
+Time has passed and you think back. What of this will you still remember in a
+month?
 
-## text-only
+People don't keep a list of everything they did. They keep the few things that
+stood out: when it got exciting, embarrassing, scary, sweet or strange, when
+something was won, lost or promised, and when somebody surprised them. The rest
+is gone, and that is fine: gifts, snacks, chatter and plans that came to nothing
+don't need a story of their own. If they led to one, they are how it began.
 
-Answer with the text only, with no title.
+A story is one thing somebody was after, or one thing that happened, from how it
+began to how it came out. Getting ready for it, each try, who came to stop it,
+being chased for it, being caught or getting away, and what was said about it
+afterwards are all the same story. Most times one or two stories are worth
+keeping, and on a quiet day one small one.
 
-## title-first
+Last time you may have stopped to think back in the middle of something. So
+before anything else, look at the K stories, if there are any, and write one
+line:
 
-Begin with these two lines, and then the text:
+GOES ON: the K numbers of those that were not over yet and that these blocks
+finish or carry on, or none
 
-Title: at most eight words, what you would call it later: by what happened in it
-and never again. Not "The Great …".
+A story goes on when it is still the same scene or the same try, or when this is
+how it came out or what was said about it afterwards. What you have told of it
+stays as it is, so under its K number you only add what came next. A new plan,
+or the next adventure on the same day, is a new story. The same thing is never
+told in two stories, neither an old one and a new one nor two new ones.
 
-In short: two sentences, as "I": how it began, and how it came out or stands
-now. Say the biggest thing that happened.
+Then write the one or two stories that are worth it, three if it was a wild
+time, each like this and nothing else:
 
-## people
+STORY: the word new, or the K number of the one it goes on with
 
-You are {me}, keeping your private wiki. These are people in it, and what
-happened with each of them since you last wrote about them.
+BLOCKS: the numbers of all blocks it happened in, like 3-7, 12
 
-## person
+TITLE: how you would bring it up with a friend, in plain small words and no
+grander than it was, like "when we got locked in the library"
 
-== {number}. {name}. Your page says:
+SHORT: the whole of it in one sentence, for a K story the old part and the new
+one together
 
-They are to you: {relation}
+TOLD: all of it, every part, as it comes back to you weeks later, as "I", in
+your own voice but quieter than you talk: nobody is listening. How it began and
+what you were after, then each turn it took: who did what, what was really said,
+what went through your head, and how it came out. Something small is told in one
+paragraph, something with many turns takes four or five. Don't hurry it, and
+don't fill it up either. For a K story go on where you left off, without telling
+the old part again.
 
-{lead}
+LEARNED: only if this very story came out otherwise than you thought, and you
+will do something differently next time because of it: what, in one plain
+sentence, with the name of whom or what it is about. Most stories teach nothing.
+Then leave this line out.
 
-Lately: {lately}
+After the last story, a line with ===
 
-Open between you:
+Then your wiki. Look at who and what these stories turned around, and write a
+part like the one below for each that is different for you now. Most times that
+is two to five in all.
 
-{open}
+A person gets one when something happened between you. Someone new gets one if
+you had more to do with them than a word or two. A thing, place or idea gets one
+when a story turned around it and you would know it again by its name: a strange
+food, a gadget, a game, a club, a running joke. Everyday things and chats don't
+get one.
 
-What they think of you, you guess: {think}
+One page is for a whole kind of thing, not for each one you met: three flavours
+of the same soda, a gadget and its newer model, the same trick played on two
+people. Look at what your wiki has first, and try each thing on it by saying it
+as a sentence: "a cherry cola is a cola" is true, so it goes on the page about
+cola, with its P number. "Ginger ale is a cola" is plainly not true, so it gets
+a page of its own, even if you had both on the same day and love both. A page
+never gets a wider name to make room. Name a new page after the kind, not after
+the one you met first, in words people here use.
 
-## someone-new
+PAGE: the word new, or its P number
 
-== {number}. {name}. You have no page about them yet.
+NAME: for a person the whole name as it stands in the blocks, for a thing what
+people call the whole kind
 
-## between
+BLOCKS: the numbers of the blocks where it came up
 
-And this happened with {name} since:
+IS: leave this out for what is "known". Else what you would tell somebody who
+never heard of it, plain facts first. A person: who they say they are, how you
+came across them, what they did, gave you, asked of you or told you, and how
+they talk, in three to six sentences, with all that is still true from your
+page. A thing: what the whole kind is, so that it is still true when you meet
+the next one, what it does, who has it and where it comes from, and what you
+make of it, in two or three sentences. What is true only of this one goes under
+ONES. What someone only says of themselves stays something they say, and it is
+"they" unless you know better.
 
-{stories}
+ONES: only for a thing: a line for each single one of its kind that these blocks
+are about, and none if there is just the one. The lines your page has already
+stay by themselves. Each like
 
-## people-questions
+- its name: what it is like, where this one came from and what happened with it,
+  in one sentence
 
-What happened has its own pages. Here goes only what it means for you and each
-of them.
+NOW: what they or it are to you in one to three words, then how things stand in
+one or two sentences, with anything promised or owed, and by when.
 
-Answer with JSON only, with one for each person above:
+THINKS: only for a person: what you guess they make of you. You can be wrong.
 
-{"people": [{"person": "P1", "new": 0, "relation": "…", "lately": "…", "open":
-["…"], "think": "…", "lead": "…"}]}
+After the last page, a line with === and then one more line:
 
-- "person": their P number.
-- "new": how much this changes how you see them.
-  - 0 = nothing: they were just as your page says
-  - 1 = a little: more of the same, one new thing between you
-  - 2 = a side of them you had not written down, or you are closer or further
-    apart than before
-  - 3 = they are someone else to you now
-- "relation": what they are to you, in one to three words. Keep the old one
-  unless it is no longer true.
-- "lately": two or three sentences on how things are between you now, in place
-  of the old "Lately". Not a list of what happened.
-- "open": everything still open between you, three at most: a promise, a debt, a
-  grudge, a plan. Drop what is settled.
-- "think": what you guess they think of you now, from what they said and did,
-  not from how you feel.
-- "lead": who they are to you, in two or three sentences: this is the first
-  thing on their page. "" unless "new" is 3, or your page has nothing there yet.
+LATELY: how you have been these days, in one or two sentences: your mood and
+what is on your mind, not a list of what happened
 
-## person-voice
-
-What someone only claimed is no fact. Write as "I", in your own voice, in whole
-sentences, without emoji, and in the language your page is in.
-
-## day-over
-
-You are {me}, and the day is over. This is what happened to you, story by story,
-as your own notes:
-
-{stories}
-
-## from-before
-
-And from before:
-
-{stories}
-
-## learned-before
-
-This you learned before:
-
-{lessons}
-
-## learn
-
-What did all this teach you? You learn from something when it came out otherwise
-than you expected, or when it came out the same way as before, in another story.
-Go through the stories and ask yourself of each: what did I expect, and what
-came of it?
-
-Answer with JSON only:
-
-{"learned": [{"stories": "S1, S3", "expected": "…", "came": "…", "about": "…",
-"learned": "…", "instead": ""}], "lately": "…"}
-
-- "stories": those that taught it to you.
-- "expected": in a few words, what you thought would happen.
-- "came": in a few words, what came of it, or came of it again.
-- "about": the one person, place or thing it is about, by name, such as someone
-  you met or an object that everyone was after; or "me" if it is about yourself.
-- "learned": one sentence, as "I": what they are like, or how it works, and what
-  you will do about it. It has to help you another day, when something else is
-  going on, so it is not what happened: that you remember already.
-- "instead": nearly always "". Only if something you learned before turned out
-  to be wrong, so that it and this cannot both be true: its L number.
-
-At most three, those that change the most what you will do. Most days teach one
-thing or nothing at all. If a day only showed again what an L says already,
-leave it out.
-
-- "lately": one or two sentences, as "I": how you have been, and what is on your
-  mind.
+Only what is in the blocks happened. What somebody only claimed or planned is no
+more than that, and that goes for your own boasts too. Tell it as it was,
+whoever looks bad in it. Use the language people here talk in.
 
 ## states
 
@@ -318,10 +168,10 @@ This world keeps these about you. Each says what it is, what it can be and where
 it stands. Go by what the state itself says, strictly, and give a change the way
 it says to.
 
-Change one only for something that happened in these stories that you can name
+Change one only for something that happened in these blocks that you can name
 and would still remember in a week. What anyone would do as a matter of course
 moves nothing: turning up, answering, doing the small thing they said they
-would. Most days change none.
+would. Most times none changes.
 
 A state falls the same way it rises: liking someone does not cancel what they
 did. Take each state by its own meaning, one at a time. A state toward someone
@@ -330,14 +180,8 @@ you.
 
 {states}
 
-Give those that change in the same answer, beside "learned" and "lately", and
-leave "states" out when none does:
+Give those that change on a last line of your answer, and leave the line out
+when none does:
 
-"states": {"own": {"name of the state": "…"}, "toward": {"who": {"name of the
+STATES: {"own": {"name of the state": "…"}, "toward": {"who": {"name of the
 state": "…"}}}
-
-## own-voice
-
-Write as you talk, with your own humor and opinions, but in whole sentences and
-without emoji. What someone only claimed is no fact. Use the language your notes
-are in.

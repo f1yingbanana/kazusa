@@ -266,8 +266,8 @@ chats, diaries, saves and keys. `package.json` is written anew
 (`releaseManifest`), and pictures lose what their files say of how they were
 made (where a photo was taken, the words an image model was given).
 
-**What play has written in never goes.** Stories change a character's own pages,
-so before the first one does, `MEMORY.md` and `wiki/` are copied to
+**What play has written in never goes.** Looking back changes a character's own
+pages, so before the first time, `MEMORY.md` and `wiki/` are copied to
 `workspaces/<id>/.start/` (`keepStart` in `memory/register.ts`), and that is
 what goes, without what they noted by day. Nothing else reads it, and saves
 carry it. It wins over the last published version, since the creator may have

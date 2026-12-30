@@ -152,6 +152,55 @@ export function storyActivation(
   );
 }
 
+/** What the first time a story is recalled adds to how much it stands out. */
+const RECALLED = 5;
+/** And all the times it was, together at most. */
+const RECALLED_MOST = 20;
+/** Stories someone with few of them has in full, all the same. */
+const FEWEST_WHOLE = 3;
+
+/**
+ * Which of their stories they still have in full: about a third, the ones that
+ * stand out most among their own, by how strong they were and how often they
+ * came back to it since, as long as they don't fade behind the others (`ease`).
+ * Against a fixed line someone busy has nearly all in full, and someone quiet
+ * none.
+ */
+export function wholeStories(
+  stories: readonly Pick<Page, "id" | "strength">[],
+  record: FamiliarityRecord,
+  ease: ReadonlyMap<string, number>,
+): ReadonlySet<string> {
+  const most = Math.max(FEWEST_WHOLE, Math.ceil(stories.length / 3));
+  const top = (value: (one: (typeof stories)[number]) => number) =>
+    stories
+      .map((one) => ({ id: one.id, value: value(one) }))
+      .sort((a, b) => b.value - a.value || b.id.localeCompare(a.id))
+      .slice(0, most)
+      .map(({ id }) => id);
+  const big = new Set(
+    top(
+      ({ id, strength = 0 }) =>
+        strength +
+        Math.min(
+          RECALLED_MOST,
+          RECALLED * Math.log2(1 + (record[id]?.count ?? 0)),
+        ),
+    ),
+  );
+  return new Set(
+    top(({ id }) => ease.get(id) ?? -Infinity).filter((id) => big.has(id)),
+  );
+}
+
+/** What of their stories is there to come to mind. */
+export interface StoriesInMind {
+  /** How easily each does, by page id. */
+  readonly ease: ReadonlyMap<string, number>;
+  /** Those they still have in full (`wholeStories`). */
+  readonly whole: ReadonlySet<string>;
+}
+
 /**
  * When their own page last moved (seen, or its newest note), as one use: so a
  * world with no history yet still ranks what they last touched first.
@@ -182,12 +231,11 @@ export interface FamiliarityService {
     now: number,
     pages: Iterable<Page>,
   ) => Promise<ReadonlyMap<string, number>>;
-  /** How easily each of their stories comes to mind at `now`, by page id. */
   readonly stories: (
     agentId: string,
     now: number,
     pages: Iterable<Page>,
-  ) => Promise<ReadonlyMap<string, number>>;
+  ) => Promise<StoriesInMind>;
 }
 
 // Plugin registrations share the retained store, so serialize their writes too.
@@ -231,14 +279,15 @@ export function createFamiliarity(
     },
     stories: async (agentId, now, pages) => {
       const stories = [...pages].filter((page) => page.kind === "story");
-      if (!stories.length) return new Map<string, number>();
+      if (!stories.length) return { ease: new Map(), whole: new Set() };
       const record = (await records.lookup(agentId)) ?? {};
-      return new Map(
+      const ease = new Map(
         stories.map((page) => [
           page.id,
           storyActivation(page, record[page.id], now, config.decay),
         ]),
       );
+      return { ease, whole: wholeStories(stories, record, ease) };
     },
   };
 }

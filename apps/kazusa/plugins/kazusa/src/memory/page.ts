@@ -120,6 +120,11 @@ export interface Group {
 export const LINKED = "Linked stories";
 /** The section of a person's page on how things are between them now. */
 export const LATELY = "Lately";
+/**
+ * The section of a thing's page with a line for each single one of its kind
+ * they came across.
+ */
+export const ONES = "The ones I know";
 
 /** The group every character is in. */
 export const EVERYONE = "everyone";

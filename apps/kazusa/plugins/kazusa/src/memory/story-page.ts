@@ -5,10 +5,9 @@ import type { Said } from "./said.ts";
 
 /**
  * Something that happened to a character, as a page of their own wiki
- * (memory.md §7.8): what they call it as its name, how it began and stands as
- * its opening, and then all of it, each part under its day, with links to who
- * and what is in it. A last section links the stories it came out of or led
- * to.
+ * (memory.md §7.8): what they call it as its name, all of it in a sentence as
+ * its opening, and then in full, each part under its day, with links to who and
+ * what is in it. A last section links the stories it came out of or led to.
  */
 /** A page a story can link to, and the names it may go by in the telling. */
 export interface Linkable {
@@ -21,9 +20,13 @@ const SLUG_CHARS = 60;
 
 /**
  * The page's id: its date, what it is about where Latin letters can say it, and
- * `n`, so that no two are the same and one tried again keeps its own.
+ * a number where that is taken.
  */
-export function storyId(date: string, about: string, n: number): string {
+export function storyId(
+  date: string,
+  about: string,
+  isTaken: (id: string) => boolean,
+): string {
   const slug = about
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
@@ -31,7 +34,10 @@ export function storyId(date: string, about: string, n: number): string {
     .replace(/[^a-z0-9]+/g, "-")
     .slice(0, SLUG_CHARS)
     .replace(/^-+|-+$/g, "");
-  return `${date}-${slug && `${slug}-`}${n}`;
+  const id = `${date}-${slug || "story"}`;
+  let n = 1;
+  while (isTaken(n > 1 ? `${id}-${n}` : id)) n += 1;
+  return n > 1 ? `${id}-${n}` : id;
 }
 
 /** A link to a page under `label`, whatever a visitor's name has in it. */
@@ -104,35 +110,31 @@ export function withLinks(text: string, pages: readonly Linkable[]): string {
   return linked;
 }
 
-/** What a page tells of a story, all of it so far. */
+/** A part of a story, and what the whole of it comes to by now. */
 export interface StoryTold {
   /** What they call it. */
   readonly title: string;
-  /** How it began and how it stands: what comes to mind of it. */
+  /** All of it in a sentence: what comes to mind of it once it fades. */
   readonly what: string;
-  /** Sim dates of its first and last day. */
+  /** Sim dates this part began and ended on. */
   readonly date: string;
   readonly seen: string;
-  /** In full, each part under its day; the last is the new one. */
-  readonly sections: readonly {
-    readonly date: string;
-    readonly text: string;
-  }[];
+  /** This part, in full. */
+  readonly told: string;
 }
 
 const paragraphs = (text: string): string =>
   paragraphsOf(text).map(flat).join("\n\n");
 
-/** A part, under its day unless the one before is of the same. */
+/** The part under its day, unless `before` ends with one of that day. */
 const partOf = (
-  { sections }: StoryTold,
-  i: number,
+  { date, told }: StoryTold,
   touched: readonly Linkable[],
+  before = "",
 ): string => {
-  const { date, text } = sections[i];
-  const heading =
-    sections[i - 1]?.date === date ? "" : `## ${shortDate(date)}\n\n`;
-  return `${heading}${withLinks(paragraphs(text), touched)}`;
+  const day = shortDate(date);
+  const last = [...before.matchAll(/^## (.+?)[ \t]*$/gm)].at(-1)?.[1];
+  return `${last === day ? "" : `## ${day}\n\n`}${withLinks(paragraphs(told), touched)}`;
 };
 
 /** What changes on the page each time: how it stands, until when, and who. */
@@ -154,7 +156,7 @@ const standing = (
   );
 };
 
-/** The page of a story, whole. */
+/** The page of a story, new. */
 export function storyText(
   story: StoryTold,
   touched: readonly Linkable[],
@@ -169,7 +171,7 @@ export function storyText(
       "",
       `# ${title}`,
       "",
-      story.sections.map((_, i) => partOf(story, i, touched)).join("\n\n"),
+      partOf(story, touched),
       "",
     ].join("\n"),
     story,
@@ -179,18 +181,14 @@ export function storyText(
 
 const AFTER_PARTS = new RegExp(`^## (?:${LINKED}|Notes)[ \\t]*$`, "m");
 
-/**
- * The page with the last part of it added, unless a try that was cut off did,
- * and how it stands now.
- */
+/** The page with the next part of it, and what it comes to now. */
 export function withPart(
   raw: string,
   story: StoryTold,
   touched: readonly Linkable[],
 ): string {
-  const part = partOf(story, story.sections.length - 1, touched);
-  if (raw.includes(part)) return standing(raw, story, touched);
   const at = raw.search(AFTER_PARTS);
+  const part = partOf(story, touched, at < 0 ? raw : raw.slice(0, at));
   return standing(
     at < 0
       ? `${raw.trimEnd()}\n\n${part}\n`

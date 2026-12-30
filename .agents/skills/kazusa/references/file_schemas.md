@@ -145,8 +145,8 @@ transitions, deadline settlement and the operator `location.place` RPC.
 - **Purpose**: Injected into LLM context by OpenClaw. Contains qualitative
   goals, reflections, and ongoing thoughts—free of high-frequency mechanical
   state churn.
-- **Access**: The character's plans (`remember`), and what their stories say of
-  how they have been and what they learned (memory.md §7.8).
+- **Access**: The character's plans (`remember`), and how they have been and
+  what they learned, from looking back (memory.md §7.8).
 
 ```markdown
 # Alice's Goals & Reflections
@@ -391,8 +391,8 @@ Characters own and update their own subjective Personal Wiki:
    exchanges contact info, they initialize a new card at
    `workspaces/<id>/wiki/characters/<peer_id>.md` with initial `summary`,
    `relation_type: acquaintance`, and an initial `## Quick Impression`.
-2. **Social Evolution**: during conversations, and once a day is over from the
-   stories of it (memory.md §7.8), the card is updated:
+2. **Social Evolution**: during conversations, and as they look back (memory.md
+   §7.8), the card is updated:
    - Adjust `summary` and `relation_type` as their dynamic evolves.
    - Update `## Quick Impression` to reflect current sentiment and open
      conversational threads.
@@ -460,7 +460,7 @@ to see if it's true.
 
 ---
 
-## 5. Stories (`<workspace>/wiki/stories/<date>-<title>-<n>.md`)
+## 5. Stories (`<workspace>/wiki/stories/<date>-<title>.md`)
 
 What happened to a character, one page a story, written by code from what was
 said (memory.md §7.8). The daily archives in `memory/` are gone.

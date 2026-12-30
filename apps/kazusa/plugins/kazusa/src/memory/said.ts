@@ -11,6 +11,12 @@ export interface Said {
   readonly to: number;
 }
 
+/** Who said something, by the name they went by. */
+export interface Speaker {
+  readonly id: string;
+  readonly name: string;
+}
+
 /** What a page's `said` lists; nothing of one that can't be read. */
 export const saidIn = (listed: readonly string[]): Said[] =>
   listed.flatMap((one) => {

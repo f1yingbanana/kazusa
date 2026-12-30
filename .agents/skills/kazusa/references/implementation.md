@@ -1241,8 +1241,8 @@ connect these modules in process.
   happen at a level needs code or the system agent to read the state.
 - A value changes only where the character's own model already runs, never by
   the attention decision: awake, by `changes` on `start_task` (a
-  `TaskExtension`) or `change_state` mid-activity; once a day is over, with what
-  it taught them (`reviewed`, for values with a rubric); or by hand
+  `TaskExtension`) or `change_state` mid-activity; when they look back, with
+  what it taught them (`reviewed`, for values with a rubric); or by hand
   (`POST /kazusa/stats/set`, the system agent's `set_state`).
 - `outfit` is built in: its values are each character's own outfits, and
   `send_message` offers the stickers and faces of what they wear

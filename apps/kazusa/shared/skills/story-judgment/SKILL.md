@@ -1,17 +1,17 @@
 ---
 name: story-judgment
 description:
-  "Rubric the decision model uses on the stories of a character's life: how
-  strong each is, and which it came out of."
+  "Rubric the decision model uses when a character looks back: how strong each
+  story is, and what belongs on which page of their wiki."
 user-invocable: false
 metadata:
-  rubricVersion: "1"
+  rubricVersion: "2"
 rubric:
   instructions:
-    'The state has stories of {me}, each as the notes {me} made on it, in order:
-    "I" in them is {me}. This is about story {story} alone, and about the whole
-    of it. Answer from what the notes show, not from what people say it was.
-    Most of life is at the lowest two levels.'
+    "The state has stories {me} tells of what happened to them, and the lines
+    each comes from: ME in the lines and I in the story are {me}. This is about
+    story {story} alone. Answer from what happened, not from what people say it
+    was. Most of life is at the lowest two levels."
   questions:
     body:
       description: "What is the most that physically happened to {me}?"
@@ -64,29 +64,15 @@ rubric:
         - "a short funny or annoying story"
         - "a story everyone would want to hear"
         - "a story people would still ask for years later"
-    part:
-      description: "How much of it was {me} part of?"
-      levels:
-        - "none: they only watched, or joked about it"
-        - "a little: they said or did something small while others did it"
-        - "they were one of several who did it, or who it was done to"
-        - "most of it was done by them or to them"
-        - "all of it was about them"
-  cameFrom:
-    question:
-      "The state has stories of {me}, each as the notes {me} made on it, and in
-      `earlier` others of {me}'s. Which of those did story {story} come out of?
-      A story comes out of another if it could not have happened without it: it
-      is what came of it right after, or it uses what was won, stolen, learned
-      or lost there, or it starts from the trouble or the place that one left
-      them in. Sharing people, a place or the day is not enough."
-    none: "None of them: it would have happened all the same"
+  belongs: |-
+    Someone keeps a wiki. The page "{page}" is: {is}
+
+    Is "{name}" ({text}) one of the things this page is about?
 ---
 
 # Story Judgment
 
-System-1 Jev rubric for the stories a character's day is made into
-(`src/stories/judgment.ts`): all those that got notes in one call. Code adds the
-answers up, so a question's name and its five levels stay as they are.
-`cameFrom` is asked of each that has earlier ones near it in time, and links
-them.
+System-1 Jev rubric for one look back (`src/stories/judgment.ts`), all of it in
+one call: every question about each story told, and `belongs` for each new line
+on a page about a whole kind of thing. Code adds the answers up, so a question's
+name and its five levels stay as they are.
