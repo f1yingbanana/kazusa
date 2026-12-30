@@ -445,6 +445,8 @@ export function discordTransport(
       // Every channel comes again after a lost connection, and each change as
       // it is made, so a line never waits on asking.
       client.on(GatewayDispatchEvents.GuildCreate, ({ data }) => {
+        // A server that is down comes without its channels.
+        if (data.unavailable) return;
         for (const channel of data.channels) noteAgeRestriction(channel);
       });
       client.on(GatewayDispatchEvents.ChannelUpdate, ({ data }) => {

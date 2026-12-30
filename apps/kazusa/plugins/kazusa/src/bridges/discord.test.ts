@@ -241,6 +241,7 @@ describe("discordTransport, later", () => {
     const office = { ...fake.channel };
     write();
     fake.dispatch("GUILD_CREATE", { channels: [{ ...office, nsfw: true }] });
+    fake.dispatch("GUILD_CREATE", { id: "g", unavailable: true });
     write();
     // Discord leaves the field out as often as it says false.
     fake.dispatch("CHANNEL_UPDATE", office);
