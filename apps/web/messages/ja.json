@@ -1823,7 +1823,7 @@
       "nothing": "なし",
       "details": "詳細（任意）",
       "detailsPlaceholder": "パンケーキと2杯目のコーヒー",
-      "detailsHint": "対面で話している相手にだけ見えます。",
+      "detailsHint": "キャラクターには、対面で話している間だけ見えます。",
       "cancel": "キャンセル",
       "confirm": "確定",
       "error": "していることを設定できませんでした"

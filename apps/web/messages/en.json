@@ -1823,7 +1823,7 @@
       "nothing": "Nothing",
       "details": "Details (optional)",
       "detailsPlaceholder": "Pancakes and a second coffee",
-      "detailsHint": "Only people you're talking with in person see this.",
+      "detailsHint": "Characters see this only while talking with you in person.",
       "cancel": "Cancel",
       "confirm": "Confirm",
       "error": "Couldn't set your activity"

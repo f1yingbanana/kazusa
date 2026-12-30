@@ -1823,7 +1823,7 @@
       "nothing": "Nada",
       "details": "Detalles (opcional)",
       "detailsPlaceholder": "Tortitas y un segundo café",
-      "detailsHint": "Solo lo ven quienes hablan contigo en persona.",
+      "detailsHint": "Los personajes solo lo ven mientras hablan contigo en persona.",
       "cancel": "Cancelar",
       "confirm": "Confirmar",
       "error": "No se pudo indicar tu actividad"

@@ -1823,7 +1823,7 @@
       "nothing": "无",
       "details": "详情（可选）",
       "detailsPlaceholder": "松饼，再来一杯咖啡",
-      "detailsHint": "只有正在和你当面交谈的人能看到。",
+      "detailsHint": "角色只有在和你当面交谈时才能看到。",
       "cancel": "取消",
       "confirm": "确认",
       "error": "无法设置你的活动"
