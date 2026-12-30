@@ -88,9 +88,9 @@ five kinds of question. This is to take its place:
    stranger would need: who they are, how they met, what they did and gave; or
    what it is, where it comes from and what happened with it. A page everyone
    can look up keeps its facts; only the character's own view of it changes.
-   Strong stories come to mind, told in full; weak ones only when asked for, and
-   then as the one sentence each story also has. A story that fades goes from
-   the first to the second.
+   Strong stories, against that character's own others, come to mind, told in
+   full; weak ones only when asked for, and then as the one sentence each story
+   also has. A story that fades goes from the first to the second.
 
 No notes, no database of its own, no writing step, no people step, no end of
 day. Nothing searches the chats for concepts: a thing earns a page when a story
@@ -132,11 +132,14 @@ wiki the numbered pages have to be the closest ones, found by the search
 `recall` uses, since all of them won't fit. The model laid the parts out in
 three different ways, so the reader has to take all of them.
 
-How long a story is follows how much there was to it: the character first says
-which of three sizes it is, then tells it that long. On one day that took the
-strong ones from about 80 words to 140, 210 at most, and the added detail was in
-the chats. It calls too many of them big, so the length by itself does not tell
-the dull from the great; the strength does.
+The character does not judge how big a story is. Asked for one of three sizes,
+the busiest called 10 of 15 the biggest; asked to compare with their other
+stories and their strengths, 4 of 6, and gave the day's best story the shorter
+telling. So every story is told in full, and code decides how much of it comes
+back, by its strength against the character's own other stories: about the top
+third in full, the rest as the one sentence. A fixed line does not work: at 60
+it lets 21 of 25 through for the busiest and none for a quiet one. (Not tried
+yet: telling every story in full, and the top third in real chats.)
 
 Stories link through the pages they share. Asked what a story came out of, the
 model says nothing; code can say it: a story that begins where another ended, in
