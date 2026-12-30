@@ -345,6 +345,12 @@ export interface MessageStore {
     message: Pick<MessageDelivery, "chatId" | "sequence">,
     options?: { readonly open?: boolean },
   ): Chunk | undefined;
+  /** Every chunk with any of this stretch of a chat, the open one too. */
+  chunksOver(stretch: {
+    readonly chatId: string;
+    readonly from: number;
+    readonly to: number;
+  }): Chunk[];
   /**
    * Closed chunks `participant` heard whose text matches the FTS5 query
    * `match`, best first. A chunk counts only when they took in (received and
@@ -1070,6 +1076,22 @@ function createStore({
        ORDER BY k.last_sequence DESC LIMIT 1`,
     ),
   );
+  // Up to the first that ends at or after `to`: later ones are never read.
+  const closedOver = db.prepare(
+    `SELECT ${CHUNK} FROM chunks k JOIN chats c ON c.n = k.chat
+     WHERE k.chat = :chat AND k.closed IS NOT NULL
+       AND k.last_sequence BETWEEN :from AND ifnull(
+         (SELECT min(last_sequence) FROM chunks
+          WHERE chat = :chat AND closed IS NOT NULL AND last_sequence >= :to),
+         :to)
+       AND k.first_sequence <= :to
+     ORDER BY k.last_sequence`,
+  );
+  const openOver = db.prepare(
+    `SELECT ${CHUNK} FROM chunks k JOIN chats c ON c.n = k.chat
+     WHERE k.chat = :chat AND k.closed IS NULL
+       AND k.last_sequence >= :from AND k.first_sequence <= :to`,
+  );
   // Took in at least half its lines: received, with no `unread` row.
   const HALF = `2 * (SELECT count(*) FROM received r
        WHERE r.participant = :who AND r.chat = k.chat
@@ -1124,8 +1146,8 @@ function createStore({
      WHERE m.sender = :name
        OR (m.sender_name = :name COLLATE NOCASE AND :name NOT LIKE 'guest:%')`,
   );
-  const heardThemAt = db.prepare(
-    `SELECT m.timestamp AS at FROM messages m CROSS JOIN received r
+  const heardThemLast = db.prepare(
+    `SELECT m.n FROM messages m CROSS JOIN received r
      WHERE m.sender = :id AND r.participant = :who AND r.chat = m.chat
        AND r.sequence = m.sequence AND r.n = m.n
      ORDER BY m.timestamp DESC LIMIT 1`,
@@ -1659,10 +1681,10 @@ function createStore({
     visitorNamed: (participant, name) =>
       (visitorsCalled.all({ name }) as { id: string; name: string }[])
         .flatMap((visitor) => {
-          const heard = heardThemAt.get({ id: visitor.id, who: participant });
-          return heard ? [{ visitor, at: heard.at as number }] : [];
+          const heard = heardThemLast.get({ id: visitor.id, who: participant });
+          return heard ? [{ visitor, n: heard.n as number }] : [];
         })
-        .sort((a, b) => b.at - a.at)[0]?.visitor,
+        .sort((a, b) => b.n - a.n)[0]?.visitor,
     together([one, other], chatId, since) {
       const chat = numberOf(chatId);
       return (
@@ -1752,6 +1774,13 @@ function createStore({
       const row = ((options?.open && openHolding.get({ chat, sequence })) ||
         holding.get({ chat, sequence })) as ChunkRow | undefined;
       return row ? chunkOf(row) : undefined;
+    },
+    chunksOver({ chatId, from, to }) {
+      const chat = numberOf(chatId);
+      if (chat === undefined) return [];
+      return [closedOver, openOver].flatMap((over) =>
+        (over.all({ chat, from, to }) as unknown as ChunkRow[]).map(chunkOf),
+      );
     },
     findChunks: (participant, match, { limit, since, hidden, withoutVector }) =>
       tiered(

@@ -503,20 +503,14 @@ export function rankChunks(
       const lists = nearest.slice(at, (at += pageVectors[p].length));
       if (page.said) {
         const holding = new Map<number, Chunk>();
-        for (const { chatId, from, to } of page.said)
-          for (const sequence of [from, to]) {
-            const chunk = store.chunkHolding(
-              { chatId, sequence },
-              { open: true },
-            );
+        for (const stretch of page.said)
+          for (const chunk of store.chunksOver(stretch))
             if (
-              chunk &&
               chunk.lastAt >= (since ?? -Infinity) &&
               heardLines(chunk).length &&
               !shownMostly(chunk)
             )
               holding.set(chunk.n, chunk);
-          }
         /** By vector and by words: a new world has no vectors yet. */
         const bearing = (chunk: Chunk): number =>
           Math.max(0, standing(chunk)) + (cues.get(chunk.n)?.words ?? 0);
