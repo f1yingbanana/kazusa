@@ -704,6 +704,20 @@ describe("what they know, as they look back", () => {
     expect(memory.life.find("mara-vell", "nothing like it")).toBeUndefined();
   });
 
+  it("has what someone is to them after who they are, as it is written", () => {
+    const is = "A racer in a hat.";
+    const now = "sworn enemy. We race again on Friday.";
+    lookBack({
+      pages: [change({ person: VISITOR, name: VISITOR.name, is, now })],
+    });
+    expect(wikiFor("", [VISITOR]).pages[0]).toMatchObject({
+      is,
+      text: expect.stringMatching(
+        /\): A racer in a hat\. Now: sworn enemy\. We race again on Friday\./,
+      ),
+    });
+  });
+
   it("is what everybody knows of someone they never wrote about", () => {
     const { pages } = wikiFor("", [{ id: "hope-marrow", name: "Hope" }]);
     rmSync(path.join(wiki(), "characters/hope-marrow.md"), { force: true });

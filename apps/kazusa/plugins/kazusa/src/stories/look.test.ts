@@ -139,7 +139,10 @@ function world(config: Partial<LookDeps["config"]> = {}) {
       prompts.push(prompt);
       const reply = replies.shift() ?? "LATELY: none\n===";
       if (reply instanceof Error) throw reply;
-      return reply;
+      // Most tests leave out the line that every whole answer ends with.
+      return /^(?:STORY|PAGE):/m.test(reply) && !/^LATELY:/m.test(reply)
+        ? `${reply}\n===\nLATELY: none`
+        : reply;
     },
     decide: async (_agentId, batch) => {
       batches.push(batch);

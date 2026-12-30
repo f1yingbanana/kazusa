@@ -204,6 +204,7 @@ NOW: my favourite. I want more.`;
         "STORY: K9\nBLOCKS: 4\nTITLE: when I fell\nTOLD: I fell.",
         "STORY: new\nBLOCKS: none\nTITLE: a dream\nTOLD: I flew.",
         "STORY: new\nBLOCKS: 5\nTITLE: nothing\nTOLD:",
+        "LATELY: none",
       ].join("\n\n"),
       count,
     );
@@ -224,6 +225,13 @@ NOW: my favourite. I want more.`;
     expect(() => answerIn("I can't help with that.", count)).toThrow(
       UnreadableAnswer,
     );
+  });
+
+  it("is no use when it was cut off, whatever came before", () => {
+    const page = "PAGE: P1\nNAME: Tobi Lund\nBLOCKS: 2\nIS: a racer. A member";
+    const story = "STORY: new\nBLOCKS: 1\nTITLE: the race\nTOLD: We ran.";
+    for (const cut of [page, `${story}\n===\n${page}`, story])
+      expect(() => answerIn(cut, count)).toThrow(UnreadableAnswer);
   });
 
   it("gives the states that changed, or none that can't be read", () => {

@@ -235,7 +235,7 @@ const said = (text: string): string =>
 const plainly = (title: string): string =>
   bare(title).replace(/^(the) (?:great|grand|epic|legendary)\s+/i, "$1 ");
 
-/** An answer with nothing in it that can be used: a refusal, say. */
+/** An answer that can't be used: a refusal, or half of one. */
 export class UnreadableAnswer extends Error {}
 
 /**
@@ -277,6 +277,10 @@ export function answerIn(
     numbersIn(text, count.blocks).map((block) => block - 1);
   const only = (name: Field): string =>
     parts.findLast((one) => one[name] !== undefined)?.[name] ?? "";
+  // Every answer ends with it, so one without was cut off, and what stands last
+  // in it is a half sentence that would take the place of a whole page.
+  if (!only("LATELY").trim())
+    throw new UnreadableAnswer("The reply stops before its last line.");
   return {
     stories: parts.flatMap((one) => {
       const told = accountOf(one.TOLD ?? "");

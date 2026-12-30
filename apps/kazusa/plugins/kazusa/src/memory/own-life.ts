@@ -283,10 +283,13 @@ export function createOwnLife(deps: {
     if (!page || page.kind === "story" || page.kind === "day") return undefined;
     const section = (wanted: string) =>
       own?.sections.find(({ title }) => title === wanted)?.text ?? "";
+    const now = [own?.relation && `${own.relation}.`, section(LATELY)]
+      .filter(Boolean)
+      .join(" ");
     const standing = [
-      own?.relation && `${own.relation}.`,
       own?.lead,
-      section(LATELY) && `Now: ${section(LATELY)}`,
+      // As they are asked to write it: before the lead it ends up in that.
+      now && `Now: ${now}`,
       own?.openThreads.length && `Open: ${own.openThreads.join("; ")}`,
     ]
       .filter(Boolean)
