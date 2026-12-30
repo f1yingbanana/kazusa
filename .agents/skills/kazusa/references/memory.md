@@ -16,6 +16,99 @@ it (`heard of`, `knows`, `close`), with `everyone` for every character (§3.3).
 Only a group (a page with `group: true`) can know a page. A secret only some
 others know goes in each of their own wikis.
 
+## What long-term memory is for
+
+Every choice below is held against this. When something doesn't work, start
+again here, not from the code.
+
+**A character remembers what mattered to them, tells it as themselves, and is
+changed by it.**
+
+Three questions, in this order. A part that fails one goes, however well it is
+built:
+
+1. **Is it how a person does it?** People keep the few moments that stood out
+   and lose the steps between. They tell a thing again as it now looks to them.
+   They see someone differently after something happened between them. Now and
+   then something teaches them, not every evening.
+2. **Is it fun for the player?** They bring up the day you did something to
+   them, hold it against you, owe you for it, and tell it well.
+3. **Does it fit what we have?** The fewest parts and the fewest questions to a
+   model that do the job.
+
+What it has to do, and how we tell:
+
+| It has to                                    | We look at                                                               |
+| -------------------------------------------- | ------------------------------------------------------------------------ |
+| Keep the biggest moments                     | someone who read only the chats lists them; how many are there, told     |
+| Be true                                      | claims checked against the chats; nobody takes another's words as theirs |
+| Sound like them                              | who wrote it can be told without the name                                |
+| Tell each thing once                         | no story twice, no summary pasted on other pages                         |
+| Change how they see people, and what they do | only when something happened, never by the day                           |
+| Work for everyone                            | the busiest, the quietest and those who never sleep                      |
+| Survive a restart                            | nothing is only in memory                                                |
+
+Rules for its parts:
+
+- **It never waits for sleep.** Some characters don't.
+- **One place for each thing.** What was said is in the message store, what they
+  remember is in their wiki. Neither is copied: a page points to its lines.
+- **One look back is one thought.** Stories, people and lessons come from the
+  same answer, by someone who knows who they are and has the real lines in front
+  of them. A summary of a summary is where mistakes grew.
+- **The model tells, the decision model judges, code counts.** Nobody is asked
+  how long something will be remembered.
+- **Left out on purpose:** goals (they changed on 11 of 1,204 nights) and dreams
+  (written on 96% of nights, told in about 1 of 18,000 messages).
+
+### The design these goals lead to (tried in a lab, not built)
+
+What §7.8 describes is what the code does now. Held against the goals it falls
+short: it knows a character by name only, makes people's pages and lessons from
+notes instead of from what was said, keeps a copy of the chats, and asks up to
+five kinds of question. This is to take its place:
+
+1. **When.** Enough was said around someone since they last looked back, or a
+   day has passed. All that is kept for this is how far each has read.
+2. **One answer.** The chat model gets who they are, what they remember of the
+   last days, how things stand with the people here, and the lines themselves
+   from the message store. It answers as them: the one or two stories worth
+   keeping, each told whole in a paragraph or two; for whom it changed
+   something, how things are between them now; and what they will do
+   differently, if anything. A story that goes on is told again as a whole, not
+   added to.
+3. **One judgment.** The decision model answers the same plain questions about
+   each story, and code makes its strength of them.
+4. **Pages.** Each story is a page of their wiki with its strength and its
+   lines. How things are goes on the person's page, in place of what was there.
+   Strong stories come to mind; weak ones only when asked for.
+
+No notes, no database of its own, no writing step, no people step, no end of
+day. Code checks that a person it names was really there.
+
+**What it showed** (8 characters from the busiest to a quiet one, the same two
+saved days, Gemma 4 31B; readers who weren't told which was which listed the
+biggest moments from the chats first):
+
+|                             | The old nights | §7.8     | This     |
+| --------------------------- | -------------- | -------- | -------- |
+| Biggest moments told, of 60 | 4              | 14       | 45       |
+| Only mentioned              | 16             | 30       | 7        |
+| Claims that were wrong      | 9 of 84        | 19 of 89 | 16 of 97 |
+| Human, 1 to 5               | 2.4            | 2.1      | 3.9      |
+| Their own voice, 1 to 5     | 2.8            | 3.0      | 4.5      |
+| Fun for the player, 1 to 5  | 2.1            | 2.8      | 4.5      |
+| Questions to a model        | not measured   | 170      | 92       |
+
+Five characters it was not tried on before, most of them quiet, each got three
+to twelve stories in their own voice; nobody has judged those.
+
+**Not good enough yet:** the busiest still tell one event in two stories, and a
+second wording didn't mend it; about one claim in six is wrong, mostly small
+things, such as who gave them what; promises are kept for some and lost for
+others; titles still like "the great". Not tried: weeks of it, states, a restart
+in the middle, and whether a character does anything differently for it.
+
 ## 0. Principles applied
 
 - **One memory: the wiki.** A character's memory is their personal wiki plus
