@@ -6,6 +6,7 @@ import { notesOf, openNotesStore } from "./taskman/notes.ts";
 import { resolveStateDir } from "./state-dir.ts";
 import { inBackground, rememberRegistration } from "./background.ts";
 import { currentConfig } from "./current-config.ts";
+import { registerSharp } from "./sharp.ts";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { forgetSessions } from "./ledger.ts";
@@ -113,6 +114,7 @@ export default definePluginEntry({
   description: "Core simulation plugin for Kazusa roleplay agents",
   register(api: OpenClawPluginApi): void {
     rememberRegistration(api);
+    registerSharp(api);
     beginGatewayLifetime();
     // A stop through the host's stdin lifeline sends no process signal; this
     // is how anything waiting on a paused clock hears of it.
