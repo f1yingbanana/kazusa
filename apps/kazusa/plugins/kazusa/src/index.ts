@@ -85,6 +85,7 @@ import { registerMachine } from "./machine/register.ts";
 import { registerMilestones } from "./milestones/milestones.ts";
 import { registerBridges } from "./bridges/register.ts";
 import {
+  changeCast,
   registerCharactersHttp,
   resolveCharacterStatus,
 } from "./characters/http.ts";
@@ -335,7 +336,11 @@ export default definePluginEntry({
       location,
       times: scene.times,
       players,
-      moved: (id) => taskman.setPlayed(id, undefined),
+      // Their play may have ended meanwhile, and what they did with it.
+      moved: (id) =>
+        changeCast(async () => {
+          if (await stage.isPlayed(id)) await taskman.setPlayed(id, undefined);
+        }),
     });
     const perceptionRef: {
       current?: Pick<ReturnType<typeof registerPerception>, "runInput">;
