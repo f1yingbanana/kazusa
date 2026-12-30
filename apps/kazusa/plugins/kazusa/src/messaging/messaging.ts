@@ -1618,6 +1618,14 @@ export class Messaging {
     return this.deps.store.lastName(id);
   }
 
+  /** The visitor a character means by a name or id, if one wrote to them. */
+  visitorNamed(
+    agentId: string,
+    name: string,
+  ): { readonly id: string; readonly name: string } | undefined {
+    return this.deps.store.visitorNamed(agentId, name);
+  }
+
   /**
    * Where someone stands, required for anything said aloud. On the way, only to
    * themselves (`alone`): said on the trip, where nobody else is.

@@ -109,6 +109,19 @@ const newestRows = (deliveries: readonly MessageDelivery[], limit: number) =>
     .map((row) => row.payload.messageId);
 
 describe("message database", () => {
+  it("reads on from a sequence, whoever heard it", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    for (const said of [
+      message(3, "bob", "group:b", ["bob"]),
+      message(1, "alice", "direct:a", ["alice", "bob"]),
+      message(2, "carol", "group:b", ["carol"]),
+    ])
+      await store.register(said.id, said);
+    expect(store.since(0, 2).map(({ id }) => id)).toEqual(["m1", "m2"]);
+    expect(store.since(2, 2).map(({ id }) => id)).toEqual(["m3"]);
+    expect(store.since(3, 2)).toEqual([]);
+  });
+
   it("takes typos against words as spelled, not stemmed", async () => {
     const store = openMessageDatabase({ path: ":memory:" });
     const said = message(1, "alice", "direct:a", ["alice", "bob"]);
@@ -424,6 +437,41 @@ describe("message database", () => {
     expect(store.companyOf("nobody")).toEqual([]);
     expect(store.lastName("alice")).toBe("ALICE");
     expect(store.lastName("nobody")).toBeUndefined();
+  });
+
+  it("finds the visitor someone means, by the name they go by now", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    const lines: [string, string, string[]][] = [
+      ["guest:1", "Ann", ["alice"]],
+      ["guest:2", "Ann", ["bob"]],
+      ["guest:4", "Dee", ["alice"]],
+      ["guest:5", "Dee", ["alice", "bob"]],
+      ["guest:4", "Dee", ["bob"]],
+      ["guest:3", "Old Name", ["alice"]],
+      ["guest:3", "New Name", ["alice"]],
+      ["carol", "Carol", ["alice"]],
+      // Calls themself what another's id is.
+      ["guest:6", "guest:1", ["alice"]],
+    ];
+    for (const [index, [sender, senderName, heard]] of lines.entries()) {
+      const said = message(index + 1, sender, "group:a", heard, index + 1);
+      await store.register(said.id, { ...said, senderName });
+    }
+    // Two go by one name: whoever wrote to them.
+    expect(store.visitorNamed("alice", "ann")).toEqual({
+      id: "guest:1",
+      name: "Ann",
+    });
+    expect(store.visitorNamed("bob", "Ann")?.id).toBe("guest:2");
+    // And to them last, whoever else they write to since.
+    expect(store.visitorNamed("alice", "Dee")?.id).toBe("guest:5");
+    expect(store.visitorNamed("bob", "Dee")?.id).toBe("guest:4");
+    expect(store.visitorNamed("alice", "New Name")?.id).toBe("guest:3");
+    expect(store.visitorNamed("alice", "guest:3")?.name).toBe("New Name");
+    expect(store.visitorNamed("alice", "guest:1")?.id).toBe("guest:1");
+    expect(store.visitorNamed("alice", "Old Name")).toBeUndefined();
+    expect(store.visitorNamed("bob", "New Name")).toBeUndefined();
+    expect(store.visitorNamed("alice", "Carol")).toBeUndefined();
   });
 
   it("refuses a write once its owner is no longer current", async () => {
