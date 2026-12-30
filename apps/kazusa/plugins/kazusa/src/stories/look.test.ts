@@ -834,9 +834,9 @@ it("waits for a decision model it can't reach, not for one that can't answer", a
     askDecision(() => Promise.resolve(outcome as never))("mara", batch, "1");
   const answers = { body_a: { type: "score", score: 1, probabilities: [] } };
   expect(await ask({ status: "ok", result: { answers } })).toBe(answers);
-  expect(
-    await ask({ status: "unavailable", reason: "invalid-response" }),
-  ).toBeUndefined();
+  // Without a key for one, the host says so each time.
+  for (const reason of ["invalid-response", "credentials-unavailable"])
+    expect(await ask({ status: "unavailable", reason })).toBeUndefined();
   await expect(
     ask({ status: "unavailable", reason: "transport" }),
   ).rejects.toThrow("transport");

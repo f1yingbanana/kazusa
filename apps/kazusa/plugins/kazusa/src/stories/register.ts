@@ -104,6 +104,15 @@ export async function askModel(
   return text;
 }
 
+/** Why asking again won't help: there is no such model, or it can't say. */
+const NO_ANSWER: readonly string[] = [
+  "credentials-unavailable",
+  "disabled",
+  "not-configured",
+  "unsupported-input",
+  "invalid-response",
+];
+
 /** The decision model on some stories (`LookDeps.decide`). */
 export const askDecision =
   (evaluate: DecisionRuntimeV1["evaluate"] | undefined): LookDeps["decide"] =>
@@ -119,8 +128,7 @@ export const askDecision =
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
     if (outcome.status === "ok") return outcome.result.answers;
-    if (["unsupported-input", "invalid-response"].includes(outcome.reason))
-      return undefined;
+    if (NO_ANSWER.includes(outcome.reason)) return undefined;
     throw new Error(`The decision model gave no answer: ${outcome.reason}`);
   };
 
