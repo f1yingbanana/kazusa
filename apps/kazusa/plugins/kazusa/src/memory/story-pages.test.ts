@@ -533,6 +533,7 @@ describe("someone's page", () => {
         change({
           person: TOBIN,
           name: TOBIN.name,
+          whole: true,
           // What anyone can look up stays the world's to say.
           is: "A man on the pier.",
           now,
@@ -615,7 +616,7 @@ describe("a thing's page", () => {
     cola({ id: "fizzy_cola", each: [["Cherry Cola", "red, and flat"]] });
     const text = read("concepts/fizzy_cola.md");
     expect(text).toContain(
-      "## The ones I know\n\n- plum cola: blue\n- cherry cola: red, and flat\n",
+      "## The ones I know\n\n- cherry cola: red, and flat\n- plum cola: blue\n",
     );
     expect(parsePage(text, "concepts/x.md")).toMatchObject({
       kind: "concept",
@@ -628,6 +629,26 @@ describe("a thing's page", () => {
     const { onYourMind } = await memory.prefetch(said("A plum cola, please."));
     expect(onYourMind).toContain("A sweet black drink.");
     expect(onYourMind).toContain("Lately: favourite. I want more.");
+  });
+
+  it("keeps what they didn't have in front of them, and what people wrote", () => {
+    cola({ is: "A sweet black drink.", each: [["plum cola", "blue"]] });
+    const file = path.join(wiki(), "concepts/fizzy_cola.md");
+    writeFileSync(
+      file,
+      `${readFileSync(file, "utf8").replace("- plum cola: blue", "- plum cola: blue\n  - ask Hope\n\nBest cold.")}\n## Open threads\n\n- Buy more.\n`,
+    );
+    const more = { id: "fizzy_cola", is: "Fizz.", now: "All right." };
+    cola({ ...more, whole: false, each: [["lime cola", "green"]] });
+    const text = () => read("concepts/fizzy_cola.md");
+    expect(text()).toMatch(
+      /A sweet black drink[^]*plum cola: blue\n {2}- ask Hope\n+Best cold\.\n- lime cola: green\n/,
+    );
+    expect(text()).toContain("Buy more.");
+    expect(text()).toContain("All right.");
+    cola({ ...more, whole: true });
+    expect(text()).toContain("Fizz.");
+    expect(text()).not.toMatch(/sweet black|Buy more/);
   });
 
   it("of the world only says what it is to them", () => {

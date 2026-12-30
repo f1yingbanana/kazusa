@@ -898,7 +898,9 @@ answers, stories are kept without one.
 - **A thing, place or idea**: one page for the whole kind, `## Lately`, and
   under `## The ones I know` a line for each single one, which stay. Their names
   become `aliases`, so any of them brings the page to mind. What everybody can
-  look up keeps its facts: only `## Lately` is theirs.
+  look up keeps its facts: only `## Lately` is theirs. What a page says someone
+  or something is, and what is open, is replaced only if all of that was in
+  front of them.
 - **What they learned**: `## What I learned` on the page of whom or what the
   lesson names, or in `MEMORY.md`, with a link to the story that taught it. A
   page keeps its last six (`memory/lessons.ts`).
@@ -914,14 +916,16 @@ what they took in themselves comes back, and a chat deleted since brings
 nothing. In passing a story comes without them, since that costs prompt.
 
 **A restart loses nothing**, and nothing is copied for it. All that is kept is
-how far each character has looked back (keyed store `looked-back`), and the
-lines after it are read again from the message store. A look writes its pages
-and then moves the mark; stopped in between, the stories themselves say how far
-it came. An answer that couldn't be judged yet is held, so it isn't paid for
-twice unless the Gateway stops too. One that can't be read halves what is asked
-about next time, and the last 2,000 characters are let go. Whatever failed is
-tried later, less and less often, and other characters aren't held up. The first
-pass begins at the present, and so does one more than 48 sim hours behind.
+how far each character has looked back (keyed store `looked-back`, with how far
+everyone has, and when that was, under `*`), and the lines after it are read
+again from the message store. A look writes its pages and then moves the mark;
+stopped in between, the stories themselves say how far it came. An answer that
+couldn't be judged yet is held, so it isn't paid for twice unless the Gateway
+stops too. One that can't be read halves what is asked about next time, and the
+last 2,000 characters are let go. Whatever failed is tried later, less and less
+often, and other characters aren't held up. What someone still could not look
+back on after 48 sim hours is let go. The first pass begins at the present, and
+so does one after more than 48 sim hours without any.
 
 **Their first look** changes pages their author wrote, so before the first write
 `MEMORY.md` and `wiki/` are copied to `.start/` ([worlds](worlds.md)).

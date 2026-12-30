@@ -43,6 +43,7 @@ const entry = (more: Partial<WikiEntry> & { readonly name: string }) => ({
   person: false,
   known: false,
   is: "",
+  whole: true,
   each: [],
   text: `${more.name} (yours): what I know.`,
   ...more,
@@ -268,12 +269,13 @@ describe("what they heard", () => {
   });
 
   it("begins at the present, also after days switched off", async () => {
-    const { say, pass, waiting } = world();
+    const { say, pass, waiting, restarted } = world();
     await say("mara", "Long ago.");
-    await pass(72 * HOUR);
+    const again = restarted();
+    await pass(72 * HOUR, again);
     await say("mara", "Now.");
-    await pass();
-    expect(waiting()).toEqual(["ME: Now."]);
+    await pass(2 * HOUR, again);
+    expect(waiting(again)).toEqual(["ME: Now."]);
   });
 
   it("is read again after a restart, as far as nobody looked back on it", async () => {
@@ -292,6 +294,24 @@ describe("what they heard", () => {
       "Mara Vell: Two.",
     ]);
   });
+});
+
+it("lets go of what one can't look back on, and nobody else's", async () => {
+  const { deps, cast, say, pass, waiting, restarted } = world();
+  cast.add("tobi");
+  await say("mara", "Stuck.");
+  await pass();
+  await lookBack(deps, "tobi");
+  await pass(30 * HOUR);
+  await say("tobi", "Hello?");
+  await pass(30 * HOUR);
+  await say("tobi", "Anyone?");
+  await pass();
+  // Hers is days old, and a restart still brings back what others heard.
+  const again = restarted();
+  await pass(0, again);
+  expect(waiting(again)).toEqual(["Tobi Lund: Hello?", "Tobi Lund: Anyone?"]);
+  expect(waiting(again, "tobi")).toEqual(["ME: Hello?", "ME: Anyone?"]);
 });
 
 describe("looking back", () => {
@@ -363,6 +383,7 @@ describe("looking back", () => {
           {
             person: { id: "tobi", name: "Tobi Lund" },
             name: "Tobi Lund",
+            whole: true,
             is: "",
             now: "rival. He has my hat.",
             thinks: "I am slow.",
@@ -557,6 +578,21 @@ describe("what an answer says that can't be so", () => {
   });
 });
 
+it("says which pages were not in front of them, and never writes their own", async () => {
+  const { deps, say, pass, replies, wiki, kept } = world();
+  wiki.push(entry({ name: "gravy", id: "gravy", whole: false }));
+  await say("mara", "Gravy!");
+  await pass();
+  replies.push(
+    [page("gravy", "IS: Brown.", "P2"), page("Mara Vell", "IS: Me.")].join(
+      "\n",
+    ),
+  );
+  await lookBack(deps, "mara");
+  expect(kept[0].pages).toMatchObject([{ id: "gravy", whole: false }]);
+  expect(kept[0].pages).toHaveLength(1);
+});
+
 describe("a look that is cut off", () => {
   const raced = async () => {
     const made = world();
@@ -671,6 +707,29 @@ it("moves the world's states once, toward those who were there by any name", asy
   ]);
   expect(kept).toHaveLength(1);
   expect(due(deps)).toEqual([]);
+});
+
+it("moves a character's states, not those of a visitor by their name", async () => {
+  const applied: unknown[] = [];
+  const { deps, say, pass, replies } = world();
+  const states: LookDeps["states"] = {
+    text: async () => "trust: 5",
+    apply: async (_agentId, _people, change) => {
+      applied.push(change);
+      return {} as never;
+    },
+  };
+  await say("mara", "Hey.");
+  await say("guest:1", "Ho.", { name: "Tobi Lund" });
+  await say("tobi", "Ho.");
+  await pass();
+  replies.push(
+    'STATES: {"toward": {"Tobi Lund": {"trust": 3}}}\nLATELY: Fine.',
+  );
+  await lookBack({ ...deps, states }, "mara");
+  expect(applied).toEqual([
+    { toward: { tobi: { trust: 3 }, "user:tobi": { trust: 3 } } },
+  ]);
 });
 
 it("tries again later what failed, and goes on with the rest", async () => {

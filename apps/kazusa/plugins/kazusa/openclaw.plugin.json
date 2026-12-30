@@ -649,6 +649,7 @@
           "lookAfterHours": {
             "type": "number",
             "exclusiveMinimum": 0,
+            "maximum": 48,
             "default": 24,
             "description": "Sim hours after which they look back anyway, if there is anything new."
           }

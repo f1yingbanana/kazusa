@@ -16,6 +16,8 @@ import type { Line } from "./stories.ts";
 /** How far someone has looked back, by acceptance sequence. */
 export interface Mark {
   readonly through: number;
+  /** For everyone's: when the last pass was (sim). */
+  readonly at?: number;
 }
 /** The mark that nobody has anything waiting before. */
 const EVERYONE = "*";
@@ -54,7 +56,10 @@ export interface ListenDeps {
 const BATCH = 200;
 /** What was said this recently (sim) may not have been read yet. */
 const SETTLE_MS = 10 * 60_000;
-/** Further behind than this (sim), this was off for days: begin again. */
+/**
+ * With this switched off for longer (sim), begin again; and what someone still
+ * couldn't look back on after it is let go, or it would wait forever.
+ */
 const STALE_MS = 48 * 3_600_000;
 /** A line's words at most: enough to follow, and nobody fills a look alone. */
 const LINE_CHARS = 220;
@@ -127,26 +132,23 @@ function linesOf(
  */
 export async function listen(deps: ListenDeps): Promise<void> {
   const { heard, marks, messages } = deps;
-  const begin = async (): Promise<void> => {
-    heard.read = messages.lastSequence();
-    await marks.register(EVERYONE, { through: heard.read });
-  };
+  const now = deps.now();
   if (heard.read === undefined) {
     const kept = await marks.entries();
     // Another registration of the plugin may have been first.
     if (heard.read !== undefined) return;
     for (const { key, value } of kept) heard.marks.set(key, value.through);
-    heard.read = heard.marks.get(EVERYONE);
-    if (heard.read === undefined) return begin();
+    const everyone = kept.find(({ key }) => key === EVERYONE)?.value;
+    heard.read =
+      everyone && (everyone.at ?? now) >= now - STALE_MS
+        ? everyone.through
+        : messages.lastSequence();
   }
   const characters = deps.characters();
   for (const id of heard.waiting.keys())
     if (!characters.has(id)) heard.waiting.delete(id);
-  const now = deps.now();
-  const batch = messages.since(heard.read, BATCH);
-  if ((batch[0]?.timestamp ?? now) < now - STALE_MS) return begin();
-  for (const message of batch) {
-    if (message.timestamp > now - SETTLE_MS) return;
+  for (const message of messages.since(heard.read, BATCH)) {
+    if (message.timestamp > now - SETTLE_MS) break;
     heard.read = message.sequence;
     const listeners = [
       ...new Set([message.sender, ...message.audience]),
@@ -157,9 +159,16 @@ export async function listen(deps: ListenDeps): Promise<void> {
     for (const { agentId, line } of linesOf(deps, message, listeners)) {
       const lines = heard.waiting.get(agentId) ?? [];
       lines.push(line);
+      while (lines[0].at < line.at - STALE_MS) lines.shift();
       heard.waiting.set(agentId, lines);
     }
   }
+  // Where reading begins after a restart: before the oldest line that waits.
+  const through = Math.min(
+    heard.read,
+    ...[...heard.waiting.values()].map(([line]) => line.sequence - 1),
+  );
+  await marks.register(EVERYONE, { through, at: now });
 }
 
 /** They looked back on all that was said until here. */
@@ -175,11 +184,4 @@ export async function lookedThrough(
   if (left.length) heard.waiting.set(agentId, left);
   else heard.waiting.delete(agentId);
   await marks.register(agentId, { through });
-  // Where reading begins after a restart: before the oldest line that waits.
-  const oldest = Math.min(
-    ...[...heard.waiting.values()].map(([line]) => line.sequence - 1),
-    heard.read ?? Infinity,
-  );
-  if (Number.isFinite(oldest))
-    await marks.register(EVERYONE, { through: oldest });
 }

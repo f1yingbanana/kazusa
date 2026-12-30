@@ -13,6 +13,6 @@ export const STORIES_CONFIG = z.strictObject({
   /** But not again before their oldest new line is this old (sim hours). */
   restHours: z.number().nonnegative().default(3),
   /** And at least this often (sim hours), when there is anything new. */
-  lookAfterHours: z.number().positive().default(24),
+  lookAfterHours: z.number().positive().max(48).default(24),
 });
 export type StoriesConfig = z.infer<typeof STORIES_CONFIG>;

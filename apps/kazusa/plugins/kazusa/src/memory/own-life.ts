@@ -105,6 +105,8 @@ export interface WikiEntry {
   readonly known: boolean;
   /** What their own page says it is. */
   readonly is: string;
+  /** `text` has all that a look back may put something else in place of. */
+  readonly whole: boolean;
   /** The single ones of its kind on their page. */
   readonly each: readonly (readonly [name: string, text: string])[];
   readonly text: string;
@@ -117,6 +119,11 @@ export interface PageChange {
   /** Whom it is about, if someone. */
   readonly person?: Speaker;
   readonly name: string;
+  /**
+   * They had all of their page in front of them. If not, what it is stays as it
+   * says, and so does what is open: nobody can keep what they didn't see.
+   */
+  readonly whole?: boolean;
   /** What it is; the world's own page keeps saying that itself. */
   readonly is: string;
   /** What they or it are to them now. */
@@ -146,7 +153,7 @@ export interface StoryPart {
 /** Characters of who they are that a look back is shown. */
 const CARD_CHARS = 6_000;
 /** Of what is said on one page, and of a world page's summary. */
-const VIEW_CHARS = 700;
+const VIEW_CHARS = 900;
 const SUMMARY_CHARS = 150;
 /** Single ones of a kind shown, the last to be written down. */
 const ONES_SHOWN = 12;
@@ -191,21 +198,22 @@ function withEach(
   more: PageChange["each"],
 ) {
   if (!more.length) return raw;
-  const all = new Map(eachOn(page).map((one) => [key(one[0]), one]));
+  // Whatever else is written there by hand stays as it is.
+  const lines = sectionOf(raw, ONES).trim().split("\n").filter(Boolean);
   for (const [name, text] of more) {
-    const known = all.get(key(name))?.[0] ?? name;
-    // Last again: the latest are shown.
-    all.delete(key(name));
-    all.set(key(name), [known, text]);
+    const at = lines.findIndex(
+      (line) => key(LINE.exec(line)?.[1] ?? "") === key(name),
+    );
+    if (at < 0) lines.push(`- ${name}: ${text}`);
+    else lines[at] = `- ${LINE.exec(lines[at])![1]}: ${text}`;
   }
-  const lines = [...all.values()];
   // By any of their names the page comes to mind.
   const aliases = new Set([
     ...(page?.aliases ?? []),
-    ...lines.map(([name]) => name),
+    ...lines.flatMap((line) => LINE.exec(line)?.[1] ?? []),
   ]);
   return withField(
-    withSection(raw, ONES, lines.map(([a, b]) => `- ${a}: ${b}`).join("\n")),
+    withSection(raw, ONES, lines.join("\n")),
     "aliases",
     JSON.stringify([...aliases]),
   );
@@ -216,7 +224,11 @@ const RELATION = /^([^.:;,—–\n]{2,40})[.:;,—–]\s+([^]+)$/;
 const RELATION_WORDS = 4;
 
 /** The page with how things stand now, in place of what was open before. */
-function withNow(raw: string, now: string, person: boolean): string {
+function withNow(
+  raw: string,
+  now: string,
+  { person, whole }: { readonly person: boolean; readonly whole: boolean },
+): string {
   if (!now) return raw;
   const [, short, rest] = RELATION.exec(now) ?? [];
   const relation =
@@ -224,9 +236,10 @@ function withNow(raw: string, now: string, person: boolean): string {
       ? short
       : undefined;
   const next = withSection(raw, LATELY, relation ? rest : now);
-  const settled = /^## Open threads[ \t]*$/im.test(next)
-    ? withSection(next, "Open threads", "")
-    : next;
+  const settled =
+    whole && /^## Open threads[ \t]*$/im.test(next)
+      ? withSection(next, "Open threads", "")
+      : next;
   return relation
     ? withField(settled, "relation", JSON.stringify(relation))
     : settled;
@@ -262,18 +275,24 @@ export function createOwnLife(deps: {
     agentId: string,
     id: string,
     personId?: string,
+    personal = index.personal(agentId),
   ): WikiEntry | undefined => {
     const canon = index.world().pages.get(id);
-    const own = index.personal(agentId).get(id);
+    const own = personal.get(id);
     const page = canon ?? own;
     if (!page || page.kind === "story" || page.kind === "day") return undefined;
     const section = (wanted: string) =>
       own?.sections.find(({ title }) => title === wanted)?.text ?? "";
-    const view = [
+    const standing = [
       own?.relation && `${own.relation}.`,
       own?.lead,
       section(LATELY) && `Now: ${section(LATELY)}`,
       own?.openThreads.length && `Open: ${own.openThreads.join("; ")}`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const view = [
+      standing,
       own?.theyThinkOfMe && `What they think of you: ${own.theyThinkOfMe}`,
       ...lessonsIn(section(LEARNED)).map(({ text }) => `Learned: ${text}`),
       ...[...(own?.notes ?? [])]
@@ -298,6 +317,7 @@ export function createOwnLife(deps: {
         : {}),
       known: canon !== undefined,
       is: plain(own?.lead ?? ""),
+      whole: plain(standing).length <= VIEW_CHARS,
       each,
       text: [
         `${page.name}${personId && isGuest(personId) ? " (visitor)" : ""} (${canon ? "known" : "yours"}): ${[
@@ -383,6 +403,7 @@ export function createOwnLife(deps: {
       now,
       thinks,
       each,
+      whole = false,
       said,
     }: PageChange & {
       readonly said: readonly Said[];
@@ -406,8 +427,8 @@ export function createOwnLife(deps: {
             person && isGuest(person.id) ? person.id : undefined,
           );
         // What everybody can look up is on the world's page.
-        if (is && !world) next = withLead(next, is);
-        next = withNow(next, now, person !== undefined);
+        if (is && !world && (whole || !page?.lead)) next = withLead(next, is);
+        next = withNow(next, now, { person: person !== undefined, whole });
         if (thinks) next = withSection(next, "What they think of me", thinks);
         return withSaid(world ? next : withEach(next, page, each), said);
       },
@@ -525,12 +546,13 @@ export function createOwnLife(deps: {
     toldThrough: (agentId) => Math.max(0, ...storyPages(agentId).map(lastSaid)),
     wiki: (agentId, people, words) => {
       const world = index.world();
+      const personal = index.personal(agentId);
       const { candidates } = sightOf(index, { agentId, now: deps.now() });
       const met = people
         .filter(({ id }) => !isUser(id))
         .map((person) => ({
           person,
-          entry: entryOf(agentId, pageIdOf(person.id), person.id),
+          entry: entryOf(agentId, pageIdOf(person.id), person.id, personal),
         }));
       const runs = runsOf(words);
       const cameUp = (page: Page): number =>
@@ -539,7 +561,7 @@ export function createOwnLife(deps: {
           0,
         );
       const known = [...candidates.values()]
-        .filter(({ id, kind }) => kind === "concept" && world.pages.has(id))
+        .filter(({ id }) => world.pages.get(id)?.kind === "concept")
         .map((page) => ({ page, times: cameUp(page) }))
         .filter(({ times }) => times)
         .sort((a, b) => b.times - a.times)
@@ -567,7 +589,7 @@ export function createOwnLife(deps: {
         pages: [
           ...met.flatMap(({ entry }) => entry ?? []),
           ...[...known.map(({ page }) => page.id), ...things].flatMap(
-            (id) => entryOf(agentId, id) ?? [],
+            (id) => entryOf(agentId, id, undefined, personal) ?? [],
           ),
         ],
         unknown: met.flatMap(({ person, entry }) => (entry ? [] : person)),

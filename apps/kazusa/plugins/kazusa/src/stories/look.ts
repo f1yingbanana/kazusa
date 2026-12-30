@@ -174,21 +174,25 @@ const stateIds = (people: readonly Speaker[]): string[] =>
 /** What the answer changes of the states, by the ids they are kept under. */
 function statesOf(answer: unknown, people: readonly Speaker[]): unknown {
   const { own, toward } = answer as Partial<Record<"own" | "toward", object>>;
+  // Shown as "Mara Vell `mara`": either says whom it is about, the id better.
+  // By a name a character and a visitor share, it is the character.
+  const isId = (who: string) => (one: Speaker) =>
+    stateIds([one]).some((id) => who === id || who.includes(`\`${id}\``));
+  const meant = (who: string): Speaker | undefined => {
+    const named = people.filter(({ name }) => name === who);
+    return (
+      people.find(isId(who)) ??
+      named.find(({ id }) => !isGuest(id)) ??
+      (named.length === 1 ? named[0] : undefined)
+    );
+  };
   return {
     own,
-    // Shown as "Mara Vell `mara`": either names them, or both.
     toward: Object.fromEntries(
-      Object.entries(toward ?? {}).flatMap(([who, values]) =>
-        people
-          .filter(
-            (one) =>
-              who === one.name ||
-              stateIds([one]).some(
-                (id) => who === id || who.includes(`\`${id}\``),
-              ),
-          )
-          .flatMap((one) => stateIds([one]).map((id) => [id, values])),
-      ),
+      Object.entries(toward ?? {}).flatMap(([who, values]) => {
+        const one = meant(who);
+        return one ? stateIds([one]).map((id) => [id, values]) : [];
+      }),
     ),
   };
 }
@@ -273,7 +277,7 @@ interface Turned {
  * have come up by its name, or the model made it up.
  */
 function pagesIn(
-  { life, namesOf }: LookDeps,
+  { life, nameOf, namesOf }: LookDeps,
   agentId: string,
   { blocks, shown, answer }: Asked,
 ): Turned[] {
@@ -289,7 +293,12 @@ function pagesIn(
   const everyone = castOf(blocks).sort(
     (a, b) => Number(isGuest(a.id)) - Number(isGuest(b.id)),
   );
+  const me = { id: agentId, name: nameOf(agentId) };
+  /** Whether all of their page on it was in front of them. */
+  const isWhole = (id: string): boolean =>
+    shown.pages.some((one) => one.whole && (one.personId ?? one.id) === id);
   return answer.pages.flatMap((page) => {
+    if (isCalled(me, page.name)) return [];
     const where = page.blocks.map((i) => blocks[i]);
     const here = castOf(where);
     const named = page.name ? life.find(agentId, page.name) : undefined;
@@ -309,7 +318,15 @@ function pagesIn(
       const met = here.find((one) => one.id === id);
       if (!met) return [];
       return {
-        change: { person: met, name: met.name, is, now, thinks, each: [] },
+        change: {
+          person: met,
+          name: met.name,
+          whole: isWhole(met.id),
+          is,
+          now,
+          thinks,
+          each: [],
+        },
         blocks: where,
       };
     }
@@ -319,7 +336,13 @@ function pagesIn(
     const name = entry?.name ?? page.name;
     if (!entry && !each.length && !wasNamed(name, words)) return [];
     return {
-      change: { ...(entry ? { id: entry.id } : {}), name, is, now, each },
+      change: {
+        ...(entry ? { id: entry.id, whole: isWhole(entry.id) } : {}),
+        name,
+        is,
+        now,
+        each,
+      },
       blocks: where,
     };
   });
@@ -515,7 +538,11 @@ export async function lookBack(
   if (!asked) {
     // Stopped after its pages were written and before that was noted.
     const told = life.toldThrough(agentId);
-    if (told > (heard.marks.get(agentId) ?? 0))
+    // Further than anything said, they are from another world's messages.
+    if (
+      told > (heard.marks.get(agentId) ?? 0) &&
+      told <= deps.messages.lastSequence()
+    )
       await lookedThrough(deps, agentId, told);
     const waiting = heard.waiting.get(agentId) ?? [];
     if (!waiting.length) return;
