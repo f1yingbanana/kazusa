@@ -54,6 +54,12 @@ function FrontPage({ agent }: { agent: string | undefined }) {
   const target = usePageTarget();
   const [, setParams] = useQueryStates(wikiParsers);
   const plain = usePlainText();
+  const fmt = useFormatters();
+  /** The day a page's id begins with; one written by hand may have none. */
+  const dayOf = (id: string): string => {
+    const at = Date.parse(id.slice(0, 10));
+    return Number.isNaN(at) ? "" : fmt.simDate(at);
+  };
   const index = useMemo(() => buildIndex(data?.pages ?? []), [data]);
   const [told, recent] = useMemo(() => {
     const latest = (kind: "story" | "day") =>
@@ -143,7 +149,7 @@ function FrontPage({ agent }: { agent: string | undefined }) {
                   className="group/row flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-start transition-colors hover:bg-ui-tint focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary"
                 >
                   <span className="text-xs font-bold text-ui-soft tabular-nums">
-                    {page.id.slice(0, 10)}
+                    {dayOf(page.id)}
                   </span>
                   {page.kind === "story" ? (
                     <span className="flex min-w-0 flex-1 flex-col text-sm">

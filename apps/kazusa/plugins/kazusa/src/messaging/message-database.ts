@@ -1076,13 +1076,16 @@ function createStore({
        ORDER BY k.last_sequence DESC LIMIT 1`,
     ),
   );
-  // Up to the first that ends at or after `to`: later ones are never read.
+  // The first that ends at or after `to` holds it, and so may the next few, by
+  // the lines they share: later ones are never read.
   const closedOver = db.prepare(
     `SELECT ${CHUNK} FROM chunks k JOIN chats c ON c.n = k.chat
      WHERE k.chat = :chat AND k.closed IS NOT NULL
        AND k.last_sequence BETWEEN :from AND ifnull(
-         (SELECT min(last_sequence) FROM chunks
-          WHERE chat = :chat AND closed IS NOT NULL AND last_sequence >= :to),
+         (SELECT max(last_sequence) FROM (
+            SELECT last_sequence FROM chunks
+            WHERE chat = :chat AND closed IS NOT NULL AND last_sequence >= :to
+            ORDER BY last_sequence LIMIT ${CHUNK_OVERLAP + 1})),
          :to)
        AND k.first_sequence <= :to
      ORDER BY k.last_sequence`,

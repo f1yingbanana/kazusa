@@ -477,22 +477,24 @@ function storiesIn(
   // Those they had, then those before it in this answer.
   const spans = shown.stories.map((story) => spansOf(deps, agentId, story));
   const causes: (string | number)[] = shown.stories.map(({ id }) => id);
-  const going = new Set<number>();
+  const before = new Set<number | string>();
   return answer.stories
     .flatMap((story) => {
       const kept =
         story.kept === undefined ? undefined : shown.stories[story.kept];
-      if (kept && going.has(story.kept!)) return [];
-      if (kept) going.add(story.kept!);
       const told = newIn(story.told, kept?.told ?? "");
-      return told ? [{ ...story, told, page: kept }] : [];
+      const same = story.kept ?? told;
+      if (!told || before.has(same)) return [];
+      before.add(same);
+      return [{ ...story, told, page: kept }];
     })
     .slice(0, STORIES)
-    .map(({ title, what, told, learned, page, blocks: where }, n) => {
+    .map(({ title, what, told, learned, kept, page, blocks: where }, n) => {
       const its = where.map((i) => blocks[i]);
       const here = its.map(spanOf);
       const cause = page ? undefined : cameFrom(here, spans);
-      if (!page) {
+      if (page) spans[kept!] = [...spans[kept!], ...here];
+      else {
         spans.push(here);
         causes.push(n);
       }

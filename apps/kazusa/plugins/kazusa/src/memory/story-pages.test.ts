@@ -288,6 +288,14 @@ describe("a story's page", () => {
     expect(as("Tobin | fan", "Tobin laughed.")).toBe(false);
   });
 
+  it("takes no visitor for a character by a name they share", () => {
+    const cast = [{ id: VISITOR.id, name: "Tobin | fan" }, TOBIN];
+    const told = (text: string) =>
+      read(`stories/${keep({ cast, told: text })}.md`);
+    expect(told("Tobin laughed.")).not.toContain("[[discord-abc123|");
+    expect(told("Tobin | fan laughed.")).toContain("[[discord-abc123|");
+  });
+
   it("links whatever a visitor calls themselves", () => {
     expect(
       withLinks("I beat [x]|Ann today.", [{ id: "a", names: ["[x]|Ann"] }]),
@@ -657,6 +665,25 @@ describe("a thing's page", () => {
     ]);
     expect(text()).toContain("Fizz.");
     expect(text()).not.toMatch(/sweet black|Buy more/);
+  });
+
+  it("tells ones named by an emoji apart, and leaves other lines alone", () => {
+    cola({ each: [["☕", "hot"]] });
+    const file = path.join(wiki(), "concepts/fizzy_cola.md");
+    writeFileSync(
+      file,
+      readFileSync(file, "utf8").replace("- ☕: hot", "Best cold.\n- ☕: hot"),
+    );
+    cola({
+      id: "fizzy_cola",
+      each: [
+        ["🍵", "green"],
+        ["☕", "too hot"],
+      ],
+    });
+    expect(read("concepts/fizzy_cola.md")).toContain(
+      "Best cold.\n- ☕: too hot\n- 🍵: green\n",
+    );
   });
 
   it("of the world only says what it is to them", () => {

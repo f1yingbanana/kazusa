@@ -174,14 +174,20 @@ export function registerStories(
       throw error;
     }
   };
+  const marks = api.runtime.state.openKeyedStore<Mark>({
+    namespace: "looked-back",
+    retention: "retained",
+  });
   const share = hostShare<() => Promise<void>>(PASSES);
   const pass = createPasses(
     {
       ...lived(),
-      marks: api.runtime.state.openKeyedStore<Mark>({
-        namespace: "looked-back",
-        retention: "retained",
-      }),
+      marks: {
+        lookup: (key) => whileStanding(() => marks.lookup(key)),
+        register: (key, value) =>
+          whileStanding(() => marks.register(key, value)),
+        entries: () => whileStanding(() => marks.entries()),
+      },
       messages: openMessageDatabase({
         path: path.join(resolveStateDir(), "kazusa", "messages.sqlite"),
       }),

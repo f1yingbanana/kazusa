@@ -453,7 +453,8 @@ describe("looking back", () => {
         a: { told: expect.stringMatching(/^the theft, all of it\.\n\n/) },
       },
     });
-    expect(chase.cameFrom).toBeUndefined();
+    // It broke out where the theft went on.
+    expect(chase.cameFrom).toBe("page-1");
     expect(tea).not.toHaveProperty("cameFrom");
   });
 
@@ -505,6 +506,46 @@ describe("looking back", () => {
     expect(kept[0].stories.map(({ cameFrom }) => cameFrom)).toEqual([
       undefined,
       0,
+    ]);
+  });
+
+  it("tells each story once, and drops what only repeats the page", async () => {
+    const { deps, say, pass, replies, kept } = world();
+    await say("mara", "I'll steal the old brass bell from the tower tonight.");
+    await pass();
+    const plan = "I told Tobi I would steal the old brass bell tonight.";
+    const as = (told: string, which = "new") =>
+      story("1", "the bell", "", which).replace("the bell, all of it.", told);
+    replies.push([as(plan), as(plan)].join("\n===\n"));
+    await lookBack(deps, "mara");
+    expect(kept[0].stories).toHaveLength(1);
+    await say("mara", "Got it!");
+    await pass();
+    replies.push([as(plan, "K1"), as("Then I had it.", "K1")].join("\n===\n"));
+    await lookBack(deps, "mara");
+    expect(kept[1].stories).toMatchObject([
+      { page: "page-1", told: "Then I had it." },
+    ]);
+  });
+
+  it("links one to the story that went on right before it", async () => {
+    const { deps, say, pass, replies, kept } = world();
+    await say("mara", "I'll steal it.");
+    await pass();
+    replies.push(story("1", "the theft"));
+    await lookBack(deps, "mara");
+    await say("mara", "a".repeat(200));
+    for (let i = 0; i < 8; i += 1) await say("mara", "b".repeat(220));
+    await pass();
+    replies.push(
+      [story("1", "", "", "K1"), story("2", "the chase")]
+        .join("\n===\n")
+        .replace("TOLD: , all of it.", "TOLD: I took it and ran."),
+    );
+    await lookBack(deps, "mara");
+    expect(kept[1].stories).toMatchObject([
+      { page: "page-1" },
+      { title: "the chase", cameFrom: "page-1" },
     ]);
   });
 
