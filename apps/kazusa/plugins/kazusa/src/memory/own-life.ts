@@ -12,6 +12,7 @@ import {
   ONES,
   type Page,
   type PageKind,
+  parsePage,
   plainLinks,
 } from "./page.ts";
 import { mentionsIn, pageNames, sightOf } from "./retrieve.ts";
@@ -192,11 +193,7 @@ const eachOn = (page: Page | undefined): (readonly [string, string])[] =>
     });
 
 /** The page with these single ones too: one told again gives way to that. */
-function withEach(
-  raw: string,
-  page: Page | undefined,
-  more: PageChange["each"],
-) {
+function withEach(raw: string, more: PageChange["each"]) {
   if (!more.length) return raw;
   // Whatever else is written there by hand stays as it is.
   const lines = sectionOf(raw, ONES).trim().split("\n").filter(Boolean);
@@ -209,7 +206,7 @@ function withEach(
   }
   // By any of their names the page comes to mind.
   const aliases = new Set([
-    ...(page?.aliases ?? []),
+    ...parsePage(raw, "concepts/x.md").aliases,
     ...lines.flatMap((line) => LINE.exec(line)?.[1] ?? []),
   ]);
   return withField(
@@ -346,6 +343,11 @@ export function createOwnLife(deps: {
     [...index.personal(agentId).values()].filter(
       ({ kind }) => kind === "story",
     );
+  /** The day of its last part; one written by hand may have none. */
+  const dayOf = ({ seen, date }: Page): string => {
+    const day = seen ?? date;
+    return day ? shortDate(day.slice(0, 10)) : "";
+  };
   const lastSaid = ({ said }: Page): number =>
     Math.max(0, ...said.map(({ to }) => to));
 
@@ -433,7 +435,7 @@ export function createOwnLife(deps: {
         if (is && !world && (whole || !page?.lead)) next = withLead(next, is);
         next = withNow(next, now, { person: person !== undefined, whole });
         if (thinks) next = withSection(next, "What they think of me", thinks);
-        return withSaid(world ? next : withEach(next, page, each), said);
+        return withSaid(world ? next : withEach(next, each), said);
       },
     );
   };
@@ -543,7 +545,7 @@ export function createOwnLife(deps: {
             .filter(({ title }) => title !== LINKED)
             .map(({ text }) => plainLinks(text, nameOf))
             .join("\n\n"),
-          seen: shortDate((page.seen ?? page.date ?? "").slice(0, 10)),
+          seen: dayOf(page),
           said: page.said,
         })),
     toldThrough: (agentId) => Math.max(0, ...storyPages(agentId).map(lastSaid)),
