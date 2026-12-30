@@ -220,6 +220,20 @@ NOW: my favourite. I want more.`;
     ]);
   });
 
+  it("is as good in another language", () => {
+    const answer = answerIn(
+      "STORY: new\nBLOCKS: 1\nTITLE: 灯り\nTOLD: 灯りを取り返した。\nLEARNED: 賭けはしない。\n\nPAGE: P1\nNAME: 杏\nBLOCKS: 1\nIS: —\nNOW: 元気です。\nTHINKS: (none)\n\nLATELY: Хорошо.",
+      count,
+    );
+    expect(answer.lately).toBe("Хорошо.");
+    expect(answer.stories[0].learned).toBe("賭けはしない。");
+    expect(answer.pages[0]).toMatchObject({
+      is: "",
+      now: "元気です。",
+      thinks: "",
+    });
+  });
+
   it("may hold no story, but not nothing", () => {
     expect(answerIn("LATELY: none\n===", count).stories).toEqual([]);
     expect(() => answerIn("I can't help with that.", count)).toThrow(

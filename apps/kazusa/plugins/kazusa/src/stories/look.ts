@@ -230,7 +230,7 @@ async function askThem(
       ? undefined
       : cameFrom(
           [spanOf(blocks[next])],
-          shown.stories.map((story) => spansOf(deps, story)),
+          shown.stories.map((story) => spansOf(deps, agentId, story)),
         );
   const standing = await states?.text(agentId, stateIds(speakers));
   const { card, lately } = life.self(agentId);
@@ -437,7 +437,11 @@ const spanOf = ({ at, until, medium, said }: Block): Span => ({
 });
 
 /** Where and when a story of theirs happened, as far as the chats still say. */
-const spansOf = ({ messages }: LookDeps, { said }: ToldStory): Span[] =>
+const spansOf = (
+  { messages }: LookDeps,
+  agentId: string,
+  { said }: ToldStory,
+): Span[] =>
   said
     .filter(({ chatId }) => mediumOf(chatId) === "in person")
     .flatMap(({ chatId, to }) => {
@@ -445,14 +449,17 @@ const spansOf = ({ messages }: LookDeps, { said }: ToldStory): Span[] =>
         { chatId, sequence: to },
         { open: true },
       );
-      return chunk
-        ? {
-            chatId,
-            medium: "in person" as const,
-            at: chunk.firstAt,
-            until: chunk.lastAt,
-          }
-        : [];
+      if (!chunk) return [];
+      // The talk may have gone on since: it ended with its own last line.
+      const last = messages
+        .chunkLines(agentId, chunk)
+        .findLast(({ sequence }) => sequence <= to);
+      return {
+        chatId,
+        medium: "in person" as const,
+        at: chunk.firstAt,
+        until: last?.timestamp ?? chunk.lastAt,
+      };
     });
 
 const dayOf = (at: number): string => new Date(at).toISOString().slice(0, 10);
@@ -460,6 +467,7 @@ const dayOf = (at: number): string => new Date(at).toISOString().slice(0, 10);
 /** The stories an answer tells, each once, with what is new of it. */
 function storiesIn(
   deps: LookDeps,
+  agentId: string,
   { blocks, shown, answer }: Asked,
 ): (Omit<StoryPart, "strength"> & {
   readonly blocks: readonly Block[];
@@ -467,7 +475,7 @@ function storiesIn(
   readonly all: string;
 })[] {
   // Those they had, then those before it in this answer.
-  const spans = shown.stories.map((story) => spansOf(deps, story));
+  const spans = shown.stories.map((story) => spansOf(deps, agentId, story));
   const causes: (string | number)[] = shown.stories.map(({ id }) => id);
   const going = new Set<number>();
   return answer.stories
@@ -513,7 +521,7 @@ async function keep(
   signal?: AbortSignal,
 ): Promise<void> {
   const { life } = deps;
-  const stories = storiesIn(deps, asked);
+  const stories = storiesIn(deps, agentId, asked);
   const pages = pagesIn(deps, agentId, asked);
   const lines = newLines(deps, agentId, pages);
   let judged: ReturnType<typeof judgedIn> | undefined;

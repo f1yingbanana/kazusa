@@ -1005,10 +1005,12 @@ again from the message store. A look writes its pages and then moves the mark;
 stopped in between, the stories themselves say how far it came. An answer that
 couldn't be judged yet is held, so it isn't paid for twice unless the Gateway
 stops too. One that can't be read halves what is asked about next time, and the
-last 2,000 characters are let go. Whatever failed is tried later, less and less
-often, and other characters aren't held up. What someone still could not look
-back on after 48 sim hours is let go. The first pass begins at the present, and
-so does one after more than 48 sim hours without any.
+last 2,000 characters are let go. A look that failed is tried later, less and
+less often, and other characters aren't held up; once it is judged, a page or a
+state that can't be written is logged and let go, as trying again would write
+the rest twice. What someone still could not look back on after 48 sim hours is
+let go. The first pass begins at the present, and so does one after more than 48
+sim hours without any.
 
 **Their first look** changes pages their author wrote, so before the first write
 `MEMORY.md` and `wiki/` are copied to `.start/` ([worlds](worlds.md)).
