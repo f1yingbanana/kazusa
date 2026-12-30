@@ -467,7 +467,8 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
     );
     for (const id of touched) {
       const page = personal.get(id);
-      if (!page || page.kind === "day") continue;
+      // A story is told by looking back (memory.md §7.8), and no night's to edit.
+      if (!page || page.kind === "day" || page.kind === "story") continue;
       const raw = read(fileOf(agentId, page.kind, id));
       const shown = raw ? `### ${id}\n${raw.trim()}` : undefined;
       if (!shown || shown.length + between > room) continue;

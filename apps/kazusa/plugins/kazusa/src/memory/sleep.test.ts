@@ -192,6 +192,19 @@ describe("going to bed", () => {
     expect(aside).toContain("trust toward tobin-vell");
   });
 
+  it("shows none of their stories among the pages to go over", async () => {
+    const id = "2026-03-09-the-lamp-went-out";
+    mkdirSync(file("wiki/stories"), { recursive: true });
+    writeFileSync(
+      file(`wiki/stories/${id}.md`),
+      "---\nname: The lamp went out\ndate: 2026-03-09\n---\n\nI let the lamp die.\n",
+    );
+    await memory.use(AGENT, [id, "tobin-vell"], NOON);
+    const aside = await start();
+    expect(aside).toContain("### tobin-vell");
+    expect(aside).not.toContain("I let the lamp die.");
+  });
+
   it("ends on the language the world's characters speak, when it picks one", async () => {
     await memory.use(AGENT, ["tobin-vell"], NOON);
     writeFileSync(
