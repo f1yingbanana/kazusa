@@ -235,7 +235,7 @@ export interface WorldOption {
   /** What it brings that acts on its own, as far as is known by now. */
   readonly includes: readonly Included[];
   /** The page that explains what that does, once somebody read it. */
-  readonly explained?: string;
+  readonly explained?: string | null;
   /** The Kazusa it was made with, when it's newer than this one. */
   readonly newerKazusa?: string | null;
   /** Who the console is in its chat: who it wears, or itself. */
@@ -678,14 +678,14 @@ export function createSetup(
     );
     const git = worldGit(dir);
     const commit = git && commitOf(git, PLAY);
-    const explained = commit && explainedAt(git, commit);
     return {
       id,
       downloaded: true,
       title: world.kazusa.title ?? world.displayName ?? world.name,
       description: world.description ?? "",
       includes: includesOf(files.flat(), world),
-      ...(explained ? { explained } : {}),
+      // Null too: what the list said may have been of another version.
+      explained: (commit && explainedAt(git, commit)) || null,
       systemAgent: systemAgent ?? CONSOLE_ID,
       characters,
       groups: fields.map(({ field, groups }) => ({
@@ -787,7 +787,7 @@ export function createSetup(
     const downloaded = await current.done;
     return {
       ...(await worldOption(downloaded?.id ?? id)),
-      // Null too: what the list said may have been of another version.
+      // Null too, for the same reason.
       newerKazusa: downloaded?.newerKazusa ?? null,
       ...(downloaded?.cover ? { cover: downloaded.cover } : {}),
     };

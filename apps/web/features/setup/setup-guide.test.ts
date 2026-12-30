@@ -398,6 +398,38 @@ describe("SetupGuide", () => {
     ).toBe(false);
   });
 
+  it("warns of a version nobody explained, though the list had one that was", async () => {
+    const listed: WorldOption = {
+      ...WORLD_WITH_DEFAULT,
+      id: "Bay",
+      title: "Bay",
+      downloaded: false,
+      includes: ["code"],
+      explained: "https://openrp.example.com/me/bay/code",
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
+        Response.json(
+          init?.method === "POST"
+            ? { ...listed, downloaded: true, explained: null }
+            : { progress: null },
+        ),
+      ),
+    );
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({ worlds: [listed] }),
+      }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: /Bay/ }));
+    await waitFor(() =>
+      expect(screen.getByText(/^Not reviewed by AI\./)).toBeTruthy(),
+    );
+    expect(screen.queryByRole("link", { name: "See what it does" })).toBeNull();
+  });
+
   it("warns of a world with code or skills of its own once it's picked", () => {
     const world = (
       id: string,

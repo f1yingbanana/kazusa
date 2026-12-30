@@ -302,8 +302,9 @@ With `explained`, a registry says that an AI reviewed all of that in this
 version, and tells people what it does. The warning is then a notice that leads
 to that page. Without it, as for every world from a repository's own address,
 the warning says that no AI reviewed it. Any site can be a registry, so only one
-this copy asks is believed. Kazusa keeps the commit and the page in
-`kazusa.installed.explained`, so it holds for that version alone.
+this copy asks is believed. Kazusa keeps the page in
+`kazusa.<commit>.explained`, so it holds for that version alone, and drops it
+once the registry takes it back.
 
 `kazusa.config` is still held to a list: a setting such as
 `memory.embedding.baseUrl` would send players' keys elsewhere, and no warning

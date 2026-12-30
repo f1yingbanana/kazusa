@@ -2494,7 +2494,7 @@ describe("a registry", () => {
       return world.explained;
     };
     expect(explains(other)).toBeUndefined();
-    await expect(prepared(other)).resolves.toBeUndefined();
+    await expect(prepared(other)).resolves.toBeNull();
     vi.stubEnv("KAZUSA_REGISTRIES", seen.origin);
     for (const one of [player, other]) {
       await cloneWorld(one.root, seen.world.page);
@@ -2502,8 +2502,19 @@ describe("a registry", () => {
     }
     await expect(prepared(player)).resolves.toBe(page);
 
-    // It holds for that version alone.
-    await send("Two", null);
+    // Taken back, and said again.
+    seen.world.explained = null;
+    await cloneWorld(player.root, seen.world.page);
+    await expect(prepared(player)).resolves.toBeNull();
+    seen.world.explained = page;
+    await cloneWorld(player.root, seen.world.page);
+
+    // It holds for that version alone, whatever is said of the next.
+    const first = seen.world.commit;
+    await send("Two", page);
+    await cloneWorld(player.root, seen.world.page);
+    expect(explainedAt(worldGit(player.live), first)).toBe(page);
+    await send("Three", null);
     await downloadLiveWorld(player.root, () => {});
     expect(explains(player)).toBeUndefined();
     expect(availableUpdate(player.live)).toMatchObject({
@@ -2511,10 +2522,25 @@ describe("a registry", () => {
       explained: undefined,
     });
     // Explained once it was here.
-    seen.world.explained = page;
-    await checkLiveWorld(player.root);
+    const check = async (explained) => {
+      seen.world.explained = explained;
+      await checkLiveWorld(player.root);
+      return availableUpdate(player.live).explained;
+    };
+    await expect(check(page)).resolves.toBe(page);
+    await expect(check(null)).resolves.toBeUndefined();
+    await expect(check(page)).resolves.toBe(page);
+    await send("Four", page);
+    // A crash left git's config locked. Nobody can check less for it.
+    const lock = path.join(player.live, ".git/config.lock");
+    writeFileSync(lock, "");
+    const hourAgo = Date.now() / 1000 - 3600;
+    utimesSync(lock, hourAgo, hourAgo);
+    await expect(checkLiveWorld(player.root)).resolves.toMatchObject({
+      newer: true,
+    });
+    // One that waits here keeps what was said of it.
     expect(availableUpdate(player.live)).toMatchObject({ explained: page });
-    await send("Three", page);
     await downloadLiveWorld(player.root, () => {});
     expect(availableUpdate(player.live)).toMatchObject({
       commit: seen.world.commit,

@@ -19,7 +19,7 @@ export function WorldWarning({
   own?: {
     readonly title: string;
     readonly trust: string;
-    readonly explained?: string;
+    readonly explained?: string | null;
   } | null;
   /** Links to the newest Kazusa, where the app can't update itself. */
   linked?: boolean;
@@ -46,7 +46,9 @@ export function WorldWarning({
         >
           {own.explained ? (
             t.rich("explained", {
-              link: (text) => <PageLink href={own.explained}>{text}</PageLink>,
+              link: (text) => (
+                <PageLink href={own.explained ?? undefined}>{text}</PageLink>
+              ),
             })
           ) : (
             <span className="text-ui-ink">{own.trust}</span>

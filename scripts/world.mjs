@@ -565,7 +565,7 @@ async function cloneRegistryWorld(bin, world, into, report, signal) {
   mkdirSync(into);
   const git = initWorld(bin, into, world.repository);
   const release = releaseOf(world);
-  if (release.explained) setExplained(git, release.commit, release.explained);
+  setExplained(git, release.commit, release.explained);
   await fetchReleased(
     bin,
     into,
@@ -637,7 +637,7 @@ export async function cloneWorld(root, picked, report, signal) {
       !registered ||
       (entry?.registry === registered.registry && entry.world === registered.id)
     ) {
-      if (registered?.explained)
+      if (registered)
         setExplained(
           repoGit(bin, world),
           registered.commit,
@@ -825,8 +825,12 @@ export async function checkLiveWorld(root) {
   const current = { commit: head, version: versionOf(git) ?? null };
   const release = await newestRelease(root, bin, git, url);
   if (!release) return { checked: true, current, latest: null, newer: false };
-  // It may be here already, from before anybody explained it.
-  if (release.explained) setExplained(git, release.commit, release.explained);
+  try {
+    // It may be here already, from before anybody explained it.
+    setExplained(git, release.commit, release.explained);
+  } catch {
+    // Git's config is locked for now. The next check says it again.
+  }
   // Newer by version when the world stands on one: a release tag moved to
   // another commit (a re-release, a local dry run) is not a new version, and
   // couldn't be fetched over the tag here anyway.
@@ -888,10 +892,10 @@ export async function downloadLiveWorld(root, report) {
   const git = repoGit(bin, world);
   const release = await newestRelease(root, bin, git, url);
   if (!release) throw new Error("The creator hasn't released anything yet.");
-  // First, so nobody is warned of it for a moment once it's here.
-  if (release.explained) setExplained(git, release.commit, release.explained);
-  if (!release.moved && downloaded(git, release)) return;
   clearLocks(world);
+  // First, so nobody is warned of it for a moment once it's here.
+  setExplained(git, release.commit, release.explained);
+  if (!release.moved && downloaded(git, release)) return;
   const tag = `refs/tags/${release.tag}`;
   try {
     if (release.registered) await fetchReleased(bin, world, release, report);
