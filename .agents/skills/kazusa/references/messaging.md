@@ -779,6 +779,11 @@ audiences, ledger copies and notifications are unchanged per bubble.
   steer landed only after the next send (live, 1-11 minutes of typing blind).
   With `atPause`, a line being said aloud is finished first (`yielding`), then
   the send stops.
+- **Everyone gone.** A conversation in person can end while someone is still
+  talking in it: the other turns away, or leaves. `speak` then answers as an
+  interrupted send does, with who went as its own text
+  (`kazusa-results#turned-away`, or the `aloud-gone` ones when they left the
+  place). It is never an error: what was said until then was heard.
 - **On screen.** A text arriving in the chat a send is typing into uses a
   shorter burst window (2.5 s, or 5 s while the peer is still typing) and is
   judged by Jev with `currentSpeech` (`medium`, `state`, `said`, `unsaid`). Only

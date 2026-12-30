@@ -98,6 +98,10 @@ leave `to` out.
 
 That conversation is over. `speak` to start a new one here.
 
+## turned-away
+
+{who} turned away before you finished, so they didn't hear the rest.
+
 ## text-only
 
 That's a conversation in person, so this did not run. Say it with `speak`.
