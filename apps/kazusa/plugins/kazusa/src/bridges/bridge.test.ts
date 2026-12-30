@@ -417,6 +417,40 @@ describe("Bridge", () => {
     );
   });
 
+  it("hears guests only in age-restricted channels when asked to, and linked people anywhere", async () => {
+    const h = setup();
+    const bridge = new Bridge({ ...h.deps, guestsNeedAgeRestriction: true });
+    bridge.setLinks(
+      new Map([["group:office", { platform: "discord", channelId: "111" }]]),
+    );
+    const discord = fakeTransport();
+    await bridge.connect(discord.transport);
+    const line = {
+      channelId: "111",
+      messageId: "900",
+      author: { id: "42", name: "Fan" },
+      text: "Hello?",
+    };
+    for (const ageRestricted of [undefined, false])
+      await bridge.incoming({ ...line, ageRestricted });
+    expect(h.postAsGuest).not.toHaveBeenCalled();
+    // Marked, and told nothing: the second argument would be sent to them.
+    expect(vi.mocked(discord.transport.markUndelivered).mock.calls).toEqual([
+      [{ ...line, ageRestricted: undefined }],
+      [{ ...line, ageRestricted: false }],
+    ]);
+
+    await bridge.incoming({ ...line, ageRestricted: true });
+    expect(h.postAsGuest).toHaveBeenCalledTimes(1);
+
+    h.people.set("42", {
+      person: "user:fan",
+      actor: { id: "hina-sorasaki", name: "Hina" },
+    });
+    await bridge.incoming({ ...line, messageId: "901", ageRestricted: false });
+    expect(h.postAsCharacter).toHaveBeenCalledTimes(1);
+  });
+
   it("never runs two connections, however connects overlap", async () => {
     const h = setup();
     const first = fakeTransport();

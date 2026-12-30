@@ -27,7 +27,8 @@
 #   link, `https://<where it answers>/#owner=<token>`, instead of typing it.
 #
 # - `KAZUSA_SIGN_IN_URL`, read all along: where a host signs its owner in. A
-#   private world links there instead of asking for a token.
+#   private world links there instead of asking for a token. Characters then
+#   hear Discord guests only in age-restricted channels.
 # - `KAZUSA_UPDATE_URL`, read all along: the page where a host lets its owner
 #   update Kazusa. The owner is then told of new versions, with a link there.
 # - `KAZUSA_AI_NOTICE=1`, read all along: chats say that AI writes the messages,

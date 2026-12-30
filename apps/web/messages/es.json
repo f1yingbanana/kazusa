@@ -979,6 +979,7 @@
         "linkedInServer": "Vinculado a <strong>#{channel}</strong> en {server}",
         "hintDirect": "Sus líneas aparecen allí, y tu cuenta vinculada habla como el personaje que juegas.",
         "hintGroup": "Sus líneas aparecen allí, y quienes escriban allí participan como invitados.",
+        "hintGroupAgeRestricted": "Sus líneas aparecen allí. Quienes escriban allí participan como invitados solo si el canal tiene restricción de edad.",
         "hintDisconnected": "Primero conecta un bot de Discord en Ajustes → Apps de chat."
       }
     },
@@ -3216,6 +3217,7 @@
         "heading": "Canales vinculados",
         "inServer": "{channel} <muted>en {server}</muted>",
         "linkedTo": "Vinculado a {title}",
+        "guestsUnheard": "Aquí aún no se escucha a los invitados. En Discord, activa Canal con restricción de edad en los ajustes del canal.",
         "emptyNote": "Aún no hay canales. Vincula uno desde los detalles de un chat o crea un grupo abajo."
       },
       "newGroup": {
@@ -3234,7 +3236,8 @@
         "step2": "En la página Bot, activa Message Content Intent.",
         "step3": "En OAuth2 → URL Generator, marca <bot>bot</bot> y <commands>applications.commands</commands>, además de View Channels, Send Messages, Read Message History, Manage Webhooks, Manage Messages y Add Reactions. Abre la URL generada para añadir el bot a tu servidor.",
         "step4": "Pega arriba el token del bot y haz clic en Conectar.",
-        "step5": "Copia el ID de un canal en Discord (con el Modo desarrollador activado) y vincúlalo a un chat o crea un grupo nuevo arriba."
+        "step5": "Copia el ID de un canal en Discord (con el Modo desarrollador activado) y vincúlalo a un chat o crea un grupo nuevo arriba.",
+        "ageRestrictedStep": "En los ajustes de ese canal en Discord, activa Canal con restricción de edad para que se escuche a los invitados."
       }
     },
     "usage": {

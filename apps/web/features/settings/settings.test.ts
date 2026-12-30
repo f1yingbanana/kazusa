@@ -18,7 +18,11 @@ import {
   it,
   vi,
 } from "vitest";
-import { hasPermission, type MachineResource } from "@kazusa/client";
+import {
+  hasPermission,
+  type BridgesResponse,
+  type MachineResource,
+} from "@kazusa/client";
 import { LOCALE_COOKIE } from "@/lib/i18n/locales";
 import { render } from "@/lib/i18n/testing";
 import {
@@ -62,6 +66,7 @@ declare global {
 
 const mocks = vi.hoisted(() => ({
   machine: [] as MachineResource[],
+  bridges: undefined as BridgesResponse | undefined,
   releaseStatus: "current",
   updateUrl: null as string | null,
   newerKazusa: null as string | null,
@@ -388,23 +393,10 @@ vi.mock("@/hooks/use-stats", () => ({
 vi.mock("@/hooks/use-bridges", () => ({
   useBridges: () => ({
     enabled: mocks.access.canManage,
-    bridges: [
-      {
-        id: "discord",
-        connected: false,
-        configured: false,
-        status: "disconnected",
-        error: null,
-        botName: null,
-      },
-    ],
-    links: [],
-    isLoading: false,
+    data: mocks.bridges,
     error: undefined,
-    connect: vi.fn(),
-    disconnect: vi.fn(),
+    saveToken: vi.fn(),
     link: vi.fn(),
-    unlink: vi.fn(),
   }),
 }));
 
@@ -562,6 +554,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   document.cookie = "kazusa-skipped-update=; Path=/; Max-Age=0";
+  mocks.bridges = undefined;
   mocks.releaseStatus = "current";
   mocks.updateUrl = null;
   mocks.newerKazusa = null;
@@ -1180,6 +1173,37 @@ describe("remaining settings sections", () => {
     expect(screen.getByText("Discord")).toBeTruthy();
     expect(labels).toContain("Group name");
     expect(labels).toContain("Channel ID");
+  });
+
+  it("tells the owner of a hosted world to age-restrict a channel, beside what else is wrong", () => {
+    const link = {
+      chatId: "group:office",
+      platform: "discord" as const,
+      channelId: "111",
+      channelName: "office",
+    };
+    const bridges: BridgesResponse = {
+      discord: { hasToken: true, status: { state: "connected", name: "Bot" } },
+      guestsNeedAgeRestriction: true,
+      links: [{ ...link, problem: "Allow it.", guestsUnheard: true }],
+    };
+    mocks.bridges = bridges;
+    render(wrapSWR(createElement(ChatAppsSettings)));
+    expect(
+      screen.getAllByRole("alert").map((alert) => alert.textContent),
+    ).toEqual([
+      "Allow it.",
+      expect.stringContaining("turn on Age-Restricted Channel"),
+    ]);
+    cleanup();
+
+    mocks.bridges = {
+      ...bridges,
+      guestsNeedAgeRestriction: false,
+      links: [link],
+    };
+    render(wrapSWR(createElement(ChatAppsSettings)));
+    expect(screen.queryByText(/Age-Restricted/)).toBeNull();
   });
 
   it("shows someone invited their own Discord account and nothing else", () => {

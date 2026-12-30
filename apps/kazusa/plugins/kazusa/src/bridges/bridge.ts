@@ -32,6 +32,8 @@ export interface IncomingLine {
   readonly text: string;
   /** Pictures sent with it, where the platform keeps them, in order. */
   readonly pictures?: readonly IncomingPicture[];
+  /** Whether the platform keeps the channel to adults; absent when unknown. */
+  readonly ageRestricted?: boolean;
 }
 
 /** A picture attached to a platform message. */
@@ -103,6 +105,8 @@ export interface ChannelCheck {
   readonly name?: string;
   /** The server it is in. */
   readonly server?: string;
+  /** Whether only adults can open it; absent when the bot can't see it. */
+  readonly ageRestricted?: boolean;
   /**
    * Why the bot can't carry its lines both ways, in plain words for the owner;
    * none when it can.
@@ -157,6 +161,11 @@ export interface LinkedPerson {
 
 /** What the bridge needs of a group's messages and its speakers' pictures. */
 export interface BridgeDeps {
+  /**
+   * Whether guests are heard only in channels the platform keeps to adults.
+   * Linked people speak anywhere: the world's owner let them in.
+   */
+  readonly guestsNeedAgeRestriction?: boolean;
   /**
    * Whether a group is in this world: a link kept on a load may name one from
    * another game.
@@ -573,6 +582,11 @@ export class Bridge {
     }
     // A direct chat is two people's: only a linked account speaks into it.
     if (!chatId.startsWith("group:")) {
+      await this.transport?.markUndelivered(line);
+      return;
+    }
+    // No reason is sent: the writer may be a minor, and can't change it.
+    if (this.deps.guestsNeedAgeRestriction && !line.ageRestricted) {
       await this.transport?.markUndelivered(line);
       return;
     }

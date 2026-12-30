@@ -193,6 +193,10 @@ export function registerBridges(
   const roster =
     deps.roster ?? (() => new Set(listAgentIds(currentConfig(api))));
   const { messaging, players } = deps;
+  // A host's worlds are its service to whoever writes to them, minors too.
+  const guestsNeedAgeRestriction = Boolean(
+    process.env.KAZUSA_SIGN_IN_URL?.trim(),
+  );
   const forgetAccount = async (person: string): Promise<void> => {
     const { discord: _gone, ...rest } = await settings.get(person);
     await settings.set(person, rest);
@@ -207,6 +211,7 @@ export function registerBridges(
   const bridge = sharedBridge(
     api,
     {
+      guestsNeedAgeRestriction,
       chatExists: (chatId) => messaging.hasChat(chatId),
       postAsGuest: (input) => messaging.postAsGuest(input),
       personOf: async (accountId) => {
@@ -375,6 +380,7 @@ export function registerBridges(
 
   const respond = (): BridgesResponse => ({
     discord: { hasToken: keys.has(TOKEN), status: bridge.status },
+    guestsNeedAgeRestriction,
     links: [...bridge.allLinks()].map(([chatId, link]): BridgeLinkEntry => {
       const check = bridge.checkOf(chatId);
       return {
@@ -383,6 +389,11 @@ export function registerBridges(
         ...(check?.name ? { channelName: check.name } : {}),
         ...(check?.server ? { server: check.server } : {}),
         ...(check?.problem ? { problem: check.problem } : {}),
+        ...(guestsNeedAgeRestriction &&
+        chatId.startsWith("group:") &&
+        check?.ageRestricted === false
+          ? { guestsUnheard: true }
+          : {}),
       };
     }),
   });

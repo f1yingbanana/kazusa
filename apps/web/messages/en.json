@@ -979,6 +979,7 @@
         "linkedInServer": "Linked to <strong>#{channel}</strong> in {server}",
         "hintDirect": "Its lines show there, and your linked account speaks there as whoever you play.",
         "hintGroup": "Its lines show there, and people writing there join in as guests.",
+        "hintGroupAgeRestricted": "Its lines show there. People writing there join in as guests only if the channel is age-restricted.",
         "hintDisconnected": "Connect a Discord bot in Settings, Chat apps, first."
       }
     },
@@ -3216,6 +3217,7 @@
         "heading": "Linked channels",
         "inServer": "{channel} <muted>in {server}</muted>",
         "linkedTo": "Linked to {title}",
+        "guestsUnheard": "Guests aren't heard here yet. In Discord, turn on Age-Restricted Channel in the channel's settings.",
         "emptyNote": "No channel yet. Link one from a chat's details, or make a group for one below."
       },
       "newGroup": {
@@ -3234,7 +3236,8 @@
         "step2": "On the Bot page, switch on Message Content intent.",
         "step3": "Under OAuth2 → URL Generator, tick <bot>bot</bot> and <commands>applications.commands</commands>, plus View Channels, Send Messages, Read Message History, Manage Webhooks, Manage Messages, and Add Reactions. Open the generated URL to add the bot to your server.",
         "step4": "Paste the bot token above and click Connect.",
-        "step5": "Copy a channel ID in Discord (with Developer Mode enabled) and link it to a chat or create a new group above."
+        "step5": "Copy a channel ID in Discord (with Developer Mode enabled) and link it to a chat or create a new group above.",
+        "ageRestrictedStep": "In that channel's Discord settings, turn on Age-Restricted Channel, so guests are heard there."
       }
     },
     "usage": {

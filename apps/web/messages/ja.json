@@ -979,6 +979,7 @@
         "linkedInServer": "{server} の <strong>#{channel}</strong> と連携中",
         "hintDirect": "会話がDiscordにも表示され、連携済みアカウントから操作中のキャラクターとして発言できます。",
         "hintGroup": "会話がDiscordにも表示され、そこで書き込んだ人はゲストとして参加します。",
+        "hintGroupAgeRestricted": "会話がDiscordにも表示されます。そこで書き込んだ人がゲストとして参加するのは、年齢制限チャンネルの場合だけです。",
         "hintDisconnected": "先に「設定」→「チャットアプリ」でDiscordボットを接続してください。"
       }
     },
@@ -3216,6 +3217,7 @@
         "heading": "連携チャンネル",
         "inServer": "{channel} <muted>（{server}）</muted>",
         "linkedTo": "{title}と連携中",
+        "guestsUnheard": "まだゲストの書き込みは届きません。Discordのチャンネル設定で「年齢制限チャンネル」をオンにしてください。",
         "emptyNote": "連携チャンネルはまだありません。チャットの詳細から連携するか、下で新しいグループを作成してください。"
       },
       "newGroup": {
@@ -3234,7 +3236,8 @@
         "step2": "Botページで「Message Content Intent」をオンにします。",
         "step3": "OAuth2 → URL Generatorで<bot>bot</bot>と<commands>applications.commands</commands>を選び、さらにView Channels、Send Messages、Read Message History、Manage Webhooks、Manage Messages、Add Reactionsにチェックを入れます。生成されたURLを開いてボットをサーバーに追加してください。",
         "step4": "上の欄にボットトークンを貼り付け、「接続」をクリックします。",
-        "step5": "Discord（開発者モード有効）でチャンネルIDをコピーし、チャットに連携するか上で新規グループを作成します。"
+        "step5": "Discord（開発者モード有効）でチャンネルIDをコピーし、チャットに連携するか上で新規グループを作成します。",
+        "ageRestrictedStep": "ゲストの書き込みが届くように、そのチャンネルのDiscord設定で「年齢制限チャンネル」をオンにします。"
       }
     },
     "usage": {

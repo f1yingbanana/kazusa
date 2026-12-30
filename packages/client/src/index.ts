@@ -363,12 +363,16 @@ export const BridgeLinkEntrySchema = z.object({
   server: z.string().optional(),
   /** What stops it working (the bot can't see the channel, say), in plain words. */
   problem: z.string().optional(),
+  /** Guests aren't heard there until its channel is age-restricted. */
+  guestsUnheard: z.boolean().optional(),
 });
 export type BridgeLinkEntry = z.infer<typeof BridgeLinkEntrySchema>;
 
 /** GET /kazusa/bridges: owner only. The token itself is never sent back. */
 export const BridgesResponseSchema = z.object({
   discord: z.object({ hasToken: z.boolean(), status: BridgeStatusSchema }),
+  /** Guests are heard only in age-restricted channels: a hosted world. */
+  guestsNeedAgeRestriction: z.boolean(),
   links: z.array(BridgeLinkEntrySchema),
 });
 export type BridgesResponse = z.infer<typeof BridgesResponseSchema>;
