@@ -701,13 +701,13 @@ export function registerMemory(
     startKept.add(agentId);
   };
   /** A write to their memories that playing makes, not they themselves. */
-  const writeOwn = (
+  // A look back is no part of a night: undoing the night leaves it.
+  const writeOwn: (
     agentId: string,
-    file: string,
-    operation: (current: string | undefined) => string,
-  ): void => {
+    ...write: Parameters<typeof applyOperation>
+  ) => void = (agentId, ...write) => {
     keepStart(agentId);
-    sleep.write(agentId, file, operation);
+    applyOperation(...write);
   };
   /** Who or what a character means by `about`, among what they know. */
   const subjectOf = (agentId: string, about: string): Subject => {

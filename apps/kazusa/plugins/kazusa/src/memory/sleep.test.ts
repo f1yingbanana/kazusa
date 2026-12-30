@@ -359,6 +359,18 @@ describe("a night gone over", () => {
     expect(existsSync(file("wiki/days/2026-03-10.md"))).toBe(false);
   });
 
+  it("leaves what they looked back on meanwhile out of the night and its undoing", async () => {
+    await start();
+    const lately = "The bells kept me up.";
+    memory.life.keep(AGENT, { lately, cast: [], pages: [], stories: [] });
+    expect(read("MEMORY.md")).toContain(lately);
+    await call("reflect", { about: "tobin-vell", states: { trust: "up" } });
+    await memory.sleep.runEnded(AGENT);
+    const [run] = await memory.sleep.runs(AGENT);
+    expect(await memory.sleep.restore(AGENT, run.id)).toBe(true);
+    expect(read("MEMORY.md")).toContain(lately);
+  });
+
   it("keeps how they started before their first night changes anything", async () => {
     neverSlept();
     const own = [TOBIN, "MEMORY.md"];
