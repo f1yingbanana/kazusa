@@ -61,6 +61,8 @@ function answers(allowed) {
         .transform((all) =>
           ["code", "skills"].filter((one) => all.includes(one)),
         ),
+      // Where people read what that does, once somebody has checked it.
+      explained: Address.nullish().catch(null),
     }),
     Upload: z.object({
       world: Id,

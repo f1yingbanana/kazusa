@@ -8,6 +8,7 @@
       "title": "Made with Kazusa {version}",
       "body": "<link>Update Kazusa</link> first, or it may not work right."
     },
+    "explained": "Reviewed by AI. <link>See what it does</link>",
     "cancel": "Cancel",
     "confirm": "Confirm",
     "close": "Close",
@@ -3375,7 +3376,7 @@
         "description": "If the update goes wrong, load this save to go back. It replaces your last one from before an update.",
         "code": "Runs new code on your computer",
         "skills": "Has new AI skills",
-        "trust": "Only update if you trust its creator.",
+        "trust": "Not reviewed by AI. Only update if you trust its creator.",
         "updateWithoutSaving": "Update without saving",
         "saveThenUpdate": "Save, then update",
         "supervisedNote": "Saving needs Kazusa's app or <code>npm run dev</code>.",
@@ -3434,7 +3435,7 @@
       "codeAndSkills": "Includes code and AI skills",
       "includesCode": "Includes code",
       "includesSkills": "Includes AI skills",
-      "warned": "Players are warned before they start your world.",
+      "reviewed": "Reviewed before it goes out, and explained on your world's page.",
       "yoursFrom": "This world came from {repository}",
       "yoursElsewhere": "This world wasn't started here",
       "yours": "Only publish it if it's yours.",
@@ -3572,9 +3573,9 @@
     },
     "guide": {
       "worldWarning": {
-        "code": "Runs code on your computer",
+        "code": "Runs its creator's code on your computer",
         "skills": "Uses its creator's AI skills",
-        "trust": "Only start it if you trust its creator."
+        "trust": "Not reviewed by AI. Only start it if you trust its creator."
       },
       "stepsNavLabel": "Setup steps",
       "steps": {

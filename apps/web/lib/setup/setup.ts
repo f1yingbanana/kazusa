@@ -25,7 +25,13 @@ import {
   includesOf,
   type Included,
 } from "../../../kazusa/plugins/kazusa/src/world/release-files.ts";
-import { isClone } from "../../../kazusa/plugins/kazusa/src/world/repo.ts";
+import {
+  commitOf,
+  explainedAt,
+  isClone,
+  PLAY,
+  worldGit,
+} from "../../../kazusa/plugins/kazusa/src/world/repo.ts";
 import {
   runScript,
   tracking,
@@ -228,6 +234,8 @@ export interface WorldOption {
   readonly cover?: string;
   /** What it brings that acts on its own, as far as is known by now. */
   readonly includes: readonly Included[];
+  /** The page that explains what that does, once somebody read it. */
+  readonly explained?: string;
   /** The Kazusa it was made with, when it's newer than this one. */
   readonly newerKazusa?: string | null;
   /** Who the console is in its chat: who it wears, or itself. */
@@ -258,6 +266,7 @@ const ListedSchema = z.object({
         bundled: z.boolean().optional(),
         cover: z.string().optional(),
         includes: z.array(z.enum(["code", "skills"])).optional(),
+        explained: z.string().optional(),
         newerKazusa: z.string().optional(),
         given: z.boolean().optional(),
         package: z.unknown(),
@@ -667,12 +676,16 @@ export function createSetup(
           ),
       ),
     );
+    const git = worldGit(dir);
+    const commit = git && commitOf(git, PLAY);
+    const explained = commit && explainedAt(git, commit);
     return {
       id,
       downloaded: true,
       title: world.kazusa.title ?? world.displayName ?? world.name,
       description: world.description ?? "",
       includes: includesOf(files.flat(), world),
+      ...(explained ? { explained } : {}),
       systemAgent: systemAgent ?? CONSOLE_ID,
       characters,
       groups: fields.map(({ field, groups }) => ({
@@ -715,6 +728,7 @@ export function createSetup(
       title: world.kazusa.title ?? world.displayName ?? world.name,
       description: world.description ?? "",
       includes: listed.includes ?? includesOf([], world),
+      ...(listed.explained ? { explained: listed.explained } : {}),
       systemAgent: world.kazusa.systemAgent ?? CONSOLE_ID,
       characters: [],
       groups: [],

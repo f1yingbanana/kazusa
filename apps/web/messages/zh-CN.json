@@ -8,6 +8,7 @@
       "title": "使用 Kazusa {version} 制作",
       "body": "请先<link>更新 Kazusa</link>，否则可能无法正常运行。"
     },
+    "explained": "已由 AI 审核。<link>查看它做什么</link>",
     "cancel": "取消",
     "confirm": "确认",
     "close": "关闭",
@@ -3375,7 +3376,7 @@
         "description": "如果更新出错，可以读取此存档恢复。它会覆盖你上次更新前创建的存档。",
         "code": "会在你的电脑上运行新代码",
         "skills": "有新的 AI 技能",
-        "trust": "只在信任作者时更新。",
+        "trust": "未经 AI 审核。只在信任作者时更新。",
         "updateWithoutSaving": "直接更新",
         "saveThenUpdate": "先存档再更新",
         "supervisedNote": "存档需要 Kazusa 桌面应用或 <code>npm run dev</code>。",
@@ -3434,7 +3435,7 @@
       "codeAndSkills": "包含代码和 AI 技能",
       "includesCode": "包含代码",
       "includesSkills": "包含 AI 技能",
-      "warned": "玩家开始你的世界前会看到提醒。",
+      "reviewed": "发布前会经过审核，并在世界页面上说明其作用。",
       "yoursFrom": "这个世界来自 {repository}",
       "yoursElsewhere": "这个世界不是在这里创建的",
       "yours": "只有它是你的作品时才能发布。",
@@ -3572,9 +3573,9 @@
     },
     "guide": {
       "worldWarning": {
-        "code": "会在你的电脑上运行代码",
+        "code": "会在你的电脑上运行作者的代码",
         "skills": "会使用作者的 AI 技能",
-        "trust": "只在信任作者时开始。"
+        "trust": "未经 AI 审核。只在信任作者时开始。"
       },
       "stepsNavLabel": "配置步骤",
       "steps": {

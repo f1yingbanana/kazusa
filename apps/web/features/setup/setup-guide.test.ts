@@ -399,12 +399,18 @@ describe("SetupGuide", () => {
   });
 
   it("warns of a world with code or skills of its own once it's picked", () => {
-    const world = (id: string, includes: WorldOption["includes"]) => ({
+    const world = (
+      id: string,
+      includes: WorldOption["includes"],
+      explained?: string,
+    ) => ({
       ...WORLD_WITH_DEFAULT,
       id,
       title: id,
       includes,
+      explained,
     });
+    const page = "https://openrp.example.com/me/bay/code";
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => Response.json({ progress: null })),
@@ -416,18 +422,30 @@ describe("SetupGuide", () => {
           worlds: [
             world("Harbor", ["code", "skills"]),
             world("Inland", ["skills"]),
+            world("Bay", ["code"], page),
             world("Plain", []),
           ],
         }),
       }),
     );
-    const trust = "Only start it if you trust its creator.";
+    const trust = "Not reviewed by AI. Only start it if you trust its creator.";
     expect(screen.queryByText(trust)).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: /Harbor/ }));
-    expect(screen.getByText("Runs code on your computer")).toBeTruthy();
+    expect(
+      screen.getByText("Runs its creator's code on your computer"),
+    ).toBeTruthy();
     expect(screen.getByText(trust)).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: /Inland/ }));
     expect(screen.getByText("Uses its creator's AI skills")).toBeTruthy();
+    // It says so still, but nobody has to go by trust.
+    fireEvent.click(screen.getByRole("radio", { name: /Bay/ }));
+    expect(
+      screen.getByText("Runs its creator's code on your computer"),
+    ).toBeTruthy();
+    expect(screen.queryByText(trust)).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "See what it does" }),
+    ).toHaveProperty("href", page);
     fireEvent.click(screen.getByRole("radio", { name: /Plain/ }));
     expect(screen.queryByText(trust)).toBeNull();
     expect(screen.getByRole("button", { name: "Continue" })).toHaveProperty(

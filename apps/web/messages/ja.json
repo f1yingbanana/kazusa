@@ -8,6 +8,7 @@
       "title": "Kazusa {version}で作成",
       "body": "先に<link>Kazusaをアップデート</link>しないと、正しく動かない場合があります。"
     },
+    "explained": "AIが審査しました。<link>内容を見る</link>",
     "cancel": "キャンセル",
     "confirm": "確定",
     "close": "閉じる",
@@ -3375,7 +3376,7 @@
         "description": "問題が起きた場合、このセーブをロードして元に戻せます。前回のアップデート前セーブは上書きされます。",
         "code": "このパソコンで新しいコードを実行します",
         "skills": "新しいAIスキルがあります",
-        "trust": "作者を信頼できる場合だけ更新してください。",
+        "trust": "AIの審査を受けていません。作者を信頼できる場合だけ更新してください。",
         "updateWithoutSaving": "セーブせずに更新",
         "saveThenUpdate": "セーブして更新",
         "supervisedNote": "セーブにはKazusaアプリ、または <code>npm run dev</code> が必要です。",
@@ -3434,7 +3435,7 @@
       "codeAndSkills": "コードとAIスキルを含みます",
       "includesCode": "コードを含みます",
       "includesSkills": "AIスキルを含みます",
-      "warned": "プレイヤーには、始める前に警告が表示されます。",
+      "reviewed": "公開前に審査され、ワールドのページで説明されます。",
       "yoursFrom": "このワールドは{repository}から来ています",
       "yoursElsewhere": "このワールドはここで始めたものではありません",
       "yours": "自分のワールドの場合だけ公開してください。",
@@ -3572,9 +3573,9 @@
     },
     "guide": {
       "worldWarning": {
-        "code": "このパソコンでコードを実行します",
+        "code": "このパソコンで作者のコードを実行します",
         "skills": "作者のAIスキルを使います",
-        "trust": "作者を信頼できる場合だけ始めてください。"
+        "trust": "AIの審査を受けていません。作者を信頼できる場合だけ始めてください。"
       },
       "stepsNavLabel": "セットアップ手順",
       "steps": {

@@ -8,6 +8,7 @@
       "title": "Kazusa {version}에서 제작",
       "body": "먼저 <link>Kazusa를 업데이트</link>하지 않으면 제대로 작동하지 않을 수 있습니다."
     },
+    "explained": "AI가 심사했습니다. <link>하는 일 보기</link>",
     "cancel": "취소",
     "confirm": "확인",
     "close": "닫기",
@@ -3375,7 +3376,7 @@
         "description": "업데이트에 문제가 생기면 이 저장 데이터를 불러와 되돌릴 수 있습니다. 이전 업데이트 전 저장본은 덮어씌워집니다.",
         "code": "내 컴퓨터에서 새 코드를 실행합니다",
         "skills": "새 AI 스킬이 있습니다",
-        "trust": "제작자를 신뢰할 때만 업데이트하세요.",
+        "trust": "AI 심사를 받지 않았습니다. 제작자를 신뢰할 때만 업데이트하세요.",
         "updateWithoutSaving": "저장 없이 업데이트",
         "saveThenUpdate": "저장 후 업데이트",
         "supervisedNote": "저장하려면 Kazusa 앱 또는 <code>npm run dev</code>가 필요합니다.",
@@ -3434,7 +3435,7 @@
       "codeAndSkills": "코드와 AI 스킬 포함",
       "includesCode": "코드 포함",
       "includesSkills": "AI 스킬 포함",
-      "warned": "플레이어에게 시작하기 전에 경고가 표시됩니다.",
+      "reviewed": "공개되기 전에 심사를 거치며, 월드 페이지에 설명이 표시됩니다.",
       "yoursFrom": "이 월드는 {repository}에서 왔습니다",
       "yoursElsewhere": "이 월드는 여기서 시작한 것이 아닙니다",
       "yours": "내 월드일 때만 게시하세요.",
@@ -3572,9 +3573,9 @@
     },
     "guide": {
       "worldWarning": {
-        "code": "내 컴퓨터에서 코드를 실행합니다",
+        "code": "내 컴퓨터에서 제작자의 코드를 실행합니다",
         "skills": "제작자의 AI 스킬을 사용합니다",
-        "trust": "제작자를 신뢰할 때만 시작하세요."
+        "trust": "AI 심사를 받지 않았습니다. 제작자를 신뢰할 때만 시작하세요."
       },
       "stepsNavLabel": "설정 단계",
       "steps": {

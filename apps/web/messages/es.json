@@ -8,6 +8,7 @@
       "title": "Creado con Kazusa {version}",
       "body": "<link>Actualiza Kazusa</link> primero o puede que no funcione bien."
     },
+    "explained": "Revisado por IA. <link>Mira qué hace</link>",
     "cancel": "Cancelar",
     "confirm": "Confirmar",
     "close": "Cerrar",
@@ -3375,7 +3376,7 @@
         "description": "Si la actualización falla, carga este guardado para volver atrás. Reemplaza tu último guardado previo a una actualización.",
         "code": "Ejecuta código nuevo en tu equipo",
         "skills": "Tiene nuevas habilidades de IA",
-        "trust": "Actualiza solo si confías en su creador.",
+        "trust": "Sin revisión por IA. Actualiza solo si confías en su creador.",
         "updateWithoutSaving": "Actualizar sin guardar",
         "saveThenUpdate": "Guardar y actualizar",
         "supervisedNote": "Guardar requiere la app de Kazusa o <code>npm run dev</code>.",
@@ -3434,7 +3435,7 @@
       "codeAndSkills": "Incluye código y habilidades de IA",
       "includesCode": "Incluye código",
       "includesSkills": "Incluye habilidades de IA",
-      "warned": "Se avisa a los jugadores antes de que empiecen tu mundo.",
+      "reviewed": "Se revisa antes de publicarse y se explica en la página de tu mundo.",
       "yoursFrom": "Este mundo viene de {repository}",
       "yoursElsewhere": "Este mundo no se empezó aquí",
       "yours": "Publícalo solo si es tuyo.",
@@ -3572,9 +3573,9 @@
     },
     "guide": {
       "worldWarning": {
-        "code": "Ejecuta código en tu equipo",
+        "code": "Ejecuta código de su creador en tu equipo",
         "skills": "Usa habilidades de IA de su creador",
-        "trust": "Empiézalo solo si confías en su creador."
+        "trust": "Sin revisión por IA. Empiézalo solo si confías en su creador."
       },
       "stepsNavLabel": "Pasos de configuración",
       "steps": {

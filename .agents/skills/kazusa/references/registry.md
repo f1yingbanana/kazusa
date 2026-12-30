@@ -64,6 +64,7 @@ A world:
 | `repository`                  | Where git fetches it, without signing in                      |
 | `version`, `commit`           | The newest released version, and exactly its files            |
 | `includes`                    | `code`, `skills`, both or neither, for the warning            |
+| `explained`                   | The page that says what those do, once checked, or null       |
 | `madeWith`                    | `kazusa.madeWith` of its `package.json`, or null              |
 
 Kazusa writes its own release in `kazusa.madeWith` when it publishes, such as
@@ -289,13 +290,21 @@ model was given stay behind, and nothing is drawn again. A recording goes out as
 only its sound, and the name of the file it came from stays behind too. No name
 may be one Windows keeps for itself, such as `aux.md`.
 
-**Code and skills are warned of, never refused.** They act on their own on the
-machine of whoever starts the world, so `includesOf` works out which of the two
-it brings, a registry says so in `includes`, and people read it before they
-start the world or update it. Code is any file whose name isn't a known kind of
-data, and any plugin the manifest loads; in an update, also any file in a
-plugin's folder. Skills count wherever OpenClaw reads them, and so does a page
+**Code and skills are warned of until they're explained.** They act on their own
+on the machine of whoever starts the world, so `includesOf` works out which of
+the two it brings, a registry says so in `includes`, and people read it before
+they start the world or update it. Code is any file whose name isn't a known
+kind of data, and any plugin the manifest loads; in an update, also any file in
+a plugin's folder. Skills count wherever OpenClaw reads them, and so does a page
 it has a character's AI go by, such as `workspaces/<id>/AGENTS.md`.
+
+With `explained`, a registry says that an AI reviewed all of that in this
+version, and tells people what it does. The warning is then a notice that leads
+to that page. Without it, as for every world from a repository's own address,
+the warning says that no AI reviewed it. Any site can be a registry, so only one
+this copy asks is believed. Kazusa keeps the commit and the page in
+`kazusa.installed.explained`, so it holds for that version alone.
+
 `kazusa.config` is still held to a list: a setting such as
 `memory.embedding.baseUrl` would send players' keys elsewhere, and no warning
 says so. Plugin settings under the ID `kazusa` are left out for the same reason.

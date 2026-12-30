@@ -618,7 +618,7 @@ function PublishWorld({ check }: { check: PublishCheck }) {
                   ? "includesCode"
                   : "includesSkills",
             )}
-            detail={t("warned")}
+            detail={t("reviewed")}
           />
         ) : null}
         <SettingsRow

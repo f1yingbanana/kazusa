@@ -787,7 +787,7 @@ export function SetupGuide({
         ) : null}
       </div>
 
-      <footer className="sticky bottom-0 flex flex-col items-center gap-2 bg-ui-ground px-4 pt-3 pb-6 sm:pb-8">
+      <footer className="sticky bottom-0 flex flex-col items-center gap-2 bg-ui-ground px-4 pt-3 pb-6 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-linear-to-t before:from-ui-ground sm:pb-8 sm:before:hidden">
         {activeStep === "cast" && pickingCast ? (
           <span className="text-sm text-ui-soft tabular-nums">
             {t("cast.selectedCount", { count: cast.size })}
@@ -806,7 +806,7 @@ export function SetupGuide({
               worlds.some(
                 ({ includes, newerKazusa }) => includes.length && newerKazusa,
               )
-                ? "sm:min-h-31"
+                ? "sm:min-h-38"
                 : "sm:min-h-18",
             )}
           >
@@ -821,7 +821,8 @@ export function SetupGuide({
                           ? "worldWarning.code"
                           : "worldWarning.skills",
                       ),
-                      body: t("worldWarning.trust"),
+                      trust: t("worldWarning.trust"),
+                      explained: world.explained,
                     }
                   : null
               }
