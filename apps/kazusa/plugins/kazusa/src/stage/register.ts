@@ -6,6 +6,7 @@ import {
   STAGE_CONFIG,
   createStage,
   sharedPlayerIndex,
+  type PlayedActivity,
   type Stage,
 } from "./stage.ts";
 
@@ -102,6 +103,12 @@ export interface PlayEffects {
   readonly stop: (id: string) => void | Promise<void>;
   /** Ends what they were doing: their activity, its effects, a trip. */
   readonly endActivity: (id: string, at: number) => Promise<void>;
+  /** Logs that what the person had them doing is over. */
+  readonly finishActivity: (
+    id: string,
+    activity: PlayedActivity,
+    at: number,
+  ) => Promise<void>;
   /** Brings their wake in line: none while a person plays them. */
   readonly reschedule: (id: string) => Promise<void>;
   /** Their body waited while played: desires pick up from `from`. */
@@ -160,6 +167,12 @@ export function playControl(effects: PlayEffects): Play {
     const at = clock.time();
     const previous = await stage.setPlayer(id, undefined, at);
     const since = previous?.playedSince ?? at;
+    const activity = previous?.activity;
+    // Before the turn that follows, which reads their log.
+    if (activity)
+      await step("finishing their activity", id, () =>
+        effects.finishActivity(id, activity, at),
+      );
     await step("resuming desires", id, () =>
       effects.resumeDesires(id, since, at),
     );

@@ -72,7 +72,7 @@ export function wakersBetween(
       const status = statuses.get(character.id);
       const task = status?.task;
       if (!status?.onstage || status.playedBy || !task) return [];
-      if (task.endAt <= from || task.endAt > to) return [];
+      if (!task.endAt || task.endAt <= from || task.endAt > to) return [];
       return [
         {
           id: character.id,

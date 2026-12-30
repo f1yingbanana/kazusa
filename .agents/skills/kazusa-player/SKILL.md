@@ -67,6 +67,12 @@ Check these in order:
   everywhere, but can message nobody except the console. To talk to characters
   or move around, pick someone to play.
 - Someone already played by another person can't be picked.
+- To say what you're doing (sleeping, eating or anything else this world has):
+  **Set activity** in your own panel, or in **Menu** on a phone. Details are
+  optional. Characters at the same place see the kind of thing it is; those
+  talking with you in person see the details too, and so does anyone watching
+  the world in the app. It stays until you change it, go to another place or
+  stop playing. **Nothing** clears it.
 
 ## Talking
 

@@ -192,6 +192,7 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["locations", policy("GET", "observe")],
   ["move", policy("POST", "play")],
   ["player", policy("POST", "play")],
+  ["player/activity", policy("POST", "play")],
   // Ends someone else's play: their character goes back to their own model.
   ["player/release", policy("POST", "manage")],
   ["character/stage", policy("POST", "manage")],

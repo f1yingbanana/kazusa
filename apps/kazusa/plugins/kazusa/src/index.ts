@@ -281,6 +281,7 @@ export default definePluginEntry({
       rememberedPlaces: memory.places,
       placeChanges: memory.placeChanges,
       visited: memory.visited,
+      leaving: (id) => taskman.setPlayed(id, undefined),
       familiarity: memory.familiarity,
       use: memory.use,
     });
@@ -297,6 +298,7 @@ export default definePluginEntry({
     registerClockHttp(api, clock, {
       players,
       onPlay: () => milestones.reach("firstPlay"),
+      activities: () => taskman.categories,
       console: () => {
         const agent = systemConsole.agent();
         const member = systemConsole.member();
@@ -660,6 +662,8 @@ export default definePluginEntry({
         if (failed.length)
           throw new AggregateError(failed, failed.map(String).join("; "));
       },
+      finishActivity: (id, activity, at) =>
+        taskman.finishPlayed(id, activity, at),
       reschedule: (id) => taskman.reschedule(id),
       resumeDesires: desires.resume,
       drain: (id) => perception.takeOver(id),

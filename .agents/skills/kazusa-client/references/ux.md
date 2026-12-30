@@ -561,6 +561,7 @@ Each item links to the tab that holds the detail:
 | end   | Problems   | `⊗ 43 ⚠ 1` for every wiki, the characters' own included (managers; hidden at 0): Problems   |
 | end   | Failures   | `2 failed`: whose latest turn or decision failed, each opening that character               |
 | end   | You        | "You are <name> at <place>" or "an observer": Play as, and the place                        |
+| end   | Activity   | What you have who you play doing, only while there is something; opens Set activity         |
 | end   | Activities | One total of people thinking, writing or waiting; opens the grouped list, including at zero |
 
 What the machine is short of also shows once as a notice that stays until it's

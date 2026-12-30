@@ -61,6 +61,13 @@ describe("skipping ahead", () => {
     expect(wakersBetween(cast, statuses, NOON, NOON + 20 * MINUTE)).toEqual([]);
   });
 
+  it("never waits for an activity with no end", () => {
+    const { endAt: _, ...task } = busy(0).task!;
+    const endless = new Map([["hina", { ...busy(0), task }]]);
+    expect(wakersBetween(cast, endless, NOON, NOON + 3 * HOUR)).toEqual([]);
+    expect(nextEvent(cast, endless, NOON)).toBeUndefined();
+  });
+
   it("lands just after the next plan ends", () => {
     const next = nextEvent(cast, statuses, NOON);
     expect(next?.id).toBe("hina");
