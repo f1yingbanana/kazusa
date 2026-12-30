@@ -447,6 +447,8 @@ describe("message database", () => {
       ["guest:4", "Dee", ["alice"]],
       ["guest:5", "Dee", ["alice", "bob"]],
       ["guest:4", "Dee", ["bob"]],
+      ["guest:7", "Eve", ["alice"]],
+      ["guest:8", "Eve", ["alice"]],
       ["guest:3", "Old Name", ["alice"]],
       ["guest:3", "New Name", ["alice"]],
       ["carol", "Carol", ["alice"]],
@@ -455,7 +457,8 @@ describe("message database", () => {
     ];
     for (const [index, [sender, senderName, heard]] of lines.entries()) {
       const said = message(index + 1, sender, "group:a", heard, index + 1);
-      await store.register(said.id, { ...said, senderName });
+      const timestamp = senderName === "Eve" ? 6 : said.timestamp;
+      await store.register(said.id, { ...said, senderName, timestamp });
     }
     // Two go by one name: whoever wrote to them.
     expect(store.visitorNamed("alice", "ann")).toEqual({
@@ -466,6 +469,7 @@ describe("message database", () => {
     // And to them last, whoever else they write to since.
     expect(store.visitorNamed("alice", "Dee")?.id).toBe("guest:5");
     expect(store.visitorNamed("bob", "Dee")?.id).toBe("guest:4");
+    expect(store.visitorNamed("alice", "Eve")?.id).toBe("guest:8");
     expect(store.visitorNamed("alice", "New Name")?.id).toBe("guest:3");
     expect(store.visitorNamed("alice", "guest:3")?.name).toBe("New Name");
     expect(store.visitorNamed("alice", "guest:1")?.id).toBe("guest:1");

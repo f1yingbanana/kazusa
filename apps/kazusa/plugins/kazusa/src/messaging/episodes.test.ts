@@ -1008,6 +1008,15 @@ describe("episode links (§5)", () => {
       "the code is 7391",
     ]);
     expect(findEpisodes(store, "carol", query)).toEqual([]);
+    // What lies between the ends of a long stretch is part of it.
+    const [first, last] = [at("7391"), at("cake")];
+    expect(
+      store
+        .chunksOver({ ...first, from: first.from - 1, to: last.to + 9 })
+        .map(({ firstSequence }) => firstSequence),
+    ).toEqual([first.from, last.from]);
+    expect(store.chunksOver({ ...first, to: last.from - 1 })).toHaveLength(1);
+    expect(store.chunksOver(last)).toHaveLength(1);
     // A chat deleted since brings nothing.
     const gone = { chatId: "huddle:gone", from: 1, to: 2 };
     expect(
