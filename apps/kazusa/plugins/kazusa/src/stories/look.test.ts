@@ -479,6 +479,22 @@ describe("looking back", () => {
     expect(prompts[2]).not.toContain("not over when you stopped:");
   });
 
+  it("goes right on however long the talk went on after it", async () => {
+    const { deps, say, pass, replies, prompts } = world();
+    await say("mara", "I'll steal it.");
+    await say("mara", "Got it!", { after: 5 * MINUTE });
+    // The second was said too lately to be looked back on.
+    await pass(5 * MINUTE + 1);
+    replies.push(story("1", "the theft"));
+    await lookBack(deps, "mara");
+    for (let i = 0; i < 6; i += 1)
+      await say("mara", "Run!", { after: 4 * MINUTE });
+    await pass();
+    await lookBack(deps, "mara");
+    expect(prompts[0]).not.toContain("Got it!");
+    expect(prompts[1]).toContain("block 1 goes right on from here");
+  });
+
   it("links two stories of one look", async () => {
     const { deps, say, pass, replies, kept } = world();
     await say("mara", "a".repeat(200));

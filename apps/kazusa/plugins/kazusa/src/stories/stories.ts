@@ -230,7 +230,9 @@ const bare = (text: string): string =>
     .replace(/^["“*_]+|["”*_]+$/g, "")
     .trim();
 const said = (text: string): string =>
-  /^\W*(?:none|nothing|n\/a)?\W*$/i.test(text) ? "" : flat(text);
+  /^[^\p{L}\p{N}]*(?:none|nothing|n\/a)?[^\p{L}\p{N}]*$/iu.test(text)
+    ? ""
+    : flat(text);
 /** Whatever it is called, it was not "great" to anybody but a small model. */
 const plainly = (title: string): string =>
   bare(title).replace(/^(the) (?:great|grand|epic|legendary)\s+/i, "$1 ");

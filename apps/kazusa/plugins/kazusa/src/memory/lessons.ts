@@ -1,4 +1,4 @@
-import type { Linkable } from "./story-page.ts";
+import { type Linkable, linkTo } from "./story-page.ts";
 import { sectionOf, withSection } from "./writes.ts";
 
 /**
@@ -36,7 +36,7 @@ export function withLesson(
 ): string {
   const lines = sectionOf(raw, LEARNED).split("\n");
   if (lines.some((line) => lessonOf(line)?.text === text)) return raw;
-  const links = from.map(({ id, name }) => `[[${id}|${name}]]`).join(", ");
+  const links = from.map(({ id, name }) => linkTo(id, name)).join(", ");
   const line = `- ${date}: ${text}${links ? ` (from ${links})` : ""}`;
   // Whatever else is written there by hand stays as it is.
   const first = lines.findIndex(lessonOf);

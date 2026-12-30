@@ -88,7 +88,15 @@ const DAY_MS = 86_400_000;
  * searches the conversation it came from, by the day it was written and who it
  * was heard from.
  */
-function wikiCues(index: MemoryIndex, entities: readonly Entity[]): PageLink[] {
+function wikiCues(
+  index: MemoryIndex,
+  agentId: string,
+  entities: readonly Entity[],
+): PageLink[] {
+  // A note says a visitor's name, and their messages the id they come by.
+  const visitors = [...index.personal(agentId).values()].flatMap(
+    ({ name, personId }) => (personId ? [{ name, personId }] : []),
+  );
   const cues: PageLink[] = [];
   for (const entity of entities) {
     const notes = [
@@ -109,7 +117,17 @@ function wikiCues(index: MemoryIndex, entities: readonly Entity[]): PageLink[] {
         source: {
           from,
           to: from + DAY_MS,
-          ...(who ? { speakers: [who, `user:${who}`] } : {}),
+          ...(who
+            ? {
+                speakers: [
+                  who,
+                  `user:${who}`,
+                  ...visitors.flatMap(({ name, personId }) =>
+                    name === who ? personId : [],
+                  ),
+                ],
+              }
+            : {}),
         },
       });
     }
@@ -204,9 +222,13 @@ export function recollect(
   // The notes the wiki reached search the conversations they came from
   //. Other passages searching the chats by their words and vectors
   // found more on the engineered set and cost precision on the real pool.
-  const first = mode.noteSources === false ? [] : wiki([]);
+  const notes = mode.noteSources !== false;
+  const first = notes || mode.storySources ? wiki([]) : [];
   const cues: PageLink[] = [
-    ...wikiCues(index, first).slice(0, MAX_NOTE_SOURCES),
+    ...(notes ? wikiCues(index, agentId, first) : []).slice(
+      0,
+      MAX_NOTE_SOURCES,
+    ),
     // So they tell it by what was said, not only by how they remember it.
     ...(mode.storySources ? first : []).flatMap(({ id, personal }) =>
       personal?.kind === "story" && personal.said.length

@@ -165,6 +165,15 @@ export function registerStories(
   };
   const warn: Warn = (message) => api.logger.warn(message);
   const skills = pluginSkillLoader(api);
+  /** Once this registration is gone, the next pass goes through another. */
+  const whileStanding = async <T>(call: () => Promise<T>): Promise<T> => {
+    try {
+      return await call();
+    } catch (error) {
+      if (runtimeGone(error)) forgetRegistration(api);
+      throw error;
+    }
+  };
   const share = hostShare<() => Promise<void>>(PASSES);
   const pass = createPasses(
     {
@@ -184,23 +193,21 @@ export function registerStories(
       text: pluginSkillText(api),
       ask: async (prompt, maxTokens, signal) => {
         const model = config.model ?? (await worldModel());
-        try {
-          return await askModel((call) => api.runtime.llm.complete(call), {
+        return whileStanding(() =>
+          askModel((call) => api.runtime.llm.complete(call), {
             ...(model ? { model } : {}),
             prompt,
             maxTokens,
             ...(signal ? { signal } : {}),
-          });
-        } catch (error) {
-          // The next pass goes through another registration.
-          if (runtimeGone(error)) forgetRegistration(api);
-          throw error;
-        }
+          }),
+        );
       },
       decide: (...asked) =>
-        askDecision(
-          api.runtime.decisions?.evaluate.bind(api.runtime.decisions),
-        )(...asked),
+        whileStanding(() =>
+          askDecision(
+            api.runtime.decisions?.evaluate.bind(api.runtime.decisions),
+          )(...asked),
+        ),
       rubric: (agentId) =>
         skills.loadSkillDocument("story-judgment", { agentId }),
       life: memory.life,

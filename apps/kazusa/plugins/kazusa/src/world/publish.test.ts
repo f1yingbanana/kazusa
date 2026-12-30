@@ -151,6 +151,15 @@ describe("authoredPage", () => {
     expect(
       authoredPage('---\nname: Ben\nsaid: ["direct:ben#3-9"]\n---\n\n# Ben\n'),
     ).toBe("---\nname: Ben\n---\n\n# Ben\n");
+    // As the page's form writes it, and by hand.
+    for (const said of [
+      "said:\n  - direct:ben#3-9\n  - group:dock#4-5",
+      "said:\n- direct:ben#3-9",
+      'said: [\n  "direct:ben#3-9",\n\n  ]',
+    ])
+      expect(
+        authoredPage(`---\n${said}\nname: Ben\n---\n\n# Ben\n\n- Bakes.\n`),
+      ).toBe("---\nname: Ben\n---\n\n# Ben\n\n- Bakes.\n");
   });
 
   it("leaves no empty Notes heading behind", () => {

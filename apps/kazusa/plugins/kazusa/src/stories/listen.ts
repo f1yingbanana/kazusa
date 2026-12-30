@@ -40,7 +40,7 @@ export interface ListenDeps {
   readonly marks: StateStore<Mark>;
   readonly messages: Pick<
     MessageStore,
-    "since" | "lastSequence" | "chunkHolding"
+    "since" | "lastSequence" | "chunkHolding" | "chunkLines"
   >;
   /** Whose stories are kept, now. */
   readonly characters: () => ReadonlySet<string>;
