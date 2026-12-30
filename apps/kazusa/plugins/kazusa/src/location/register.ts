@@ -348,7 +348,7 @@ export function registerLocation(
     /** Offstage characters are nowhere. Absent: everyone is onstage. */
     readonly stage?: Pick<
       Stage,
-      "isOnstage" | "isSimulated" | "onstage" | "presentAt"
+      "isOnstage" | "isSimulated" | "lookup" | "onstage" | "presentAt"
     >;
     /** The decision model; absent: OpenClaw's (`api.runtime.decisions`). */
     readonly evaluate?: JudgeDeps["evaluate"];
@@ -462,13 +462,13 @@ export function registerLocation(
   }
   const tasks = openTaskStore(api);
   /**
-   * What someone is seen doing. A person playing them does what they do with no
-   * activity of record, so none is shown.
+   * What someone is seen doing: their own activity, or what the person playing
+   * them says they are doing, if anything.
    */
   const activityOf = async (id: string) =>
     !deps.stage || (await deps.stage.isSimulated(id))
       ? await tasks.lookup(id)
-      : undefined;
+      : (await deps.stage.lookup(id))?.activity;
   /** The name others know them by, never their id. */
   const displayName = async (id: string): Promise<string> =>
     await characterName(api, getConfig(), id).catch(() => id);
@@ -497,7 +497,12 @@ export function registerLocation(
       identity: excerpt(files?.identity ?? null, 4_000),
       soul: excerpt(files?.soul ?? null, 16_000),
       ...(task
-        ? { activity: { type: task.type, description: task.description } }
+        ? {
+            activity: {
+              type: task.type,
+              ...(task.description ? { description: task.description } : {}),
+            },
+          }
         : {}),
       whereNow:
         position?.kind === "at"
@@ -1483,6 +1488,10 @@ export function registerLocation(
                 id,
                 name: await displayName(id),
                 ...(task ? { activity: task.type } : {}),
+                // Up close, what exactly; across the room, only the kind.
+                ...(task?.description && huddle && huddle === ownHuddle
+                  ? { doing: task.description }
+                  : {}),
                 ...(huddle ? { huddle } : {}),
               };
             }),

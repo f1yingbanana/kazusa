@@ -1815,6 +1815,19 @@
         "stopPlayingFrom": "Dejas de jugar y pasas a observar. {current} volverá a pensar por su cuenta tras repasar lo que hiciste en su lugar."
       }
     },
+    "activity": {
+      "set": "Indicar actividad",
+      "change": "Cambiar actividad",
+      "title": "¿Qué estás haciendo?",
+      "description": "Lo ve la gente de aquí hasta que lo cambies o te vayas a otro sitio.",
+      "nothing": "Nada",
+      "details": "Detalles (opcional)",
+      "detailsPlaceholder": "Tortitas y un segundo café",
+      "detailsHint": "Solo lo ven quienes hablan contigo en persona.",
+      "cancel": "Cancelar",
+      "confirm": "Confirmar",
+      "error": "No se pudo indicar tu actividad"
+    },
     "recent": {
       "loading": "Cargando…",
       "empty": "Aún no hay nada registrado.",

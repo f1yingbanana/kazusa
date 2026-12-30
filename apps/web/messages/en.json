@@ -1815,6 +1815,19 @@
         "stopPlayingFrom": "You stop playing and watch. {current} goes back to thinking for themselves, after looking back on what you did as them."
       }
     },
+    "activity": {
+      "set": "Set activity",
+      "change": "Change activity",
+      "title": "What are you doing?",
+      "description": "People here see it until you change it or go elsewhere.",
+      "nothing": "Nothing",
+      "details": "Details (optional)",
+      "detailsPlaceholder": "Pancakes and a second coffee",
+      "detailsHint": "Only people you're talking with in person see this.",
+      "cancel": "Cancel",
+      "confirm": "Confirm",
+      "error": "Couldn't set your activity"
+    },
     "recent": {
       "loading": "Loading…",
       "empty": "Nothing recorded yet.",

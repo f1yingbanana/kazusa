@@ -1006,6 +1006,54 @@ describe("location registration", () => {
     expect(await location.justLeft("kurimura-airi", minutes(25))).toEqual([]);
   });
 
+  it("shows what those in your conversation are doing, a played one included", async () => {
+    const stage = createStage(createInMemoryStore<StageRecord>(), {
+      defaultOnstage: true,
+      cast: [],
+    });
+    const { call, location, stores, tasks } = setup({ stage });
+    const group = ["kazusa", "kurimura-airi"];
+    location.attachConversations({
+      renamePlace: async () => {},
+      huddlesAt: async () => [{ address: "chat:huddle:h1", members: group }],
+      leavePlace: async () => {},
+    });
+    for (const id of [...group, "yutori-natsu"])
+      await call("location.place", { id, placeId: "club" });
+    await stores.get("location")!.register("kazusa", {
+      placeId: "club",
+      since: T0,
+      noticed: ["kurimura-airi", "yutori-natsu"],
+    });
+    resetStateCaches(); // Written behind the location module's cache.
+    const reading = (description: string): ActiveTask => ({
+      id: "t1",
+      type: "studying",
+      description,
+      duration: 60,
+      startedAt: new Date(T0).toISOString(),
+      endAt: new Date(minutes(60)).toISOString(),
+    });
+    await tasks.register("yutori-natsu", reading("Philosophy of cream"));
+    await tasks.register("kurimura-airi", reading("Baking chemistry"));
+    const seen = () => location.whereabouts("kazusa", T0, "");
+    expect(await seen()).toContain(
+      "With you: `kurimura-airi` (studying: Baking chemistry; talking with you); `yutori-natsu` (studying)",
+    );
+    // Played, she does what the person says, and nothing until they say so.
+    await stage.setPlayer("kurimura-airi", { id: "user:s", name: "S" }, T0);
+    expect(await seen()).toContain("`kurimura-airi` (talking with you)");
+    await stage.setActivity("kurimura-airi", {
+      id: "a1",
+      type: "eating",
+      description: "Strawberry cake",
+      startedAt: T0,
+    });
+    expect(await seen()).toContain(
+      "`kurimura-airi` (eating: Strawberry cake; talking with you)",
+    );
+  });
+
   it("takes an offstage character out of the world, seen leaving", async () => {
     const stage = createStage(createInMemoryStore<StageRecord>(), {
       defaultOnstage: true,

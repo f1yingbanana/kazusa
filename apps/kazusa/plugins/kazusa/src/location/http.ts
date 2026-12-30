@@ -44,6 +44,8 @@ export function registerLocationHttp(
     readonly times: readonly TimeOfDay[];
     /** Who each person plays: the one who moves. */
     readonly players: Players;
+    /** Whoever a person plays went somewhere else. */
+    readonly moved: (id: string) => Promise<void>;
   },
 ): void {
   const route = createRouteRegistrar(api);
@@ -98,13 +100,15 @@ export function registerLocationHttp(
     sendJson(res, 200, { records } satisfies LocationsResponse);
   });
 
-  // A played character has no activity, so they go straight there. Who moves
-  // is whoever the person plays, never the request.
+  // A played character goes straight there, and what they were doing stays
+  // behind. Who moves is whoever the person plays, never the request.
   route("move", "POST", async (req, res, viewer) => {
     const { placeId } = MovePayloadSchema.parse(await readJsonBody(req));
     const actor = await deps.players.of(viewer).playing();
     if (!actor) throw new WatchingError();
+    const before = await location.record(actor.id);
     const record = await location.place(actor.id, placeId);
+    if (record.placeId !== before?.placeId) await deps.moved(actor.id);
     sendJson(res, 200, {
       record: clientRecord(record),
     } satisfies MoveResponse);

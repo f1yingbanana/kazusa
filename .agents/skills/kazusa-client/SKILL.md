@@ -89,7 +89,9 @@ character, Who's active, Play as character; a character's page tabs (Page,
 Memory, Looks, Stickers, their own wiki).
 
 **Inspector**: character header and toolbar (Message, Talk in person or Go
-there, Stop while thinking, Watch, Wiki, Memory, Chats, Timeline, Brain), Now,
+there, Stop while thinking, Watch, Wiki, Memory, Chats, Timeline, Brain), Now
+(on your own, **Set activity** says what you're doing,
+`features/characters/activity-dialog.tsx`; the status bar and More open it too),
 Desires, Friends (`features/characters/friends.tsx`: friends and open requests,
 live), Recent, Model; Place (people here, ways); Chat (rename, add, leave, open
 to join). The Brain sheet traces a brain session's model calls live.

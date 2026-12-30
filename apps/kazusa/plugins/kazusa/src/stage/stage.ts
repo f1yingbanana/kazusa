@@ -16,6 +16,21 @@ export const STAGE_CONFIG = z.strictObject({
 export type StageConfig = z.infer<typeof STAGE_CONFIG>;
 
 /**
+ * What the person playing someone says they are doing, for the others to see.
+ * It has no end and wakes nobody: it stands until they say otherwise, go
+ * somewhere else, or stop playing.
+ */
+export interface PlayedActivity {
+  readonly id: string;
+  /** Its category, like a character's own activities. */
+  readonly type: string;
+  /** In their own words, when they gave any. */
+  readonly description?: string;
+  /** Sim time (epoch ms) they said so. */
+  readonly startedAt: number;
+}
+
+/**
  * Whether a character is in the world, and who plays them. Offstage, nothing
  * happens to them: no wakes, no attention, no place in the world; what reaches
  * them (texts) waits in their inbox until they come back. Onstage, their own
@@ -34,6 +49,8 @@ export interface StageRecord {
   readonly playedSince?: number;
   /** They were offstage, and came on to be played by that person. */
   readonly broughtOn?: true;
+  /** What the person has them doing; gone with the play it was said in. */
+  readonly activity?: PlayedActivity;
 }
 
 /** A person and the character they play. */
@@ -75,6 +92,14 @@ export interface Stage {
     person: Person | undefined,
     at: number,
   ): Promise<StageRecord | undefined>;
+  /**
+   * Records what the person playing them has them doing, or nothing. Returns
+   * the record it replaced. Only someone played has one here.
+   */
+  setActivity(
+    id: string,
+    activity: PlayedActivity | undefined,
+  ): Promise<StageRecord>;
   /** The character this person plays, if any. */
   playing(person: string): Promise<string | undefined>;
   /**
@@ -226,6 +251,16 @@ export function createStage(
       });
       if (previous?.playedBy) byPerson.delete(previous.playedBy);
       if (person) byPerson.set(person.id, id);
+      return previous;
+    },
+    async setActivity(id, activity) {
+      const previous = await store.lookup(id);
+      if (!previous?.playedBy) throw new Error(`${id} isn't being played.`);
+      const { activity: _before, ...record } = previous;
+      await store.register(id, {
+        ...record,
+        ...(activity ? { activity } : {}),
+      });
       return previous;
     },
     playing: async (person) => (await players()).get(person),

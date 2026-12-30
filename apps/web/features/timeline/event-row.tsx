@@ -268,7 +268,8 @@ export const EventRow = memo(function EventRow({
         unknown,
         monologue,
       } = event.payload;
-      const formattedDuration = fmt.duration(duration * MINUTE);
+      const formattedDuration =
+        duration === undefined ? undefined : fmt.duration(duration * MINUTE);
       title = (
         <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
           <ActorList actors={actors} />
@@ -292,15 +293,17 @@ export const EventRow = memo(function EventRow({
           ) : where ? (
             <PlaceChip id={where} quiet />
           ) : null}
-          <Tooltip label={t("events.taskStarted.estimatedTimeLeft")}>
-            <span
-              tabIndex={0}
-              aria-label={formattedDuration}
-              className="cursor-help rounded-md px-1 outline-none hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-ui-primary"
-            >
-              {formattedDuration}
-            </span>
-          </Tooltip>
+          {formattedDuration ? (
+            <Tooltip label={t("events.taskStarted.estimatedTimeLeft")}>
+              <span
+                tabIndex={0}
+                aria-label={formattedDuration}
+                className="cursor-help rounded-md px-1 outline-none hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-ui-primary"
+              >
+                {formattedDuration}
+              </span>
+            </Tooltip>
+          ) : null}
         </span>
       );
       if (taskDesc || monologue) {

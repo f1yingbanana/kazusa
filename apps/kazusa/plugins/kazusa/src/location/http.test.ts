@@ -21,7 +21,7 @@ const playing = (id?: string) =>
 
 type Handler = (req: unknown, res: unknown) => Promise<boolean>;
 
-function setup() {
+function setup(at = "club") {
   const routes: Record<string, Handler> = {};
   const api = {
     config: { gateway: { auth: { token: "test-service-token" } } },
@@ -34,10 +34,15 @@ function setup() {
     if (placeId !== "library") throw new Error(`No place called ${placeId}.`);
     return { placeId, since: 1_000 };
   });
+  const moved = vi.fn(async () => {});
   registerLocationHttp(api, {
-    location: { place } as unknown as LocationService,
+    location: {
+      place,
+      record: async () => ({ placeId: at, since: 0 }),
+    } as unknown as LocationService,
     times,
     players: playing("natsu"),
+    moved,
   });
   const post = async (body: unknown) => {
     const req = Object.assign(
@@ -62,7 +67,7 @@ function setup() {
     });
     return { status, body: JSON.parse(json || "{}") as unknown };
   };
-  return { place, post };
+  return { place, moved, post };
 }
 
 describe("POST /kazusa/move", () => {
@@ -74,6 +79,15 @@ describe("POST /kazusa/move", () => {
       record: { placeId: "library", since: 1_000 },
     });
     expect(place).toHaveBeenCalledWith("natsu", "library");
+  });
+
+  it("leaves what they were doing behind, unless they were there already", async () => {
+    const away = setup();
+    await away.post({ placeId: "library" });
+    expect(away.moved).toHaveBeenCalledWith("natsu");
+    const there = setup("library");
+    await there.post({ placeId: "library" });
+    expect(there.moved).not.toHaveBeenCalled();
   });
 
   it("refuses while watching: nobody is there to move", async () => {
@@ -89,6 +103,7 @@ describe("POST /kazusa/move", () => {
       location: { place } as unknown as LocationService,
       times,
       players: playing(),
+      moved: async () => {},
     });
     const req = Object.assign(
       Readable.from([Buffer.from(JSON.stringify({ placeId: "library" }))]),
@@ -134,6 +149,7 @@ describe("POST /kazusa/places/edit", () => {
       location: { pages: { edit } } as unknown as LocationService,
       times,
       players: playing(),
+      moved: async () => {},
     });
     return async (body: unknown) => {
       const req = Object.assign(
@@ -240,6 +256,7 @@ describe("GET /kazusa/places", () => {
       location: { world } as unknown as LocationService,
       times,
       players: playing(),
+      moved: async () => {},
     });
     let json = "";
     await handler?.(

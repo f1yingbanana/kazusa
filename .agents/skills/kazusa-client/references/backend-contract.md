@@ -226,9 +226,14 @@ pushed as SSE `desires`. The timeline route skips reading chat ledgers when
 - `POST /kazusa/player { characterId | null }` → `{ player }`: who the person
   plays, or `null` to watch (`play`). SSE `player { player }`; the world
   response and `GET /kazusa/chats` carry `operator` and `player`.
-  `CharacterStatus.playedBy` marks a played character. Acting routes (`send`,
-  `typing`, `chats/manage`, `move`) act as the played character, and answer 409
-  while watching; the console with the system agent acts as the operator.
+  `CharacterStatus.playedBy` marks a played character.
+- `POST /kazusa/player/activity { activity: { type, description? } | null }` →
+  `{ status }`: what the character they play is doing (`play`; 409 while
+  watching). Their `CharacterStatus.task` then has no `endAt`, and no
+  `description` if they gave none: show the category instead.
+- Acting routes (`send`, `typing`, `chats/manage`, `move`) act as the played
+  character, and answer 409 while watching; the console with the system agent
+  acts as the operator.
 
 ### Built: context settings
 
@@ -472,7 +477,7 @@ characters; it never parses their prose.
 
 | Kind                                                     | Producer (same code path that writes the ledger)                                                 | Payload                                                                                                                                              |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `task.started`                                           | Taskman `start_task`                                                                             | `{ taskId, type, description, duration, endAt, summary?, monologue?, replacedTaskId? }`                                                              |
+| `task.started`                                           | Taskman `start_task`, or what a player says (no `duration` or `endAt`)                           | `{ taskId, type, description, duration, endAt, summary?, monologue?, replacedTaskId? }`                                                              |
 | `task.delayed`                                           | Taskman `delay_task`                                                                             | `{ taskId, endAt, reason?, monologue? }`                                                                                                             |
 | `message.sent`                                           | Messaging canonical acceptance                                                                   | `{ messageId, sequence, senderId, preview }`, with `actors` = sender + audience                                                                      |
 | `chat.created` / `chat.renamed` / `chat.members_changed` | Messaging chat management                                                                        | `{ title?, added?, removed? }`                                                                                                                       |

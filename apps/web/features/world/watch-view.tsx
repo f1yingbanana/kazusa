@@ -3,6 +3,7 @@
 import type { JournalKind } from "@kazusa/client";
 import { useMemo } from "react";
 import { useTranslations } from "use-intl";
+import { useActivityText } from "@/hooks/use-activity-label";
 import { useCharacter, useCharacterStatus } from "@/hooks/use-characters";
 import { useChats } from "@/hooks/use-chats";
 import { usePlace } from "@/hooks/use-location";
@@ -78,6 +79,7 @@ export function AloneScene({
   const placeId = location && !location.trip ? location.placeId : undefined;
   const place = usePlace(placeId);
   const { events } = useRecentEvents(characterId, 1, THOUGHTS);
+  const activityText = useActivityText();
   const latest = events[0];
   const thought =
     latest && "monologue" in latest.payload
@@ -87,7 +89,7 @@ export function AloneScene({
   const where = location?.trip
     ? t("onTheWay")
     : (place?.name ?? t("somewhere"));
-  const doing = status?.task?.description;
+  const doing = status?.task && activityText(status.task);
 
   return (
     <section

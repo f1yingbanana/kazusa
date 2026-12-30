@@ -294,7 +294,6 @@ export default definePluginEntry({
     });
     placesRef.current = location.pages;
     const scene = registerScene(api, createRouteRegistrar(api));
-    registerLocationHttp(api, { location, times: scene.times, players });
     registerWorldUpdate(api, { clock, location, broadcaster });
     registerRepoSearch(api);
     // On unless a world turns it off: observing is what the client is for.
@@ -305,6 +304,7 @@ export default definePluginEntry({
     registerClockHttp(api, clock, {
       players,
       onPlay: () => milestones.reach("firstPlay"),
+      activities: () => taskman.categories,
       console: () => {
         const agent = systemConsole.agent();
         const member = systemConsole.member();
@@ -330,6 +330,12 @@ export default definePluginEntry({
       stage,
       company: async (agentId, from, to) =>
         (await messagingRef.current?.company(agentId, from, to)) ?? [],
+    });
+    registerLocationHttp(api, {
+      location,
+      times: scene.times,
+      players,
+      moved: (id) => taskman.setPlayed(id, undefined),
     });
     const perceptionRef: {
       current?: Pick<ReturnType<typeof registerPerception>, "runInput">;
@@ -679,6 +685,8 @@ export default definePluginEntry({
         if (failed.length)
           throw new AggregateError(failed, failed.map(String).join("; "));
       },
+      finishActivity: (id, activity, at) =>
+        taskman.finishPlayed(id, activity, at),
       reschedule: (id) => taskman.reschedule(id),
       resumeDesires: desires.resume,
       drain: (id) => perception.takeOver(id),

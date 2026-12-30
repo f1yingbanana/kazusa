@@ -1815,6 +1815,19 @@
         "stopPlayingFrom": "你将结束扮演，转为旁观。{current} 在回顾你代为做过的事后，会恢复自主思考。"
       }
     },
+    "activity": {
+      "set": "设置活动",
+      "change": "更改活动",
+      "title": "你在做什么？",
+      "description": "这里的人都能看到，直到你更改或离开这里。",
+      "nothing": "无",
+      "details": "详情（可选）",
+      "detailsPlaceholder": "松饼，再来一杯咖啡",
+      "detailsHint": "只有正在和你当面交谈的人能看到。",
+      "cancel": "取消",
+      "confirm": "确认",
+      "error": "无法设置你的活动"
+    },
     "recent": {
       "loading": "加载中…",
       "empty": "尚无记录。",

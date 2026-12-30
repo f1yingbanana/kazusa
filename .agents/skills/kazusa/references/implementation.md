@@ -1139,18 +1139,20 @@ connect these modules in process.
   judged, delivered and kept in the ledger, so "I saw you zoom by" works, but
   never enters `noticed`, which means who is here now. Noticing is one-way.
 - **With you** lists noticed people and your own huddle's members there, with
-  their activity and huddle. Noted for optimization: busy places mean many
-  `notice` judgments, uncapped for now. Overhearing is a later feature.
+  their activity and huddle: its category for anyone, its description only
+  within your own huddle. Noted for optimization: busy places mean many `notice`
+  judgments, uncapped for now. Overhearing is a later feature.
 - **RPC** operator `location.place`; **the played character moves**
   `POST /kazusa/move` `{ placeId }` (who moves is whoever the person plays,
-  never the request; with no activity of record they go straight there through
-  the same `place()`: seen arriving and leaving, out of their huddles; 409 while
+  never the request; with no lease they go straight there through the same
+  `place()`: seen arriving and leaving, out of their huddles; 409 while
   watching); taking someone over stops a trip at the place being passed
-  (`halt`); a played character shows no activity in others' **With you**; **read
-  models** `GET /kazusa/places`, `GET /kazusa/locations`; **SSE** `location` on
-  every record write (place, trip start, arrival, `noticed` change) and
-  `journal` for each confirmed sighting (`location.noticed`; the timeline reads
-  it back from the observer's `:tasks` ledger metadata like any task row).
+  (`halt`); a played character shows what the person says they are doing
+  (§3.10), or nothing, in others' **With you**; **read models**
+  `GET /kazusa/places`, `GET /kazusa/locations`; **SSE** `location` on every
+  record write (place, trip start, arrival, `noticed` change) and `journal` for
+  each confirmed sighting (`location.noticed`; the timeline reads it back from
+  the observer's `:tasks` ledger metadata like any task row).
 - **Known gap**: a lease started before Location existed has no `where`, so its
   holder is treated as at `home` until their next `start_task`.
 
@@ -1296,6 +1298,13 @@ connect these modules in process.
   watching), else the character played, whose own `members: [arona]` is their
   own in-world chat with her. `byPlayer` rides on the delivery and the stimulus
   (what Perception keeps for the timeline).
+- **What the person has them doing** (`StageRecord.activity`, set by
+  `taskman.setPlayed` through `POST /kazusa/player/activity`): one of
+  `taskman.categories` (sent as `world.activities`) and, if they like, their own
+  words, for **With you** and the client. Not a lease: it has no end, wakes
+  nobody and moves no desires. Rows go in their `:tasks` ledger as for any
+  activity. It ends when the person changes it, goes to another place, or stops
+  playing (`finishActivity`, before the hand-back turn reads that ledger).
 - **Handing back** (`release`): desires resume from `playedSince`, the wake
   returns, and `handBack` (`stage/hand-back.ts`): when the person said or moved
   something as them, a turn to look back (`sleep.lookBack`, the by-hand night
