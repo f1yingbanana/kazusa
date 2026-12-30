@@ -178,7 +178,7 @@ shared/wiki/                          WORLD WIKI (canon; author and ARONA write)
 workspaces/<agent_id>/                PERSONAL (the character's mind)
 ├── (who they are: their World Wiki page; SOUL.md and IDENTITY.md are not read)
 ├── MEMORY.md                         always loaded: who I am lately, goals, plans
-├── .start/                           both as before their first story, for publishing
+├── .start/                           both as before they first wrote, for publishing
 └── wiki/
     ├── characters/<id>.md            people (same id as the world page; a visitor's is
     │                                 their id without `guest:`, kept in `peer_id`)
@@ -721,10 +721,11 @@ survives.
 ### 7.5 A name nothing answers to
 
 `knownOrNew`, for `remember`, at any time: when `about` resolves to neither a
-page of theirs nor a world page, nothing is written; the reply lists the closest
-pages they have, from the same retrieval `recall` uses (`similarTo`). They say
-it again about one of those, or with `new: true`. Without this a friend called
-by first name got a second page.
+page of theirs nor a world page and they have pages like it (`similarTo`, the
+same retrieval `recall` uses), nothing is written; the reply lists the closest.
+They say it again about one of those, or with `new: true`. With none like it the
+page is made at once. Without this a friend called by first name got a second
+page.
 
 ### 7.6 Read models
 
@@ -922,10 +923,12 @@ again from the message store. A look writes its pages and then moves the mark;
 stopped in between, the stories themselves say how far it came. An answer that
 couldn't be judged yet is held, so it isn't paid for twice unless the Gateway
 stops too. One that can't be read halves what is asked about next time, and the
-last 2,000 characters are let go. Whatever failed is tried later, less and less
-often, and other characters aren't held up. What someone still could not look
-back on after 48 sim hours is let go. The first pass begins at the present, and
-so does one after more than 48 sim hours without any.
+last 2,000 characters are let go. A look that failed is tried later, less and
+less often, and other characters aren't held up; once it is judged, a page or a
+state that can't be written is logged and let go, as trying again would write
+the rest twice. What someone still could not look back on after 48 sim hours is
+let go. The first pass begins at the present, and so does one after more than 48
+sim hours without any.
 
 **Their first look** changes pages their author wrote, so before the first write
 `MEMORY.md` and `wiki/` are copied to `.start/` ([worlds](worlds.md)).

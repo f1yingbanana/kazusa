@@ -1,6 +1,6 @@
 "use client";
 
-import { buildIndex, ShelfTiles } from "@kazusa/pages";
+import { buildIndex, ShelfTiles, usePlainText } from "@kazusa/pages";
 import { ChevronRightIcon, TriangleAlertIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useMemo } from "react";
@@ -53,6 +53,7 @@ function FrontPage({ agent }: { agent: string | undefined }) {
   const viewer = agent ? byId.get(agent) : undefined;
   const target = usePageTarget();
   const [, setParams] = useQueryStates(wikiParsers);
+  const plain = usePlainText();
   const index = useMemo(() => buildIndex(data?.pages ?? []), [data]);
   const [told, recent] = useMemo(() => {
     const latest = (kind: "story" | "day") =>
@@ -148,12 +149,12 @@ function FrontPage({ agent }: { agent: string | undefined }) {
                     <span className="flex min-w-0 flex-1 flex-col text-sm">
                       <span className="truncate font-bold">{page.name}</span>
                       <span className="truncate text-ui-soft">
-                        {page.summary}
+                        {plain(page.summary)}
                       </span>
                     </span>
                   ) : (
                     <span className="min-w-0 flex-1 truncate text-sm">
-                      {page.summary || page.name}
+                      {plain(page.summary) || page.name}
                     </span>
                   )}
                   <ChevronRightIcon

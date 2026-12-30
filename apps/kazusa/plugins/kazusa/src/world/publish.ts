@@ -208,10 +208,16 @@ export function authoredPage(raw: string): string | undefined {
   let section = "";
   let dropping = false;
   let inFront = false;
+  let inChats = false;
   for (const [at, line] of raw.split(/\r?\n/).entries()) {
     if (line === "---" && (at === 0 || inFront)) inFront = at === 0;
     // Chats never go, so neither does which of them it came from.
-    if (inFront && /^(?:seen|said):/.test(line)) continue;
+    inChats =
+      inFront &&
+      (/^(?:seen|said):/.test(line) ||
+        // The lines its value goes on for.
+        (inChats && /^(?:\s|-(?:\s|$)|$)/.test(line)));
+    if (inChats) continue;
     const heading = /^## (.+?)\s*$/.exec(line)?.[1];
     if (heading !== undefined) {
       section = heading;

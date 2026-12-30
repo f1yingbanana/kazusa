@@ -391,8 +391,9 @@ Characters own and update their own subjective Personal Wiki:
    exchanges contact info, they initialize a new card at
    `workspaces/<id>/wiki/characters/<peer_id>.md` with initial `summary`,
    `relation_type: acquaintance`, and an initial `## Quick Impression`.
-2. **Social Evolution**: during conversations, and as they look back (memory.md
-   §7.8), the card is updated:
+2. **Social Evolution**: as they look back (memory.md §7.8), `relation`,
+   `## Lately` and `## What they think of me` are brought up to date. During
+   conversations the card is updated:
    - Adjust `summary` and `relation_type` as their dynamic evolves.
    - Update `## Quick Impression` to reflect current sentiment and open
      conversational threads.
