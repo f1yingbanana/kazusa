@@ -198,9 +198,11 @@ function withEach(raw: string, more: PageChange["each"]) {
   // Whatever else is written there by hand stays as it is.
   const lines = sectionOf(raw, ONES).trim().split("\n").filter(Boolean);
   for (const [name, text] of more) {
-    const at = lines.findIndex(
-      (line) => key(LINE.exec(line)?.[1] ?? "") === key(name),
-    );
+    const at = lines.findIndex((line) => {
+      const [, had] = LINE.exec(line) ?? [];
+      // One of only an emoji has no words to go by.
+      return had && (had === name || (key(name) && key(had) === key(name)));
+    });
     if (at < 0) lines.push(`- ${name}: ${text}`);
     else lines[at] = `- ${LINE.exec(lines[at])![1]}: ${text}`;
   }
@@ -379,11 +381,16 @@ export function createOwnLife(deps: {
     }
     for (const id of mentionsIn(words, candidates.values())) {
       const page = candidates.get(id)!;
-      if (id !== agentId && page.kind !== "story" && !touched.has(id))
-        touched.set(id, {
-          id,
-          names: page.kind === "person" ? namesOf(id, page) : pageNames(page),
-        });
+      if (id === agentId || page.kind === "story" || touched.has(id)) continue;
+      const names =
+        page.kind === "person" ? namesOf(id, page) : pageNames(page);
+      if (page.kind !== "person" || world.pages.has(id))
+        touched.set(id, { id, names });
+      else {
+        // Nor is anyone else the world has no page on taken for a character.
+        const own = names.filter((name) => !isCharacter(name));
+        if (hasName(words, own)) touched.set(id, { id, names: own });
+      }
     }
     return touched;
   };
