@@ -64,6 +64,7 @@ const mocks = vi.hoisted(() => ({
   machine: [] as MachineResource[],
   releaseStatus: "current",
   updateUrl: null as string | null,
+  worldUpdate: undefined as undefined | Record<string, unknown>,
   newerKazusa: null as string | null,
   saveGeneral: vi.fn(),
   setPicture: vi.fn(),
@@ -521,7 +522,7 @@ vi.mock("@/hooks/use-world-update", () => ({
     unknown: string,
   ) => version.version ?? version.commit?.slice(0, 7) ?? unknown,
   useWorldUpdate: () => ({
-    update: undefined,
+    update: mocks.worldUpdate,
     admin: "System",
     known: false,
     canAsk: true,
@@ -1363,6 +1364,30 @@ describe("UpdateSaveDialog", () => {
     render(wrapSWR(createElement(UpdateSaveDialog)));
     expect(screen.getByText("Made with Kazusa 0.13.0")).toBeTruthy();
     expect(screen.getByText(/Update Kazusa first/)).toBeTruthy();
+  });
+
+  it("says what new code does where somebody explained it", async () => {
+    const trust = "Only update if you trust its creator.";
+    mocks.worldUpdate = { changes: ["code"] };
+    render(wrapSWR(createElement(UpdateSaveDialog)));
+    act(() => openUpdateSaveDialog());
+    expect(screen.getByText("Runs new code on your computer")).toBeTruthy();
+    expect(screen.getByText(trust)).toBeTruthy();
+    cleanup();
+    const page = "https://worlds.example.com/harbor/code";
+    mocks.worldUpdate = { changes: ["code"], explained: page };
+    render(wrapSWR(createElement(UpdateSaveDialog)));
+    expect(screen.getByText("Runs new code on your computer")).toBeTruthy();
+    expect(screen.queryByText(trust)).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "See what it does" }),
+    ).toHaveProperty("href", page);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Cancel" }),
+      ),
+    );
+    mocks.worldUpdate = undefined;
   });
 
   it("asks the system agent straight away without saving", async () => {

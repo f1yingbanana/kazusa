@@ -8,6 +8,7 @@
       "title": "Made with Kazusa {version}",
       "body": "<link>Update Kazusa</link> first, or it may not work right."
     },
+    "explained": "Reviewed by AI. <link>See what it does</link>",
     "cancel": "Cancel",
     "confirm": "Confirm",
     "close": "Close",
@@ -3428,7 +3429,7 @@
       "codeAndSkills": "Includes code and AI skills",
       "includesCode": "Includes code",
       "includesSkills": "Includes AI skills",
-      "warned": "Players are warned before they start your world.",
+      "warned": "Players are warned unless an AI review explains it.",
       "yoursFrom": "This world came from {repository}",
       "yoursElsewhere": "This world wasn't started here",
       "yours": "Only publish it if it's yours.",

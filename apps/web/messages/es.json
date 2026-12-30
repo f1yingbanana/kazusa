@@ -8,6 +8,7 @@
       "title": "Creado con Kazusa {version}",
       "body": "<link>Actualiza Kazusa</link> primero o puede que no funcione bien."
     },
+    "explained": "Revisado por IA. <link>Mira qué hace</link>",
     "cancel": "Cancelar",
     "confirm": "Confirmar",
     "close": "Cerrar",
@@ -3428,7 +3429,7 @@
       "codeAndSkills": "Incluye código y habilidades de IA",
       "includesCode": "Incluye código",
       "includesSkills": "Incluye habilidades de IA",
-      "warned": "Se avisa a los jugadores antes de que empiecen tu mundo.",
+      "warned": "Se advierte a los jugadores, salvo que una revisión por IA lo explique.",
       "yoursFrom": "Este mundo viene de {repository}",
       "yoursElsewhere": "Este mundo no se empezó aquí",
       "yours": "Publícalo solo si es tuyo.",

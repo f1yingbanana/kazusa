@@ -8,6 +8,7 @@
       "title": "使用 Kazusa {version} 制作",
       "body": "请先<link>更新 Kazusa</link>，否则可能无法正常运行。"
     },
+    "explained": "已由 AI 审核。<link>查看它做什么</link>",
     "cancel": "取消",
     "confirm": "确认",
     "close": "关闭",
@@ -3428,7 +3429,7 @@
       "codeAndSkills": "包含代码和 AI 技能",
       "includesCode": "包含代码",
       "includesSkills": "包含 AI 技能",
-      "warned": "玩家开始你的世界前会看到提醒。",
+      "warned": "如果没有 AI 审核说明，玩家会看到警告。",
       "yoursFrom": "这个世界来自 {repository}",
       "yoursElsewhere": "这个世界不是在这里创建的",
       "yours": "只有它是你的作品时才能发布。",

@@ -398,13 +398,53 @@ describe("SetupGuide", () => {
     ).toBe(false);
   });
 
+  it("warns of a version nobody explained, though the list had one that was", async () => {
+    const listed: WorldOption = {
+      ...WORLD_WITH_DEFAULT,
+      id: "Bay",
+      title: "Bay",
+      downloaded: false,
+      includes: ["code"],
+      explained: "https://worlds.example.com/bay/code",
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
+        Response.json(
+          init?.method === "POST"
+            ? { ...listed, downloaded: true, explained: null }
+            : { progress: null },
+        ),
+      ),
+    );
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({ worlds: [listed] }),
+      }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: /Bay/ }));
+    await waitFor(() =>
+      expect(
+        screen.getByText("Only start it if you trust its creator."),
+      ).toBeTruthy(),
+    );
+    expect(screen.queryByRole("link", { name: "See what it does" })).toBeNull();
+  });
+
   it("warns of a world with code or skills of its own once it's picked", () => {
-    const world = (id: string, includes: WorldOption["includes"]) => ({
+    const world = (
+      id: string,
+      includes: WorldOption["includes"],
+      explained?: string,
+    ) => ({
       ...WORLD_WITH_DEFAULT,
       id,
       title: id,
       includes,
+      explained,
     });
+    const page = "https://worlds.example.com/bay/code";
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => Response.json({ progress: null })),
@@ -416,6 +456,7 @@ describe("SetupGuide", () => {
           worlds: [
             world("Harbor", ["code", "skills"]),
             world("Inland", ["skills"]),
+            world("Bay", ["code"], page),
             world("Plain", []),
           ],
         }),
@@ -428,6 +469,13 @@ describe("SetupGuide", () => {
     expect(screen.getByText(trust)).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: /Inland/ }));
     expect(screen.getByText("Uses its creator's AI skills")).toBeTruthy();
+    // It says so still, but nobody has to go by trust.
+    fireEvent.click(screen.getByRole("radio", { name: /Bay/ }));
+    expect(screen.getByText("Runs code on your computer")).toBeTruthy();
+    expect(screen.queryByText(trust)).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "See what it does" }),
+    ).toHaveProperty("href", page);
     fireEvent.click(screen.getByRole("radio", { name: /Plain/ }));
     expect(screen.queryByText(trust)).toBeNull();
     expect(screen.getByRole("button", { name: "Continue" })).toHaveProperty(

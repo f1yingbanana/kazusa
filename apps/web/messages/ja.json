@@ -8,6 +8,7 @@
       "title": "Kazusa {version}で作成",
       "body": "先に<link>Kazusaをアップデート</link>しないと、正しく動かない場合があります。"
     },
+    "explained": "AIが審査しました。<link>内容を見る</link>",
     "cancel": "キャンセル",
     "confirm": "確定",
     "close": "閉じる",
@@ -3428,7 +3429,7 @@
       "codeAndSkills": "コードとAIスキルを含みます",
       "includesCode": "コードを含みます",
       "includesSkills": "AIスキルを含みます",
-      "warned": "プレイヤーには、始める前に警告が表示されます。",
+      "warned": "AIの審査による説明がなければ、プレイヤーに警告が表示されます。",
       "yoursFrom": "このワールドは{repository}から来ています",
       "yoursElsewhere": "このワールドはここで始めたものではありません",
       "yours": "自分のワールドの場合だけ公開してください。",
