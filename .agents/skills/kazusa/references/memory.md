@@ -891,9 +891,10 @@ familiar, and from a stranger, which should bring up nothing about the stranger.
 
 ### 7.8 Looking back (`src/stories/`, `memory/own-life.ts`)
 
-This is being added in parts. Nobody looks back unless `stories.characters`
-names them, and until this takes their place `reflect` and the night (§7.5) go
-on for everyone, them included.
+This is being added in parts, and what follows (with §12's word on `reflect`) is
+how it ends. So far nobody looks back unless `stories.characters` names them,
+and `reflect` and the night (§7.5) go on for everyone. Someone named does both:
+both write to their pages, and both move their states.
 
 Now and then a character looks back on what they lived through. What stood out
 becomes a story, told as they tell it, on a page of their own wiki; how things
