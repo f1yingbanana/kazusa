@@ -4,6 +4,7 @@ import type {
   PageLink,
   RecallWeights,
 } from "../messaging/episodes.ts";
+import { pageIdOf } from "./familiarity.ts";
 import type { MemoryIndex } from "./index.ts";
 import {
   linkedPages,
@@ -63,6 +64,8 @@ export interface RecallMode {
   readonly associations?: boolean;
   /** A reached note searches the conversation it came from (default on). */
   readonly noteSources?: boolean;
+  /** A story brings what was said in it, as its page lists it (default off). */
+  readonly storySources?: boolean;
 }
 
 /**
@@ -130,8 +133,9 @@ export const ACTIVE_RECALL: RecallMode = {
     weights: { text: 1 },
     diversity: 1,
   },
-  signals: ["mention", "keyword", "semantic"],
+  signals: ["mention", "keyword", "semantic", "story"],
   maxEntities: 5,
+  storySources: true,
 };
 
 /** What the cues were embedded as, in `searchConcerns`' order. */
@@ -200,15 +204,19 @@ export function recollect(
   // The notes the wiki reached search the conversations they came from
   //. Other passages searching the chats by their words and vectors
   // found more on the engineered set and cost precision on the real pool.
-  const cues =
-    mode.noteSources === false
-      ? []
-      : wikiCues(index, wiki([])).slice(0, MAX_NOTE_SOURCES);
+  const first = mode.noteSources === false ? [] : wiki([]);
+  const cues: PageLink[] = [
+    ...wikiCues(index, first).slice(0, MAX_NOTE_SOURCES),
+    // So they tell it by what was said, not only by how they remember it.
+    ...(mode.storySources ? first : []).flatMap(({ id, personal }) =>
+      personal?.kind === "story" && personal.said.length
+        ? [{ id, names: [], said: personal.said }]
+        : [],
+    ),
+  ];
 
   const searched = concerns.map((concern) => concern.text);
-  const seeds = new Set(
-    (request.seeds ?? []).map((id) => id.replace(/^user:/, "")),
-  );
+  const seeds = new Set((request.seeds ?? []).map(pageIdOf));
   // Only pages they can see: a name or alias of a page they don't know
   // never searches their chats, and its passages never rank them.
   const pages = linkedPages(index, request, searched.join("\n"), seeds);
@@ -231,7 +239,7 @@ export function recollect(
               index.personal(agentId).get(page.id)
             )?.kind === "person",
         )
-        .flatMap((page) => [page.id, `user:${page.id}`]);
+        .flatMap((page) => [page.id, `user:${page.id}`, `guest:${page.id}`]);
   const context = mode.episodes.context?.length
     ? [...mode.episodes.context, concerns[0]?.named ?? ""].join("\n")
     : undefined;

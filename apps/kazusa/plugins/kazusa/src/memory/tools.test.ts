@@ -238,7 +238,7 @@ describe("recall", () => {
       {
         agentId: "mara-vell",
         query: expect.objectContaining({
-          speakers: ["hope-marrow", "user:hope-marrow"],
+          speakers: ["hope-marrow", "user:hope-marrow", "guest:hope-marrow"],
         }),
       },
     ]);

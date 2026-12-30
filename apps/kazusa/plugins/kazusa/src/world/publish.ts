@@ -210,7 +210,8 @@ export function authoredPage(raw: string): string | undefined {
   let inFront = false;
   for (const [at, line] of raw.split(/\r?\n/).entries()) {
     if (line === "---" && (at === 0 || inFront)) inFront = at === 0;
-    if (inFront && /^seen:/.test(line)) continue;
+    // Chats never go, so neither does which of them it came from.
+    if (inFront && /^(?:seen|said):/.test(line)) continue;
     const heading = /^## (.+?)\s*$/.exec(line)?.[1];
     if (heading !== undefined) {
       section = heading;
@@ -401,7 +402,9 @@ export function readRelease(
     const slept = () =>
       hasStart() ||
       nights.has(id) ||
-      existsSync(path.join(world, home, "wiki/days")) ||
+      ["wiki/days", "wiki/stories"].some((lived) =>
+        existsSync(path.join(world, home, lived)),
+      ) ||
       wentOverADay(world, id);
     const before = [files.length, skipped.length] as const;
     if (current || !slept()) addKnown(home);

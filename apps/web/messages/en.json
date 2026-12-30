@@ -1740,6 +1740,7 @@
       "counts": {
         "characters": "{count, plural, one {# character} other {# characters}}",
         "concepts": "{count, plural, one {# concept} other {# concepts}}",
+        "stories": "{count, plural, one {# story} other {# stories}}",
         "days": "{count, plural, one {# day in a diary} other {# days in a diary}}"
       },
       "keptInMindLabel": "Kept in mind",
@@ -2361,6 +2362,7 @@
       "worldAsItIs": "The world as it is",
       "latestDiaryAria": "Latest diary days",
       "latestDiaryHeading": "Latest in the diary",
+      "latestStories": "Latest stories",
       "problems": {
         "title": "Problems",
         "eyebrow": "Every wiki",

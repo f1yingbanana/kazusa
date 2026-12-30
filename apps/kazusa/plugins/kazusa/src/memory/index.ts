@@ -9,7 +9,7 @@ import {
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { WorldModel } from "./knowledge.ts";
-import { parsePage, type Page } from "./page.ts";
+import { paragraphsOf, parsePage, type Page } from "./page.ts";
 import { anyOf, mergeTiers, Speller, type SpelledQuery } from "./spelling.ts";
 
 export const WORLD_SCOPE = "world";
@@ -76,7 +76,9 @@ export function chunksOf(page: Page): Array<{
     // Search text only: no L0 passage is ever rendered, so its join never
     // reaches a model (bench vectors are keyed by this exact text).
     open("L0", [page.name, ...page.aliases, page.summary].join(" · ")),
-    ...(page.lead ? [open("L1", page.lead)] : []),
+    ...(page.kind === "story" ? paragraphsOf(page.lead) : [page.lead])
+      .filter(Boolean)
+      .map((text) => open("L1", text)),
     // One bullet or paragraph at a time: long sections otherwise lose to any
     // short page that mentions the word once.
     // A part only the page's own character knows is never looked up.
@@ -115,12 +117,19 @@ const vectorRows = (db: DatabaseSync, model: string): VectorRow[] =>
     .all(model) as unknown as VectorRow[];
 
 interface EmbeddedChunk {
+  readonly story: boolean;
   readonly date?: string;
   readonly news?: boolean;
   readonly pageId: string;
   readonly layer: ChunkLayer;
   readonly text: string;
   readonly vector: Float32Array;
+}
+
+interface SearchOptions {
+  readonly limit?: number;
+  /** Their stories only, in place of everything else. */
+  readonly stories?: boolean;
 }
 
 /** Remembered answers before they are all dropped (`MemoryIndex.memo`). */
@@ -283,7 +292,7 @@ export class MemoryIndex {
     );
     this.useVectors(options.model ?? "");
     this.db.exec(
-      `CREATE VIRTUAL TABLE chunks USING fts5(scope UNINDEXED, page UNINDEXED, layer UNINDEXED, date UNINDEXED, news UNINDEXED, text, tokenize = '${FTS_TOKENIZER}')`,
+      `CREATE VIRTUAL TABLE chunks USING fts5(scope UNINDEXED, page UNINDEXED, layer UNINDEXED, date UNINDEXED, news UNINDEXED, story UNINDEXED, text, tokenize = '${FTS_TOKENIZER}')`,
     );
   }
 
@@ -362,7 +371,7 @@ export class MemoryIndex {
   private insert(scope: string, page: Page): void {
     this.changed(scope);
     const statement = this.db.prepare(
-      "INSERT INTO chunks (scope, page, layer, date, news, text) VALUES (?, ?, ?, ?, ?, ?)",
+      "INSERT INTO chunks (scope, page, layer, date, news, story, text) VALUES (?, ?, ?, ?, ?, ?, ?)",
     );
     for (const chunk of chunksOf(page)) {
       statement.run(
@@ -371,6 +380,7 @@ export class MemoryIndex {
         chunk.layer,
         chunk.date ?? "",
         chunk.news ? 1 : 0,
+        page.kind === "story" ? 1 : 0,
         chunk.text,
       );
     }
@@ -419,20 +429,30 @@ export class MemoryIndex {
 
   /**
    * BM25 over the world and this character's pages only, typo tolerant: a match
-   * through another spelling counts less than an exact one.
+   * through another spelling counts less than an exact one. Their stories are
+   * searched apart, so that neither fills the other's `limit`.
    */
-  search(agentId: string, text: string, limit = 200): SearchHit[] {
+  search(
+    agentId: string,
+    text: string,
+    { limit = 200, stories = false }: SearchOptions = {},
+  ): SearchHit[] {
     return this.remembered(
-      `search\u0000${this.generation}\u0000${agentId}\u0000${limit}\u0000${text}`,
-      () => this.searchNow(agentId, text, limit),
+      `search\u0000${this.generation}\u0000${agentId}\u0000${limit}\u0000${stories}\u0000${text}`,
+      () => this.searchNow(agentId, text, limit, stories),
     );
   }
 
-  private searchNow(agentId: string, text: string, limit: number): SearchHit[] {
+  private searchNow(
+    agentId: string,
+    text: string,
+    limit: number,
+    stories: boolean,
+  ): SearchHit[] {
     const { tiers } = this.spell(text);
     if (!tiers.length) return [];
     const statement = this.db.prepare(
-      "SELECT rowid AS id, scope, page, layer, date, news, text, bm25(chunks) AS rank FROM chunks WHERE chunks MATCH ? AND scope IN (?, ?) ORDER BY rank LIMIT ?",
+      "SELECT rowid AS id, scope, page, layer, date, news, text, bm25(chunks) AS rank FROM chunks WHERE chunks MATCH ? AND scope IN (?, ?) AND story = ? ORDER BY rank LIMIT ?",
     );
     type Row = {
       id: number;
@@ -449,8 +469,9 @@ export class MemoryIndex {
         weight,
         rows: statement.all(
           match,
-          WORLD_SCOPE,
+          stories ? personalScope(agentId) : WORLD_SCOPE,
           personalScope(agentId),
+          stories ? 1 : 0,
           limit,
         ) as Row[],
       })),
@@ -676,6 +697,7 @@ export class MemoryIndex {
         const vector = this.vectorByHash.get(textHash(chunk.text));
         if (vector)
           chunks.push({
+            story: page.kind === "story",
             pageId: page.id,
             layer: chunk.layer,
             text: chunk.text,
@@ -724,9 +746,18 @@ export class MemoryIndex {
     return this.vectorByHash.get(textHash(text));
   }
 
-  /** Cosine over the world and this character's pages only, best first. */
-  nearest(agentId: string, query: Float32Array, limit = 200): SearchHit[] {
+  /**
+   * Cosine over the world and this character's pages only, best first; their
+   * stories apart, as for `search`.
+   */
+  nearest(
+    agentId: string,
+    query: Float32Array,
+    { limit = 200, stories = false }: SearchOptions = {},
+  ): SearchHit[] {
     const toward = unit(query, true);
+    if (stories)
+      return this.scored(personalScope(agentId), toward, true).slice(0, limit);
     // The world's half is the same for everyone: kept per query vector while
     // the world's chunks and vectors stand. Merging the two sorted halves,
     // the world's first on a tie, is the stable sort of world-then-own.
@@ -753,10 +784,15 @@ export class MemoryIndex {
   }
 
   /** One scope's passages by cosine to the unit `query`, best first (stable). */
-  private scored(scope: string, query: Float32Array): SearchHit[] {
+  private scored(
+    scope: string,
+    query: Float32Array,
+    stories = false,
+  ): SearchHit[] {
     const hits: SearchHit[] = [];
     for (const chunk of this.embedded(scope)) {
-      if (chunk.vector.length !== query.length) continue;
+      if (chunk.story !== stories || chunk.vector.length !== query.length)
+        continue;
       hits.push({
         scope,
         pageId: chunk.pageId,

@@ -1740,6 +1740,7 @@
       "counts": {
         "characters": "{count, plural, other {# 位角色}}",
         "concepts": "{count, plural, other {# 个概念}}",
+        "stories": "{count, plural, other {# 个故事}}",
         "days": "{count, plural, other {# 篇日记}}"
       },
       "keptInMindLabel": "记在心里",
@@ -2361,6 +2362,7 @@
       "worldAsItIs": "世界的真实设定",
       "latestDiaryAria": "最近几篇日记",
       "latestDiaryHeading": "最近日记",
+      "latestStories": "最近的故事",
       "problems": {
         "title": "问题列表",
         "eyebrow": "全部百科",

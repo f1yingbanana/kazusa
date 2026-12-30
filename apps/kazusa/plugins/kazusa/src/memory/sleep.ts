@@ -145,6 +145,8 @@ export interface Subject {
   readonly page?: Page;
   /** Nobody has a page on it, theirs or the world's: writing makes one. */
   readonly unknown: boolean;
+  /** Someone whose id is not their page's: a visitor's `guest:<id>`. */
+  readonly personId?: string;
 }
 
 export interface SleepDeps {
@@ -722,7 +724,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
     }
 
     const subject = deps.subject(agentId, input.about);
-    const { id, kind, name, page } = subject;
+    const { id, kind, name, page, personId } = subject;
     const first = await knownOrNew(agentId, subject, input.about, input.new);
     if (first) return first;
     // A view changes as memory does (memory.md §7.5): a line rewritten or one
@@ -744,7 +746,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
         agentId,
         fileOf(agentId, kind, id),
         (raw) => {
-          let next = raw ?? newPage(name, "my guess");
+          let next = raw ?? newPage(name, "my guess", personId);
           if (input.summary)
             next = withField(next, "summary", JSON.stringify(input.summary));
           if (input.relation)
