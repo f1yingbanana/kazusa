@@ -7,6 +7,7 @@ import { useMemo } from "react";
 import { useTranslations } from "use-intl";
 import { useCharacters } from "@/hooks/use-characters";
 import { usePageName, useWikiLint, useWikiList } from "@/hooks/use-wiki";
+import { useFormatters } from "@/lib/i18n/format";
 import { useSources } from "@/lib/source/provider";
 import { shortName } from "@/lib/format";
 import { cx } from "@/ui/cx";
