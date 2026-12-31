@@ -594,7 +594,7 @@ export function registerMessagingHttp(
       ),
     );
     const cast = castOf(getConfig());
-    const { friends, incoming, outgoing, starting, settled } =
+    const { friends, incoming, outgoing, starting, settled, ended } =
       await messaging.friendsOf(
         character,
         cast.includes(character) ? cast : [],
@@ -605,6 +605,7 @@ export function registerMessagingHttp(
       outgoing: [...outgoing],
       starting: [...starting],
       settled: [...settled],
+      ended: [...ended],
     } satisfies FriendsResponse);
   });
   route("friends/manage", "POST", async (req, res, viewer) => {

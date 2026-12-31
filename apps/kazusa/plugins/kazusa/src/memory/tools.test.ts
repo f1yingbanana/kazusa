@@ -127,9 +127,12 @@ describe("who starts as friends", () => {
     write("bo/wiki", "ann", "learned: always known");
     write("bo/.start/wiki", "ann", "learned: always known");
     const { are, set } = service().startingFriends;
-    expect(are("ann", "bo")).toBe(true);
+    // The Gateway registers more than once.
+    const another = service().startingFriends;
+    expect(another.are("ann", "bo")).toBe(true);
     set("ann", "bo", false);
     expect(are("ann", "bo")).toBe(false);
+    expect(another.are("ann", "bo")).toBe(false);
     for (const file of ["ann/wiki/characters/bo", "bo/wiki/characters/ann"])
       expect(
         readFileSync(path.join(root, "agents", `${file}.md`), "utf8"),

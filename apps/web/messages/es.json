@@ -1799,8 +1799,10 @@
       "becameFriends": "Ahora son amigos",
       "stoppedBeingFriends": "Ya no son amigos",
       "friendsByDefault": "Amigos por defecto",
-      "defaultHint": "Se aplica ya y en partidas nuevas.",
-      "defaultSettled": "Solo en partidas nuevas, no en esta."
+      "defaultHint": "Cambia esta partida y las nuevas.",
+      "defaultAfterFriends": "Se hicieron amigos en esta partida y eso queda así: solo cambia las nuevas.",
+      "defaultAfterEnd": "Dejaron de ser amigos en esta partida y eso queda así: solo cambia las nuevas.",
+      "defaultAfterRequest": "Hubo solicitud de amistad y deciden ellos. Solo cambian las partidas nuevas."
     },
     "playAs": {
       "title": "Jugar como personaje",

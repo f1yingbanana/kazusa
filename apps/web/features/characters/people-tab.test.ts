@@ -10,6 +10,7 @@ import { PeopleTab } from "./people-tab";
 let canManage = true;
 let starting = ["bo"];
 let settled: string[] = [];
+let ended: string[] = [];
 const setStartingFriends = vi.fn(async (_payload: unknown) => {});
 const people = ["ann", "bo", "cy"].map(
   (id) =>
@@ -37,7 +38,14 @@ vi.mock("@/hooks/use-characters", () => ({
 }));
 vi.mock("@/hooks/use-friends", () => ({
   useFriends: () => ({
-    data: { friends: ["bo"], incoming: [], outgoing: [], starting, settled },
+    data: {
+      friends: ["bo"],
+      incoming: [],
+      outgoing: [],
+      starting,
+      settled,
+      ended,
+    },
   }),
   useSetStartingFriends: () => setStartingFriends,
 }));
@@ -57,6 +65,7 @@ afterEach(() => {
   canManage = true;
   starting = ["bo"];
   settled = [];
+  ended = [];
   setStartingFriends.mockClear();
 });
 
@@ -80,7 +89,7 @@ describe("PeopleTab", () => {
     fireEvent.click(card("About bo"));
     const friends = screen.getByRole("switch", { name: "Friends by default" });
     expect(friends.getAttribute("aria-checked")).toBe("true");
-    screen.getByText(/Applies now/);
+    screen.getByText(/Changes this game/);
     await act(async () => void fireEvent.click(friends));
     expect(setStartingFriends).toHaveBeenCalledWith({
       pair: ["ann", "bo"],
@@ -91,6 +100,7 @@ describe("PeopleTab", () => {
   it("shows how they started, and that play changed it", () => {
     starting = ["cy"];
     settled = ["bo", "cy"];
+    ended = ["cy"];
     show();
     expect(card("About cy").textContent).toContain("No longer friends");
     expect(card("About bo").textContent).toContain("Now friends");
@@ -98,20 +108,21 @@ describe("PeopleTab", () => {
     expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe(
       "true",
     );
-    screen.getByText(/not this one/);
+    screen.getByText(/stopped being friends in this game/);
     fireEvent.click(card("About bo"));
     expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe(
       "false",
     );
-    screen.getByText(/not this one/);
+    screen.getByText(/became friends in this game/);
   });
 
   it("says the default won't change them now while a request is open", () => {
+    starting = ["bo", "cy"];
     settled = ["cy"];
     show();
     expect(card("About cy").textContent).toContain("Not friends");
     fireEvent.click(card("About cy"));
-    screen.getByText(/not this one/);
+    screen.getByText(/friend request was sent in this game/);
   });
 
   it("offers no switch to anyone else", () => {

@@ -65,6 +65,7 @@ describe("Friends", () => {
     expect(await friends.listOf("natsu", ["airi", "yoshimi"])).toEqual({
       starting: ["airi"],
       settled: ["yoshimi"],
+      ended: [],
       friends: ["airi"],
       incoming: ["yoshimi"],
       outgoing: [],
@@ -133,6 +134,7 @@ describe("Friends", () => {
       friends: [],
       starting: ["natsu"],
       settled: ["natsu"],
+      ended: ["natsu"],
     });
 
     // Strangers who became friends.

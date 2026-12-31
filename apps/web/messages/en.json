@@ -1799,8 +1799,10 @@
       "becameFriends": "Now friends",
       "stoppedBeingFriends": "No longer friends",
       "friendsByDefault": "Friends by default",
-      "defaultHint": "Applies now and to new games.",
-      "defaultSettled": "Applies to new games, not this one."
+      "defaultHint": "Changes this game and new ones.",
+      "defaultAfterFriends": "They became friends in this game. That stays, so this only changes new ones.",
+      "defaultAfterEnd": "They stopped being friends in this game. That stays, so this only changes new ones.",
+      "defaultAfterRequest": "A friend request was sent in this game. They decide, so only new games change."
     },
     "playAs": {
       "title": "Play as character",

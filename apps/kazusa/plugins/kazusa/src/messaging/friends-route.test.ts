@@ -18,6 +18,7 @@ function setup(playing: { id: string; name: string } | undefined) {
     outgoing: new Set<string>(),
     starting: new Set(["ako"]),
     settled: new Set(["iori"]),
+    ended: new Set<string>(),
   }));
   const manageFriend = vi.fn<Messaging["manageFriend"]>(async () => "asked");
   const setStartingFriends = vi.fn<Messaging["setStartingFriends"]>();
@@ -81,6 +82,7 @@ describe("friends routes", () => {
         outgoing: [],
         starting: ["ako"],
         settled: ["iori"],
+        ended: [],
       },
     });
     expect(h.friendsOf).toHaveBeenCalledWith("hina", ["hina", "ako", "iori"]);

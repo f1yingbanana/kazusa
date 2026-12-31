@@ -4,6 +4,7 @@ import {
   statValue,
   statWord,
   type CharacterSummary,
+  type FriendsResponse,
   type StatDefinition,
 } from "@kazusa/client";
 import {
@@ -103,13 +104,11 @@ export function PeopleTab({ character }: { character: CharacterSummary }) {
                       one={one}
                       other={byId.get(one.id)}
                       stats={pairStats}
-                      friends={
-                        one.simulated
-                          ? friendList?.friends.includes(one.id)
+                      pair={
+                        friendList && one.simulated
+                          ? pairOf(friendList, one.id)
                           : undefined
                       }
-                      starts={friendList?.starting.includes(one.id) ?? false}
-                      settled={friendList?.settled.includes(one.id) ?? false}
                       open={open === one.id}
                       onToggle={() => setOpen(open === one.id ? null : one.id)}
                     />
@@ -165,9 +164,7 @@ function Acquaintance({
   one,
   other,
   stats,
-  friends,
-  starts,
-  settled,
+  pair,
   open,
   onToggle,
 }: {
@@ -176,11 +173,7 @@ function Acquaintance({
   other: CharacterSummary | undefined;
   stats: readonly StatDefinition[];
   /** Undefined while it loads, and for who can't be friends. */
-  friends: boolean | undefined;
-  /** Whether they start as friends, which play can change. */
-  starts: boolean;
-  /** Whether play has a say, so the default no longer changes them now. */
-  settled: boolean;
+  pair: Pair | undefined;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -191,11 +184,9 @@ function Acquaintance({
       name={one.name}
       face={<Face id={one.id} name={one.name} other={other} />}
       under={
-        words.length || !one.simulated || friends !== undefined ? (
+        words.length || !one.simulated || pair ? (
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-ui-soft">
-            {friends === undefined ? null : (
-              <Standing friends={friends} starts={starts} />
-            )}
+            {pair ? <Standing pair={pair} /> : null}
             {words.length ? (
               <span className="truncate font-bold text-ui-accent-ink">
                 {words.join(" · ")}
@@ -211,20 +202,31 @@ function Acquaintance({
       open={open}
       onToggle={onToggle}
     >
-      <Mirror
-        self={self}
-        one={one}
-        other={other}
-        friends={friends}
-        starts={starts}
-        settled={settled}
-      />
+      <Mirror self={self} one={one} other={other} pair={pair} />
     </AcquaintanceCard>
   );
 }
 
+/** What two characters are to each other on their phones. */
+interface Pair {
+  readonly friends: boolean;
+  /** Whether they start as friends, which play can change. */
+  readonly starts: boolean;
+  /** Whether play has a say, so the default no longer changes them now. */
+  readonly settled: boolean;
+  /** Whether one of them ended it. */
+  readonly ended: boolean;
+}
+
+const pairOf = (list: FriendsResponse, id: string): Pair => ({
+  friends: list.friends.includes(id),
+  starts: list.starting.includes(id),
+  settled: list.settled.includes(id),
+  ended: list.ended.includes(id),
+});
+
 /** Whether they are friends now, and whether that came of play. */
-function Standing({ friends, starts }: { friends: boolean; starts: boolean }) {
+function Standing({ pair: { friends, starts, ended } }: { pair: Pair }) {
   const t = useTranslations("characters.people");
   const Icon = friends ? UserCheckIcon : UserXIcon;
   return (
@@ -237,13 +239,13 @@ function Standing({ friends, starts }: { friends: boolean; starts: boolean }) {
         )}
       />
       {t(
-        friends === starts
-          ? friends
+        friends
+          ? starts
             ? "friends"
-            : "notFriends"
-          : friends
-            ? "becameFriends"
-            : "stoppedBeingFriends",
+            : "becameFriends"
+          : ended
+            ? "stoppedBeingFriends"
+            : "notFriends",
       )}
     </span>
   );
@@ -251,13 +253,11 @@ function Standing({ friends, starts }: { friends: boolean; starts: boolean }) {
 
 /** Whether two characters start as friends, for whoever runs the world to set. */
 function FriendsSwitch({
-  pair,
-  starts,
-  settled,
+  ids,
+  pair: { friends, starts, settled, ended },
 }: {
-  pair: [string, string];
-  starts: boolean;
-  settled: boolean;
+  ids: [string, string];
+  pair: Pair;
 }) {
   const t = useTranslations("characters.people");
   const setStartingFriends = useSetStartingFriends();
@@ -267,12 +267,20 @@ function FriendsSwitch({
       <SwitchRow
         grouped
         label={t("friendsByDefault")}
-        hint={t(settled ? "defaultSettled" : "defaultHint")}
+        hint={t(
+          !settled
+            ? "defaultHint"
+            : friends
+              ? "defaultAfterFriends"
+              : ended
+                ? "defaultAfterEnd"
+                : "defaultAfterRequest",
+        )}
         checked={saving ?? starts}
         disabled={saving !== undefined}
         onCheckedChange={(next) => {
           setSaving(next);
-          setStartingFriends({ pair, friends: next })
+          setStartingFriends({ pair: ids, friends: next })
             .catch((error: unknown) =>
               toast.error(t("friendsError"), {
                 description: error instanceof Error ? error.message : undefined,
@@ -290,16 +298,12 @@ function Mirror({
   self,
   one,
   other,
-  friends,
-  starts,
-  settled,
+  pair,
 }: {
   self: CharacterSummary;
   one: Acquaintance;
   other: CharacterSummary | undefined;
-  friends: boolean | undefined;
-  starts: boolean;
-  settled: boolean;
+  pair: Pair | undefined;
 }) {
   const t = useTranslations("characters.people");
   const tPages = useTranslations("pages.people");
@@ -319,12 +323,8 @@ function Mirror({
   return (
     <Opinions
       start={
-        canManage && friends !== undefined ? (
-          <FriendsSwitch
-            pair={[self.id, one.id]}
-            starts={starts}
-            settled={settled}
-          />
+        canManage && pair ? (
+          <FriendsSwitch ids={[self.id, one.id]} pair={pair} />
         ) : null
       }
       end={

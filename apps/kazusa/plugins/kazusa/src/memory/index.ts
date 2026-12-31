@@ -196,6 +196,17 @@ export interface MemoryIndexOptions {
 export class MemoryIndex {
   private readonly db = new DatabaseSync(":memory:");
   private readonly files = new Map<string, Map<string, Known>>();
+  /**
+   * What each character's pages say of friends, for `register.ts`. Kept here
+   * because every registration shares the index.
+   */
+  readonly onPages = new Map<
+    string,
+    {
+      readonly friends: ReadonlyMap<string, boolean | "known">;
+      readonly until: number;
+    }
+  >();
   /** Typo tolerance (`spelling.ts`), its lookups kept until a page changes. */
   private readonly speller = new Speller({
     count: (query, cap) =>

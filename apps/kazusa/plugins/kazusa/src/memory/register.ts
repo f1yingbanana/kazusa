@@ -517,13 +517,8 @@ export function registerMemory(
   );
   const nameOf = (id: string): string | undefined =>
     index.world().pages.get(id)?.name;
-  const onPages = new Map<
-    string,
-    {
-      readonly friends: ReadonlyMap<string, boolean | "known">;
-      readonly until: number;
-    }
-  >();
+  const { onPages } = index;
+
   /**
    * What `agentId`'s pages say of being friends with each person they are on:
    * their `friends`, else "known" for who they have always known.

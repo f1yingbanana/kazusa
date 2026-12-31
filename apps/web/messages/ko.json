@@ -1799,8 +1799,10 @@
       "becameFriends": "이제 친구",
       "stoppedBeingFriends": "더 이상 친구 아님",
       "friendsByDefault": "기본값: 친구",
-      "defaultHint": "지금과 새 게임에 모두 적용됩니다.",
-      "defaultSettled": "지금 게임이 아닌 새 게임에만 적용됩니다."
+      "defaultHint": "이 게임과 새 게임에 모두 적용됩니다.",
+      "defaultAfterFriends": "이 게임에서 친구가 된 것은 그대로 두고, 새 게임에만 적용됩니다.",
+      "defaultAfterEnd": "이 게임에서 친구를 끊은 것은 그대로 두고, 새 게임에만 적용됩니다.",
+      "defaultAfterRequest": "이 게임에 친구 요청이 있어 본인들이 정하므로, 새 게임에만 적용됩니다."
     },
     "playAs": {
       "title": "캐릭터로 플레이",

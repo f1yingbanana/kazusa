@@ -1087,6 +1087,7 @@ export class Messaging {
         outgoing: [],
         starting: [],
         settled: [],
+        ended: [],
       }
     );
   }

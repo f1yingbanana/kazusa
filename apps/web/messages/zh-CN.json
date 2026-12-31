@@ -1799,8 +1799,10 @@
       "becameFriends": "现在是好友",
       "stoppedBeingFriends": "不再是好友",
       "friendsByDefault": "默认为好友",
-      "defaultHint": "立即生效，也用于新游戏。",
-      "defaultSettled": "只影响新游戏，不影响当前游戏。"
+      "defaultHint": "影响当前游戏和新游戏。",
+      "defaultAfterFriends": "他们在当前游戏中成了好友，这不会改变，因此只影响新游戏。",
+      "defaultAfterEnd": "他们在当前游戏中不再是好友，这不会改变，因此只影响新游戏。",
+      "defaultAfterRequest": "当前游戏中有过好友申请，由他们自己决定，因此只影响新游戏。"
     },
     "playAs": {
       "title": "扮演角色",

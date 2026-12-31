@@ -1799,8 +1799,10 @@
       "becameFriends": "今はフレンド",
       "stoppedBeingFriends": "もうフレンドではない",
       "friendsByDefault": "初期設定でフレンド",
-      "defaultHint": "今すぐ反映。新しいゲームにも適用。",
-      "defaultSettled": "新しいゲームにのみ適用。"
+      "defaultHint": "このゲームと新しいゲームに反映。",
+      "defaultAfterFriends": "このゲームでフレンドになったことは変わらず、新しいゲームにのみ反映されます。",
+      "defaultAfterEnd": "このゲームでフレンドをやめたことは変わらず、新しいゲームにのみ反映されます。",
+      "defaultAfterRequest": "このゲームで申請があり本人たち次第のため、新しいゲームにのみ反映されます。"
     },
     "playAs": {
       "title": "キャラクターとして参加",
