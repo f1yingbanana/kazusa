@@ -4,7 +4,7 @@ import {
   type FriendsResponse,
   type ManageFriendPayload,
   type ManageFriendResponse,
-  type SetFriendsPayload,
+  type StartingFriendsPayload,
 } from "@kazusa/client";
 import { buildUrl, postJson, request } from "../http";
 
@@ -29,9 +29,11 @@ export async function fetchFriends(
   );
 }
 
-/** Makes two characters friends or not, as whoever runs the world. */
-export async function setFriends(payload: SetFriendsPayload): Promise<void> {
-  await postJson<unknown>(buildUrl("/kazusa/friends/set"), payload);
+/** Says whether two characters start as friends, as whoever runs the world. */
+export async function setStartingFriends(
+  payload: StartingFriendsPayload,
+): Promise<void> {
+  await postJson<unknown>(buildUrl("/kazusa/friends/start"), payload);
 }
 
 /** Asks, accepts, turns down or deletes, as whoever is played. */

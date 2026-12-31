@@ -19,7 +19,7 @@ import { useMemo, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
-import { useFriends, useSetFriends } from "@/hooks/use-friends";
+import { useFriends, useSetStartingFriends } from "@/hooks/use-friends";
 import { useStats } from "@/hooks/use-stats";
 import { usePageLookup, useWikiList, useWikiPage } from "@/hooks/use-wiki";
 import { acquaintances, type Acquaintance } from "@/lib/characters/cast-book";
@@ -108,6 +108,7 @@ export function PeopleTab({ character }: { character: CharacterSummary }) {
                           ? friendList?.friends.includes(one.id)
                           : undefined
                       }
+                      starts={friendList?.starting.includes(one.id) ?? false}
                       open={open === one.id}
                       onToggle={() => setOpen(open === one.id ? null : one.id)}
                     />
@@ -164,6 +165,7 @@ function Acquaintance({
   other,
   stats,
   friends,
+  starts,
   open,
   onToggle,
 }: {
@@ -173,6 +175,8 @@ function Acquaintance({
   stats: readonly StatDefinition[];
   /** Undefined while it loads, and for who can't be friends. */
   friends: boolean | undefined;
+  /** Whether they start as friends, which play can change. */
+  starts: boolean;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -203,33 +207,45 @@ function Acquaintance({
       open={open}
       onToggle={onToggle}
     >
-      <Mirror self={self} one={one} other={other} friends={friends} />
+      <Mirror
+        self={self}
+        one={one}
+        other={other}
+        friends={friends}
+        starts={starts}
+      />
     </AcquaintanceCard>
   );
 }
 
-/** Whether two characters are friends, for whoever runs the world to set. */
+/** Whether two characters start as friends, for whoever runs the world to set. */
 function FriendsSwitch({
   pair,
   friends,
+  starts,
 }: {
   pair: [string, string];
   friends: boolean;
+  starts: boolean;
 }) {
   const t = useTranslations("characters.people");
-  const setFriends = useSetFriends();
+  const setStartingFriends = useSetStartingFriends();
   const [saving, setSaving] = useState<boolean>();
   return (
     <div className="rounded-2xl bg-ui-surface inset-ring inset-ring-ui-line">
       <SwitchRow
         grouped
-        label={t("friends")}
-        hint={t("friendsHint")}
-        checked={saving ?? friends}
+        label={t("startAsFriends")}
+        hint={
+          friends === starts
+            ? t("friendsHint")
+            : t(friends ? "becameFriends" : "stoppedBeingFriends")
+        }
+        checked={saving ?? starts}
         disabled={saving !== undefined}
         onCheckedChange={(next) => {
           setSaving(next);
-          setFriends({ pair, friends: next })
+          setStartingFriends({ pair, friends: next })
             .catch((error: unknown) =>
               toast.error(t("friendsError"), {
                 description: error instanceof Error ? error.message : undefined,
@@ -248,11 +264,13 @@ function Mirror({
   one,
   other,
   friends,
+  starts,
 }: {
   self: CharacterSummary;
   one: Acquaintance;
   other: CharacterSummary | undefined;
   friends: boolean | undefined;
+  starts: boolean;
 }) {
   const t = useTranslations("characters.people");
   const tPages = useTranslations("pages.people");
@@ -273,7 +291,11 @@ function Mirror({
     <Opinions
       start={
         canManage && friends !== undefined ? (
-          <FriendsSwitch pair={[self.id, one.id]} friends={friends} />
+          <FriendsSwitch
+            pair={[self.id, one.id]}
+            friends={friends}
+            starts={starts}
+          />
         ) : null
       }
       end={

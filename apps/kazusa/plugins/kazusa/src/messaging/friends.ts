@@ -48,6 +48,8 @@ export interface FriendList {
   readonly incoming: readonly string[];
   /** They asked, and wait for one; a request turned down stays here. */
   readonly outgoing: readonly string[];
+  /** Who they start as friends with, whatever came of it in play. */
+  readonly starting: readonly string[];
 }
 
 /** A text, or a place in a group, refused for not being friends. */
@@ -127,28 +129,27 @@ export class Friends {
   }
 
   /**
-   * Make them friends or not, from the start and now, as whoever runs the world
-   * decides: nobody asks, and neither is told.
+   * Whether they start as friends, as whoever runs the world decides. What came
+   * of it in play stays: only a pair with no record changes now.
    */
-  async set(a: string, b: string, friends: boolean): Promise<void> {
+  setStart(a: string, b: string, friends: boolean): void {
     this.starting.set(a, b, friends);
-    // What came of it in play goes before the pages.
-    if (await this.store.lookup(pairKey(a, b)))
-      await this.store.register(pairKey(a, b), { friends });
   }
 
   async listOf(id: string, others: readonly string[]): Promise<FriendList> {
     const friends: string[] = [];
     const incoming: string[] = [];
     const outgoing: string[] = [];
+    const starting: string[] = [];
     for (const other of others) {
       if (other === id) continue;
       const pair = await this.between(id, other);
+      if (this.starting.are(id, other)) starting.push(other);
       if (pair.friends) friends.push(other);
       else if (pair.asked?.by === id) outgoing.push(other);
       else if (pair.asked && !pair.asked.declined) incoming.push(other);
     }
-    return { friends, incoming, outgoing };
+    return { friends, incoming, outgoing, starting };
   }
 
   private async change(

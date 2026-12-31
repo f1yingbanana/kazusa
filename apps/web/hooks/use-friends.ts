@@ -3,7 +3,7 @@
 import type {
   FriendsResponse,
   ManageFriendPayload,
-  SetFriendsPayload,
+  StartingFriendsPayload,
 } from "@kazusa/client";
 import { useCallback } from "react";
 import useSWR, { useSWRConfig } from "swr";
@@ -13,7 +13,7 @@ import {
   friendsKey,
   isFriendsKey,
   manageFriend,
-  setFriends,
+  setStartingFriends,
 } from "@/lib/source/friends/http";
 import { useSources } from "@/lib/source/provider";
 
@@ -51,11 +51,11 @@ export function useFriendship(): (other: string) => Friendship | undefined {
   );
 }
 
-export function useSetFriends() {
+export function useSetStartingFriends() {
   const { mutate } = useSWRConfig();
   return useCallback(
-    async (payload: SetFriendsPayload) => {
-      await setFriends(payload);
+    async (payload: StartingFriendsPayload) => {
+      await setStartingFriends(payload);
       await mutate(isFriendsKey(payload.pair));
     },
     [mutate],

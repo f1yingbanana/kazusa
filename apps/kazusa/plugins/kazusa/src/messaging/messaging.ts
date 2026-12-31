@@ -1070,11 +1070,11 @@ export class Messaging {
     return change;
   }
 
-  /** Whoever runs the world makes two characters friends or not. */
-  async setFriends(a: string, b: string, areFriends: boolean): Promise<void> {
+  /** Whoever runs the world says whether two characters start as friends. */
+  setStartingFriends(a: string, b: string, areFriends: boolean): void {
     const { friends } = this.deps;
     if (!friends) throw new Error("This world has no friend lists.");
-    await this.serial.enqueue("messages", () => friends.set(a, b, areFriends));
+    friends.setStart(a, b, areFriends);
     this.deps.friendsChanged?.([a, b]);
   }
 
@@ -1085,6 +1085,7 @@ export class Messaging {
         friends: others.filter((other) => other !== id),
         incoming: [],
         outgoing: [],
+        starting: [],
       }
     );
   }

@@ -306,6 +306,8 @@ export const FriendsResponseSchema = z.object({
   incoming: z.array(z.string()),
   /** They asked. */
   outgoing: z.array(z.string()),
+  /** Who they start as friends with, whatever came of it in play. */
+  starting: z.array(z.string()),
 });
 export type FriendsResponse = z.infer<typeof FriendsResponseSchema>;
 
@@ -333,14 +335,16 @@ export const ManageFriendResponseSchema = z.object({
 });
 export type ManageFriendResponse = z.infer<typeof ManageFriendResponseSchema>;
 
-/** POST /kazusa/friends/set: the owner makes two characters friends or not. */
-export const SetFriendsPayloadSchema = z.object({
+/** POST /kazusa/friends/start: whether two characters start as friends. */
+export const StartingFriendsPayloadSchema = z.object({
   pair: z
     .tuple([z.string().min(1), z.string().min(1)])
     .refine(([a, b]) => a !== b),
   friends: z.boolean(),
 });
-export type SetFriendsPayload = z.infer<typeof SetFriendsPayloadSchema>;
+export type StartingFriendsPayload = z.infer<
+  typeof StartingFriendsPayloadSchema
+>;
 
 /** POST /kazusa/chats/settings: the owner's settings for a group. */
 export const ChatSettingsPayloadSchema = z.object({

@@ -1795,8 +1795,11 @@
       "friends": "Friends",
       "friendsHint": "Only friends can text each other.",
       "notFriends": "Not friends",
-      "friendsError": "Couldn't change who's friends",
-      "friendsHow": "Open someone to change whether they're friends."
+      "friendsError": "Couldn't change who starts as friends",
+      "friendsHow": "Open someone to change whether they start as friends.",
+      "startAsFriends": "Start as friends",
+      "becameFriends": "They became friends in play.",
+      "stoppedBeingFriends": "They stopped being friends in play."
     },
     "playAs": {
       "title": "Play as character",

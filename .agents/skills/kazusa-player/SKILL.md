@@ -84,8 +84,9 @@ Check these in order:
   and they decide whether to say yes. Talking in person needs no friendship.
   **Friends** on a character's card shows their friends and open requests, and
   **⋯ → Delete friend** ends one without telling them. The world's owner can
-  make any two who know each other friends or not, such as enemies: **Edit
-  friends** there, open the other person, and use the **Friends** switch.
+  choose whether any two who know each other start as friends, such as enemies:
+  **Edit friends** there, open the other person, and use **Start as friends**.
+  It changes them now too, unless they made or ended the friendship in play.
 - **Group chats:** **New chat**, tick several friends, give a **Group name** if
   you like.
 - **In person:** when you're at the same place as them, their card shows **Talk

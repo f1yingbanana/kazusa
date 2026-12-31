@@ -8,7 +8,8 @@ import { render } from "@/lib/i18n/testing";
 import { PeopleTab } from "./people-tab";
 
 let canManage = true;
-const setFriends = vi.fn(async (_payload: unknown) => {});
+let starting = ["bo"];
+const setStartingFriends = vi.fn(async (_payload: unknown) => {});
 const people = ["ann", "bo", "cy"].map(
   (id) =>
     ({
@@ -34,8 +35,10 @@ vi.mock("@/hooks/use-characters", () => ({
   }),
 }));
 vi.mock("@/hooks/use-friends", () => ({
-  useFriends: () => ({ data: { friends: ["bo"], incoming: [], outgoing: [] } }),
-  useSetFriends: () => setFriends,
+  useFriends: () => ({
+    data: { friends: ["bo"], incoming: [], outgoing: [], starting },
+  }),
+  useSetStartingFriends: () => setStartingFriends,
 }));
 vi.mock("@/hooks/use-stats", () => ({ useStats: () => ({}) }));
 vi.mock("@/hooks/use-wiki", () => ({
@@ -51,7 +54,8 @@ vi.mock("./character-avatar", () => ({ CharacterAvatar: () => null }));
 afterEach(() => {
   cleanup();
   canManage = true;
-  setFriends.mockClear();
+  starting = ["bo"];
+  setStartingFriends.mockClear();
 });
 
 const card = (name: string) =>
@@ -69,16 +73,31 @@ describe("PeopleTab", () => {
     expect(card("About dee").textContent).not.toMatch(/friends/i);
   });
 
-  it("makes two characters friends or not, for whoever runs the world", async () => {
+  it("says whether two characters start as friends, for whoever runs the world", async () => {
     show();
     fireEvent.click(card("About bo"));
-    const friends = screen.getByRole("switch", { name: "Friends" });
+    const friends = screen.getByRole("switch", { name: "Start as friends" });
     expect(friends.getAttribute("aria-checked")).toBe("true");
     await act(async () => void fireEvent.click(friends));
-    expect(setFriends).toHaveBeenCalledWith({
+    expect(setStartingFriends).toHaveBeenCalledWith({
       pair: ["ann", "bo"],
       friends: false,
     });
+  });
+
+  it("shows how they started, and that play changed it", () => {
+    starting = ["cy"];
+    show();
+    fireEvent.click(card("About cy"));
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe(
+      "true",
+    );
+    screen.getByText(/stopped being friends in play/);
+    fireEvent.click(card("About bo"));
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe(
+      "false",
+    );
+    screen.getByText(/became friends in play/);
   });
 
   it("offers no switch to anyone else", () => {

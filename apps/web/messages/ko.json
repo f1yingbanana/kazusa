@@ -1795,8 +1795,11 @@
       "friends": "친구",
       "friendsHint": "친구끼리만 메시지를 보낼 수 있습니다.",
       "notFriends": "친구 아님",
-      "friendsError": "친구 관계를 변경할 수 없습니다",
-      "friendsHow": "인물을 열면 친구 여부를 바꿀 수 있습니다."
+      "friendsError": "처음부터 친구인지 변경할 수 없습니다",
+      "friendsHow": "인물을 열면 처음부터 친구인지 바꿀 수 있습니다.",
+      "startAsFriends": "처음부터 친구",
+      "becameFriends": "플레이 중에 친구가 되었습니다.",
+      "stoppedBeingFriends": "플레이 중에 친구가 아니게 되었습니다."
     },
     "playAs": {
       "title": "캐릭터로 플레이",

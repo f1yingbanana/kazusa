@@ -88,7 +88,7 @@ on click or Space) or as its transcript.
 character, Who's active, Play as character; a character's page tabs (Page,
 Relationships, Memory, Looks, Stickers, their own wiki). Relationships
 (`people-tab.tsx`) says of each person whether they are friends, and an opened
-pair has the switch for it.
+pair has the switch for whether they start as friends.
 
 **Inspector**: character header and toolbar (Message, Talk in person or Go
 there, Stop while thinking, Watch, Wiki, Memory, Chats, Timeline, Brain), Now

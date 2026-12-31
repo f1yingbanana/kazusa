@@ -63,6 +63,7 @@ describe("Friends", () => {
     expect(await friends.add("yoshimi", "natsu")).toBe("asked");
     expect(await friends.canText("yoshimi", "natsu")).toBe(false);
     expect(await friends.listOf("natsu", ["airi", "yoshimi"])).toEqual({
+      starting: ["airi"],
       friends: ["airi"],
       incoming: ["yoshimi"],
       outgoing: [],
@@ -115,20 +116,31 @@ describe("Friends", () => {
     expect(await friends.remove("airi", "natsu")).toBe("withdrawn");
   });
 
-  it("is what the world's owner makes it, before and after they play", async () => {
+  it("starts as the world's owner says, and keeps what came of it in play", async () => {
     const kept = store<Friendship>();
     const friends = new Friends(kept, starting);
-    await friends.set("airi", "natsu", false);
+    friends.setStart("airi", "natsu", false);
     expect(await friends.canText("natsu", "airi")).toBe(false);
-    // On their pages alone, so a page edited later still counts.
+    friends.setStart("natsu", "airi", true);
+    expect(await friends.canText("natsu", "airi")).toBe(true);
     expect(kept.map.size).toBe(0);
-    await friends.add("airi", "natsu");
-    await friends.set("natsu", "airi", true);
-    expect(await friends.between("airi", "natsu")).toEqual({ friends: true });
+
     await friends.remove("airi", "natsu");
-    await friends.set("airi", "natsu", false);
-    // Nobody ended it: it reads as never having been.
-    expect(await friends.between("airi", "natsu")).toEqual({ friends: false });
+    friends.setStart("airi", "natsu", true);
+    expect(await friends.canText("airi", "natsu")).toBe(false);
+    expect(await friends.listOf("airi", ["natsu"])).toMatchObject({
+      friends: [],
+      starting: ["natsu"],
+    });
+
+    // Strangers who became friends.
+    await friends.add("yoshimi", "natsu");
+    await friends.add("natsu", "yoshimi");
+    friends.setStart("yoshimi", "natsu", false);
+    expect(await friends.listOf("yoshimi", ["natsu"])).toMatchObject({
+      friends: ["natsu"],
+      starting: [],
+    });
   });
 });
 

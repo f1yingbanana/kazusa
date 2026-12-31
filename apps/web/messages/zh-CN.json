@@ -1795,8 +1795,11 @@
       "friends": "好友",
       "friendsHint": "只有好友才能互发消息。",
       "notFriends": "不是好友",
-      "friendsError": "无法更改好友关系",
-      "friendsHow": "点开某人，即可更改是否为好友。"
+      "friendsError": "无法更改一开始是否为好友",
+      "friendsHow": "点开某人，可设置双方一开始是否为好友。",
+      "startAsFriends": "一开始就是好友",
+      "becameFriends": "后来在游戏中成为了好友。",
+      "stoppedBeingFriends": "后来在游戏中不再是好友。"
     },
     "playAs": {
       "title": "扮演角色",

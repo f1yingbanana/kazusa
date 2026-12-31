@@ -1795,8 +1795,11 @@
       "friends": "Amigos",
       "friendsHint": "Solo los amigos pueden escribirse.",
       "notFriends": "No son amigos",
-      "friendsError": "No se pudo cambiar la amistad",
-      "friendsHow": "Abre una tarjeta para cambiar si son amigos."
+      "friendsError": "No se pudo cambiar si empiezan como amigos",
+      "friendsHow": "Abre una tarjeta para cambiar si empiezan como amigos.",
+      "startAsFriends": "Empiezan como amigos",
+      "becameFriends": "Se hicieron amigos durante la partida.",
+      "stoppedBeingFriends": "Dejaron de ser amigos durante la partida."
     },
     "playAs": {
       "title": "Jugar como personaje",

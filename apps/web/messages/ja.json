@@ -1795,8 +1795,11 @@
       "friends": "フレンド",
       "friendsHint": "フレンド同士だけメッセージできます。",
       "notFriends": "フレンドではない",
-      "friendsError": "フレンド関係を変更できませんでした",
-      "friendsHow": "人物を開くと、フレンドかどうかを変更できます。"
+      "friendsError": "最初からフレンドかどうかを変更できませんでした",
+      "friendsHow": "人物を開くと、最初からフレンドかどうかを変更できます。",
+      "startAsFriends": "最初からフレンド",
+      "becameFriends": "プレイ中にフレンドになりました。",
+      "stoppedBeingFriends": "プレイ中にフレンドではなくなりました。"
     },
     "playAs": {
       "title": "キャラクターとして参加",
