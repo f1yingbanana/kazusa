@@ -450,13 +450,13 @@ describe("registerTimelineHttp", () => {
     const log = vi.fn(async (window: LogWindow) => store.log(window));
     registerTimelineHttp(api, { clock: createMockClock(), messages: log });
 
-    const page = async (before?: number) => {
+    const page = async (before?: number, kinds = "message.texted") => {
       let body = "{}";
       await routes["/kazusa/timeline"]?.(
         {
           method: "GET",
           headers: { authorization: "Bearer test-service-token" },
-          url: `/kazusa/timeline?kinds=message.sent&limit=10${before ? `&before=${before}` : ""}`,
+          url: `/kazusa/timeline?kinds=${kinds}&limit=10${before ? `&before=${before}` : ""}`,
         },
         {
           writeHead: vi.fn(),
@@ -487,6 +487,29 @@ describe("registerTimelineHttp", () => {
     expect(log.mock.calls.map(([window]) => window.limit)).toEqual([
       11, 11, 11,
     ]);
+
+    // Text chats busier than any talk don't crowd spoken lines off the page.
+    for (let sequence = 26; sequence <= 28; sequence++)
+      await store.register(`m${sequence}`, {
+        id: `m${sequence}`,
+        sequence,
+        sender: "alice",
+        senderName: "Alice",
+        chatId: "huddle:porch",
+        audience: ["alice", "bob"],
+        params: { text: `aloud ${sequence}`, requestId: `r${sequence}` },
+        timestamp: sequence - 25,
+        copies: [],
+      });
+    const spoken = await page(undefined, "message.spoken");
+    expect(spoken.events.map((event) => event.payload.messageId)).toEqual([
+      "m28",
+      "m27",
+      "m26",
+    ]);
+    expect(spoken.hasMore).toBe(false);
+    const both = await page(undefined, "message.spoken,message.texted");
+    expect(both.events).toHaveLength(10);
   });
 
   it("serves Perception's recorded decisions without collapsing them", async () => {

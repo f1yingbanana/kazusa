@@ -1344,7 +1344,8 @@
       "task_started": "开始活动",
       "task_delayed": "延长活动",
       "task_stopped": "中断活动",
-      "message_sent": "消息",
+      "message_spoken": "当面",
+      "message_texted": "消息",
       "chat_created": "新对话",
       "chat_renamed": "重命名",
       "chat_members_changed": "成员变动",
@@ -1356,7 +1357,9 @@
     "presets": {
       "highlights": "精选",
       "activity": "动态",
-      "everything": "全部"
+      "everything": "全部",
+      "spoken": "当面",
+      "texted": "消息"
     },
     "search": {
       "clock": "时钟",
@@ -1382,7 +1385,7 @@
       "title": "时间线",
       "live": "实时",
       "searchEvents": "搜索事件",
-      "detailLevel": "详细程度",
+      "show": "显示",
       "eventsLabel": "事件",
       "worldEventsLabel": "世界事件",
       "newEvents": "{count, plural, other {# 条新事件}}",
@@ -1408,7 +1411,7 @@
       "noSearchMatchesTitle": "找不到“{query}”",
       "noSearchMatchesBody": "搜索仅检查已加载的事件。试试换个词，或加载更早的历史记录。",
       "noFilterMatchesTitle": "没有符合筛选条件的事件",
-      "noFilterMatchesBody": "试试提高详细程度，或切换其他角色。",
+      "noFilterMatchesBody": "试试其他筛选条件或角色。",
       "nothingRecordedTitle": "尚无记录",
       "nothingRecordedBody": "角色行动、出行、相遇或做梦时，事件会陆续出现在这里。"
     },
@@ -1495,6 +1498,8 @@
     "heard": {
       "othersTalked": "其他人的交谈",
       "othersTalkedInChats": "其他人在 {count, plural, other {# 个聊天}}中交谈",
+      "othersTexted": "其他人发的消息",
+      "othersTextedInChats": "其他人在 {count, plural, other {# 个聊天}}中发的消息",
       "showMessages": "查看 {count, plural, other {# 条消息}}"
     },
     "burst": {

@@ -1,6 +1,6 @@
 "use client";
 
-import type { JournalEvent } from "@kazusa/client";
+import { timelineKindOf, type JournalEvent } from "@kazusa/client";
 import {
   BanIcon,
   ClockIcon,
@@ -38,10 +38,12 @@ import {
 } from "@/ui/timeline";
 import { Tooltip } from "@/ui/tooltip";
 import { CharacterAvatar } from "../characters/character-avatar";
+import { chatIcon } from "../entities/chat-meta";
 import { CharacterChip, ChatChip, PlaceChip } from "../entities/chips";
 import { OpenConversationButton, WikiPageChip } from "./chips";
 
 const MAX_ACTORS = 3;
+const TextedIcon = chatIcon("direct");
 
 function ActorList({
   actors,
@@ -777,19 +779,27 @@ export const HeardRow = memo(function HeardRow({
   const chatIds = [
     ...new Set(events.flatMap((event) => (event.chatId ? [event.chatId] : []))),
   ];
+  const texted = events.every(
+    (event) => timelineKindOf(event) === "message.texted",
+  );
   return (
     <ChronicleEntry
       value={`heard-${events[events.length - 1].id}`}
       time={fmt.time(newest.simTime)}
       dateTime={new Date(newest.simTime).toISOString()}
-      icon={<EarIcon aria-hidden />}
+      icon={texted ? <TextedIcon aria-hidden /> : <EarIcon aria-hidden />}
       variant="quiet"
       enter={enter}
       title={
         <span className="text-ui-soft">
           {chatIds.length > 1
-            ? t("heard.othersTalkedInChats", { count: chatIds.length })
-            : t("heard.othersTalked")}
+            ? t(
+                texted
+                  ? "heard.othersTextedInChats"
+                  : "heard.othersTalkedInChats",
+                { count: chatIds.length },
+              )
+            : t(texted ? "heard.othersTexted" : "heard.othersTalked")}
         </span>
       }
       trailing={

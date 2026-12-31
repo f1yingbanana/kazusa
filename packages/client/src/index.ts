@@ -2757,6 +2757,27 @@ export const JOURNAL_KINDS = JournalEventSchema.options.map<JournalKind>(
 );
 
 /**
+ * What the timeline filters by: the journal's kinds, with messages told apart
+ * by how they were said, in person or in a text chat.
+ */
+export const TIMELINE_KINDS = [
+  ...JOURNAL_KINDS.filter((kind) => kind !== "message.sent"),
+  "message.spoken",
+  "message.texted",
+] as const;
+export type TimelineKind = (typeof TIMELINE_KINDS)[number];
+
+export function timelineKindOf(event: {
+  readonly kind: JournalKind;
+  readonly chatId?: string;
+}): TimelineKind {
+  if (event.kind !== "message.sent") return event.kind;
+  return event.chatId?.startsWith("huddle:")
+    ? "message.spoken"
+    : "message.texted";
+}
+
+/**
  * GET /kazusa/timeline. List params are comma-separated on the wire. `before`
  * pages newest-first; `after` returns ascending for gap catch-up.
  */
@@ -2765,9 +2786,7 @@ export const TimelineQuerySchema = z.object({
   after: z.number().int().optional(),
   limit: z.number().int().positive().max(500).optional(),
   actors: z.array(z.string()).optional(),
-  kinds: z
-    .array(z.enum(JOURNAL_KINDS as [JournalKind, ...JournalKind[]]))
-    .optional(),
+  kinds: z.array(z.enum(TIMELINE_KINDS)).optional(),
   chats: z.array(z.string()).optional(),
 });
 export type TimelineQuery = z.infer<typeof TimelineQuerySchema>;

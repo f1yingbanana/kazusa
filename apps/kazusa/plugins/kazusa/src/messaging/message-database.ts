@@ -81,6 +81,8 @@ export interface LogWindow {
   readonly actors?: readonly string[];
   /** No message one of these sent or received. */
   readonly without?: readonly string[];
+  /** Only messages said in person, or only those sent in a text chat. */
+  readonly said?: "spoken" | "texted";
 }
 
 /** A message a search found, with how well its words matched. */
@@ -1492,6 +1494,7 @@ function createStore({
     limit,
     actors,
     without,
+    said,
   }: LogWindow): MessageDelivery[] {
     const range = [
       before === undefined ? "" : "AND m.timestamp < :before",
@@ -1516,6 +1519,11 @@ function createStore({
                          WHERE r.participant IN (SELECT value FROM json_each(:without))
                          ${received})`
       : "";
+    // `+` keeps the time index: by chat, it sorts every spoken line first.
+    const how = said
+      ? `AND +m.chat ${said === "spoken" ? "IN" : "NOT IN"}
+         (SELECT n FROM chats WHERE chat_id GLOB 'huddle:*')`
+      : "";
     const params = {
       ...(before === undefined ? {} : { before }),
       ...(after === undefined ? {} : { after }),
@@ -1524,7 +1532,7 @@ function createStore({
     };
     const newest = db
       .prepare(
-        `SELECT m.timestamp FROM messages m WHERE 1 ${range} ${who} ${notWho}
+        `SELECT m.timestamp FROM messages m WHERE 1 ${range} ${who} ${notWho} ${how}
          ORDER BY m.timestamp DESC LIMIT 1 OFFSET :skip`,
       )
       .get({ ...params, skip: Math.max(0, limit - 1) }) as
@@ -1536,7 +1544,7 @@ function createStore({
     return (
       db
         .prepare(
-          `SELECT ${MESSAGE} FROM ${FROM} WHERE 1 ${range} ${who} ${notWho} ${floor}
+          `SELECT ${MESSAGE} FROM ${FROM} WHERE 1 ${range} ${who} ${notWho} ${how} ${floor}
            ORDER BY m.timestamp DESC, m.sequence DESC`,
         )
         .all(params) as unknown as MessageRow[]

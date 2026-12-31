@@ -240,8 +240,17 @@ describe("message database", () => {
           for (const limit of [1, 5, 50, 500]) {
             // Every other window also leaves one participant's messages out.
             const without = limit === 5 || limit === 500 ? ["bob"] : undefined;
+            // Following one person also asks for one way of saying it.
+            const said =
+              actors?.length === 1
+                ? limit % 2
+                  ? ("spoken" as const)
+                  : ("texted" as const)
+                : undefined;
             const all = messages.filter(
               (m) =>
+                (!said ||
+                  m.chatId.startsWith("huddle:") === (said === "spoken")) &&
                 (before === undefined || m.timestamp < before) &&
                 (after === undefined || m.timestamp > after) &&
                 (!actors ||
@@ -259,6 +268,7 @@ describe("message database", () => {
               ...(after === undefined ? {} : { after }),
               ...(actors ? { actors } : {}),
               ...(without ? { without } : {}),
+              ...(said ? { said } : {}),
             };
             const log = store.log(window);
             expect(new Set(log.map((m) => m.id)).size).toBe(log.length);

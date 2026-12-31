@@ -194,7 +194,9 @@ describe("chronicle helpers", () => {
 
   it("maps presets and defaults cleanly for tl.kinds", () => {
     expect(effectiveTimelineKinds([])).toEqual(DEFAULT_TIMELINE_KINDS);
-    expect(DEFAULT_TIMELINE_KINDS).toContain("message.sent");
+    expect(DEFAULT_TIMELINE_KINDS).toEqual(
+      expect.arrayContaining(["message.spoken", "message.texted"]),
+    );
     expect(DEFAULT_TIMELINE_KINDS).toContain("attention.decided");
     expect(DEFAULT_TIMELINE_KINDS).not.toContain("clock.changed");
     expect(DEFAULT_TIMELINE_KINDS).not.toContain("location.noticed");
@@ -208,6 +210,9 @@ describe("chronicle helpers", () => {
     expect(presetOfKinds(HIGHLIGHT_KINDS)).toBe("highlights");
     expect(presetOfKinds(DEFAULT_TIMELINE_KINDS)).toBe("activity");
     expect(presetOfKinds(kindsForPreset("everything"))).toBe("everything");
+    expect(presetOfKinds(["message.spoken"])).toBe("spoken");
+    expect(presetOfKinds(["message.texted"])).toBe("texted");
+    expect(presetOfKinds(["message.spoken", "message.texted"])).toBeNull();
     expect(presetOfKinds(["task.started"])).toBeNull();
   });
 });

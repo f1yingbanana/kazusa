@@ -183,9 +183,7 @@ cast (up to 20 s; past that it answers anyway and the roster catches up).
 **Timeline sidebar (filters):** Following (Everyone / Watchlist, plus any
 specific characters from "Open in Timeline" as removable chips) and Show (one
 checkbox per registered timeline kind; the default set, every kind without
-`hiddenByDefault`, means no `tl.kinds` param). Messages are hidden by default:
-Chats already shows them, and in the stream they drown out what characters do.
-Clear resets everything.
+`hiddenByDefault`, means no `tl.kinds` param). Clear resets everything.
 
 ## 5. Stage: World
 
@@ -453,7 +451,8 @@ per-character swimlanes**.
   encounters and interrupted activities. It includes ignored/deferred messages
   so a missing reply can be understood without changing filters. Highlights
   shows activity starts and delays, and the nights of older worlds. Everything
-  includes every kind.
+  includes every kind. Spoken and Texted show only what people say, in person or
+  in text chats.
 - **Data:** `useSWRInfinite` over `GET /kazusa/timeline?before=` (scrolling
   back), plus live `journal` events appended at the tail. Filters map 1:1 to
   query params (`actors`, `kinds`, `chats`). The server filters; the client

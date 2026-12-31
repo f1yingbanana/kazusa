@@ -1344,7 +1344,8 @@
       "task_started": "Started",
       "task_delayed": "Stayed longer",
       "task_stopped": "Interrupted",
-      "message_sent": "Messages",
+      "message_spoken": "Spoken",
+      "message_texted": "Texted",
       "chat_created": "New talk",
       "chat_renamed": "Renamed",
       "chat_members_changed": "Members changed",
@@ -1356,7 +1357,9 @@
     "presets": {
       "highlights": "Highlights",
       "activity": "Activity",
-      "everything": "Everything"
+      "everything": "Everything",
+      "spoken": "Spoken",
+      "texted": "Texted"
     },
     "search": {
       "clock": "clock",
@@ -1382,7 +1385,7 @@
       "title": "Timeline",
       "live": "Live",
       "searchEvents": "Search events",
-      "detailLevel": "Detail level",
+      "show": "Show",
       "eventsLabel": "Events",
       "worldEventsLabel": "World events",
       "newEvents": "{count, plural, one {# new event} other {# new events}}",
@@ -1408,7 +1411,7 @@
       "noSearchMatchesTitle": "Nothing matches “{query}”",
       "noSearchMatchesBody": "Search checks loaded events. Try another word or load earlier history.",
       "noFilterMatchesTitle": "No events match these filters",
-      "noFilterMatchesBody": "Try widening the detail level or picking another person.",
+      "noFilterMatchesBody": "Try another filter or person.",
       "nothingRecordedTitle": "Nothing recorded yet",
       "nothingRecordedBody": "Events appear here as characters act, travel, meet, and dream."
     },
@@ -1495,6 +1498,8 @@
     "heard": {
       "othersTalked": "Others talked",
       "othersTalkedInChats": "Others talked in {count, plural, one {# chat} other {# chats}}",
+      "othersTexted": "Others texted",
+      "othersTextedInChats": "Others texted in {count, plural, one {# chat} other {# chats}}",
       "showMessages": "{count, plural, one {Show # message} other {Show # messages}}"
     },
     "burst": {

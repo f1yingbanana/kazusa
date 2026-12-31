@@ -1,6 +1,6 @@
 "use client";
 
-import type { JournalKind } from "@kazusa/client";
+import type { TimelineKind } from "@kazusa/client";
 import { useMemo } from "react";
 import { useTranslations } from "use-intl";
 import { useActivityText } from "@/hooks/use-activity-label";
@@ -56,7 +56,7 @@ export function useFollowedTalk(characterId: string | null): {
 }
 
 /** The journal kinds that carry a thought (`monologue`). */
-const THOUGHTS: readonly JournalKind[] = ["task.started", "task.delayed"];
+const THOUGHTS: readonly TimelineKind[] = ["task.started", "task.delayed"];
 
 /**
  * Someone watched while they are in no talk: where they are, only them, and the

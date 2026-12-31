@@ -170,8 +170,11 @@ Records are the plugin's closed form (`anchorAt`, `levels`, `effects?`,
 `drain`), never precomputed levels: a level is a pure function of the record and
 sim time, so the client recomputes it from `useSimNow()` and nothing polls. A
 record changes only on `start_task`/`delay_task` and `desires.configure`, each
-pushed as SSE `desires`. The timeline route skips reading chat ledgers when
-`kinds` excludes `message.sent` (the client default).
+pushed as SSE `desires`.
+
+The timeline's `kinds` are `TIMELINE_KINDS`: the journal's kinds, with
+`message.sent` asked for as `message.spoken` (in a huddle) or `message.texted`.
+Without either, the route doesn't read messages.
 
 ### Built: scene art
 

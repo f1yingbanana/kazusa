@@ -30,6 +30,29 @@ describe("timeline tail filters", () => {
     expect(matchesTimelineQuery(event, { actors: ["bo"] })).toBe(false);
     expect(matchesTimelineQuery(event, { chats: ["chat-2"] })).toBe(false);
   });
+  it("tells spoken lines from texted ones by their chat", () => {
+    const said = (chatId: string): JournalEvent => ({
+      id: "2",
+      seq: 2,
+      simTime: 0,
+      kind: "message.sent",
+      actors: ["ann"],
+      chatId,
+      payload: { messageId: "m", sequence: 1, senderId: "ann", preview: "Hi" },
+    });
+    for (const [chatId, spoken] of [
+      ["huddle:porch", true],
+      ["direct:ab", false],
+      ["group:club", false],
+    ] as const) {
+      expect(
+        matchesTimelineQuery(said(chatId), { kinds: ["message.spoken"] }),
+      ).toBe(spoken);
+      expect(
+        matchesTimelineQuery(said(chatId), { kinds: ["message.texted"] }),
+      ).toBe(!spoken);
+    }
+  });
   it("excludes events without a chat from a chat filter", () => {
     const { chatId: _chatId, ...noChat } = event;
     expect(matchesTimelineQuery(noChat, { chats: ["chat-1"] })).toBe(false);

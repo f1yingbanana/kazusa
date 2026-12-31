@@ -1344,7 +1344,8 @@
       "task_started": "行動開始",
       "task_delayed": "予定を延長",
       "task_stopped": "中断",
-      "message_sent": "メッセージ",
+      "message_spoken": "対面",
+      "message_texted": "メッセージ",
       "chat_created": "会話開始",
       "chat_renamed": "グループ改名",
       "chat_members_changed": "メンバー変更",
@@ -1356,7 +1357,9 @@
     "presets": {
       "highlights": "ハイライト",
       "activity": "活動",
-      "everything": "すべて"
+      "everything": "すべて",
+      "spoken": "対面",
+      "texted": "メッセージ"
     },
     "search": {
       "clock": "時計",
@@ -1382,7 +1385,7 @@
       "title": "タイムライン",
       "live": "ライブ",
       "searchEvents": "イベントを検索",
-      "detailLevel": "表示レベル",
+      "show": "表示",
       "eventsLabel": "イベント",
       "worldEventsLabel": "ワールドのイベント",
       "newEvents": "{count, plural, other {新しいイベント#件}}",
@@ -1408,7 +1411,7 @@
       "noSearchMatchesTitle": "「{query}」に一致する項目はありません",
       "noSearchMatchesBody": "検索は読み込み済みのイベントを対象にします。別の言葉を試すか、過去の履歴を読み込んでください。",
       "noFilterMatchesTitle": "条件に一致するイベントがありません",
-      "noFilterMatchesBody": "表示レベルを広げるか、別のキャラクターを選んでみてください。",
+      "noFilterMatchesBody": "別のフィルターかキャラクターを選んでみてください。",
       "nothingRecordedTitle": "記録はまだありません",
       "nothingRecordedBody": "キャラクターが行動したり、移動したり、出会ったり、夢を見たりするとここに表示されます。"
     },
@@ -1495,6 +1498,8 @@
     "heard": {
       "othersTalked": "ほかの人が会話",
       "othersTalkedInChats": "{count, plural, other {#件のチャット}}でほかの人が会話",
+      "othersTexted": "ほかの人のメッセージ",
+      "othersTextedInChats": "{count, plural, other {#件のチャット}}にほかの人のメッセージ",
       "showMessages": "{count, plural, other {メッセージを#件表示}}"
     },
     "burst": {

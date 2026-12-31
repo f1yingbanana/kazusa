@@ -1344,7 +1344,8 @@
       "task_started": "시작",
       "task_delayed": "활동 연장",
       "task_stopped": "중단됨",
-      "message_sent": "메시지",
+      "message_spoken": "대면",
+      "message_texted": "메시지",
       "chat_created": "새 대화",
       "chat_renamed": "이름 변경",
       "chat_members_changed": "참여자 변경",
@@ -1356,7 +1357,9 @@
     "presets": {
       "highlights": "주요",
       "activity": "활동",
-      "everything": "전체"
+      "everything": "전체",
+      "spoken": "대면",
+      "texted": "메시지"
     },
     "search": {
       "clock": "시계",
@@ -1382,7 +1385,7 @@
       "title": "타임라인",
       "live": "실시간",
       "searchEvents": "이벤트 검색",
-      "detailLevel": "표시 수준",
+      "show": "표시",
       "eventsLabel": "이벤트",
       "worldEventsLabel": "월드 이벤트",
       "newEvents": "{count, plural, other {새 이벤트 #건}}",
@@ -1408,7 +1411,7 @@
       "noSearchMatchesTitle": "“{query}” 검색 결과 없음",
       "noSearchMatchesBody": "불러온 이벤트에서만 검색합니다. 다른 검색어를 입력하거나 이전 기록을 불러와 보세요.",
       "noFilterMatchesTitle": "필터와 일치하는 이벤트 없음",
-      "noFilterMatchesBody": "표시 수준을 넓히거나 다른 캐릭터를 선택해 보세요.",
+      "noFilterMatchesBody": "다른 필터나 캐릭터를 선택해 보세요.",
       "nothingRecordedTitle": "아직 기록이 없습니다",
       "nothingRecordedBody": "캐릭터들이 행동하고 이동하고 만나고 꿈을 꾸면 여기에 기록됩니다."
     },
@@ -1495,6 +1498,8 @@
     "heard": {
       "othersTalked": "다른 사람들이 대화함",
       "othersTalkedInChats": "{count, plural, other {채팅 #곳에서 다른 사람들이 대화함}}",
+      "othersTexted": "다른 사람들이 메시지를 보냄",
+      "othersTextedInChats": "{count, plural, other {채팅 #곳에서 다른 사람들이 메시지를 보냄}}",
       "showMessages": "{count, plural, other {메시지 #개 보기}}"
     },
     "burst": {
