@@ -916,6 +916,17 @@ them: so they tell it by what was said, not only by how they remember it. Only
 what they took in themselves comes back, and a chat deleted since brings
 nothing. In passing a story comes without them, since that costs prompt.
 
+**The story they ask for** has a place among the five entries of a `recall` once
+it is named or near enough (`STORY.sought`, 0.55), the last one if need be:
+whoever and whatever an event names ranks above the event, so asked about 25
+events in someone else's words, their own story of it showed 9 times, and with
+this 13. The price is a story for a sixth more of the questions about something
+else (44 of 138, now 66). The other way round, a chunk that came to mind
+bringing the story it is listed in, was built and left out: in 146 live moments
+it swapped in 71 stories, nearly all for nearer ones, many of them because of
+one greeting, and in `recall` it added nothing to the above on 12 questions with
+their chats (2026-12-05 pages, `openai/text-embedding-3-small`).
+
 **A restart loses nothing**, and nothing is copied for it. All that is kept is
 how far each character has looked back (keyed store `looked-back`, with how far
 everyone has, and when that was, under `*`), and the lines after it are read

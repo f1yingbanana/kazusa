@@ -91,7 +91,12 @@ import {
   recallEntry,
   renderRoster,
 } from "./render.ts";
-import { ACTIVE_RECALL, recollect, type ChatReader } from "./recollect.ts";
+import {
+  ACTIVE_RECALL,
+  nearestStory,
+  recollect,
+  type ChatReader,
+} from "./recollect.ts";
 import {
   mentionsIn,
   retrieve,
@@ -1192,7 +1197,7 @@ export function registerMemory(
       const render = ledgerRenderer((section) =>
         text(`kazusa-deliveries#${section}`, {}, { agentId }),
       );
-      const sought = found.find(({ personal }) => personal?.kind === "story");
+      const sought = nearestStory(found);
       // What was said first, then what they know: each entry whole when
       // they named it, as the story nearest to it is, else its opening and how
       // to ask for the rest.

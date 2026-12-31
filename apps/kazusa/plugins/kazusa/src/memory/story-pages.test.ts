@@ -377,6 +377,26 @@ describe("recalling a story", () => {
     expect(await call("recall", { query: "gull coins noon" })).toMatch(whole);
   });
 
+  it("has a place in what they look for, whoever else the words name", async () => {
+    keep();
+    const names =
+      "Hope Marrow, Oswin Hale, Tobin Vell, Ilse Dray, Jun Hoshi, Tide Tax";
+    const found = async (query: string) =>
+      (await call("recall", { query: `${names}: ${query}` })).match(
+        /^(?:You remember|Everyone knows): .*/gm,
+      );
+    // Near to it, or by its name.
+    for (const query of [
+      "I won my stolen lantern back",
+      "the stolen lantern",
+    ]) {
+      const asked = await found(query);
+      expect(asked).toHaveLength(5);
+      expect(asked?.at(-1)).toContain("The stolen lantern (Mar 8)");
+    }
+    expect((await found("the thief"))?.join()).not.toContain("lantern");
+  });
+
   it("tells one in full at a time", async () => {
     keep({ title: "the lantern thief", told: long });
     keep({ title: "the lantern thief again", told: long, strength: 70 });

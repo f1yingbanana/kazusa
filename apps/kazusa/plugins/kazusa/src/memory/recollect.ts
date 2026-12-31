@@ -10,6 +10,7 @@ import {
   linkedPages,
   retrieve,
   searchConcerns,
+  STORY,
   type Entity,
   type RetrievalRequest,
   type Signal,
@@ -64,7 +65,10 @@ export interface RecallMode {
   readonly associations?: boolean;
   /** A reached note searches the conversation it came from (default on). */
   readonly noteSources?: boolean;
-  /** A story brings what was said in it, as its page lists it (default off). */
+  /**
+   * The story they are after has a place among the entities (`STORY.sought`),
+   * and brings what was said in it, as its page lists it (default off).
+   */
   readonly storySources?: boolean;
 }
 
@@ -172,6 +176,19 @@ export interface Recollection {
   readonly episodes: readonly Episode[];
 }
 
+/** How near a story is to what they were after: one they named, nearest. */
+const nearness = ({ signals, recalled }: Entity): number =>
+  signals.includes("mention") ? Infinity : (recalled ?? 0);
+
+/** The story of theirs nearest to what they were after, if one came up. */
+export const nearestStory = (entities: readonly Entity[]): Entity | undefined =>
+  entities
+    .filter(({ personal }) => personal?.kind === "story")
+    .reduce<Entity | undefined>(
+      (best, one) => (best && nearness(best) >= nearness(one) ? best : one),
+      undefined,
+    );
+
 const present = (
   vectors: readonly (Float32Array | undefined)[],
 ): Float32Array[] =>
@@ -211,12 +228,16 @@ export function recollect(
         : {}),
     });
     const signals = mode.signals;
-    return ranked
-      .filter(
-        (entity) =>
-          !signals || entity.signals.some((signal) => signals.includes(signal)),
-      )
-      .slice(0, mode.maxEntities ?? Infinity);
+    const found = ranked.filter(
+      (entity) =>
+        !signals || entity.signals.some((signal) => signals.includes(signal)),
+    );
+    const kept = found.slice(0, mode.maxEntities ?? Infinity);
+    // Whoever and whatever an event names ranks above the event itself.
+    const story = mode.storySources ? nearestStory(found) : undefined;
+    return !story || kept.includes(story) || nearness(story) < STORY.sought
+      ? kept
+      : [...kept.slice(0, -1), story];
   };
   if (!chats) return { entities: wiki([]), episodes: [] };
   // The notes the wiki reached search the conversations they came from

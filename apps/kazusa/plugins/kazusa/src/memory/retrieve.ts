@@ -141,6 +141,13 @@ export const STORY = {
    * only one there is.
    */
   share: 0.4,
+  /**
+   * From here on it is what `recall` was after, and shows whatever else the
+   * words name. Asked about 25 events in someone else's words, their own story
+   * of it was in the first five 9 times; of what else they were asked, a fifth
+   * is this near to one (2026-12-05).
+   */
+  sought: 0.55,
   /** At most this many a turn. */
   count: 4,
 } as const;
