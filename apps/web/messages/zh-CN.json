@@ -1795,14 +1795,14 @@
       "friends": "好友",
       "notFriends": "非好友",
       "friendsError": "无法更改默认设置",
-      "friendsHow": "仅好友可互发消息。选择角色可更改默认设置。",
+      "friendsHow": "仅好友可互发消息。点击角色可设置是否默认为好友。",
       "becameFriends": "已成为好友",
       "stoppedBeingFriends": "不再是好友",
       "friendsByDefault": "默认为好友",
       "defaultHint": "对当前游戏及新游戏生效。",
       "defaultAfterFriends": "对方当前游戏已经成为好友，改动仅限于新游戏生效。",
       "defaultAfterEnd": "对方当前游戏已经不再是好友，改动仅限于新游戏生效。",
-      "defaultAfterRequest": "当前游戏已发过好友申请，改动仅限于新游戏生效。"
+      "defaultAfterRequest": "当前游戏已经有过好友申请，改动仅限于新游戏生效。"
     },
     "playAs": {
       "title": "扮演角色",

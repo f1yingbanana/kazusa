@@ -1794,15 +1794,15 @@
       "notSimulatedNoView": "A {name} no se le simula, así que no tiene opinión propia.",
       "friends": "Amigos",
       "notFriends": "No son amigos",
-      "friendsError": "No se pudo cambiar el ajuste",
+      "friendsError": "No se pudo guardar el cambio",
       "friendsHow": "Solo los amigos pueden escribirse. Elige a alguien para decidir si empiezan como amigos.",
       "becameFriends": "Ahora son amigos",
       "stoppedBeingFriends": "Ya no son amigos",
       "friendsByDefault": "Amigos desde el principio",
-      "defaultHint": "Afecta a esta partida y a las nuevas.",
-      "defaultAfterFriends": "Se hicieron amigos en esta partida, así que esto solo afecta a las nuevas.",
-      "defaultAfterEnd": "Dejaron de ser amigos en esta partida, así que esto solo afecta a las nuevas.",
-      "defaultAfterRequest": "Ya hubo una solicitud de amistad, así que esto solo afecta a partidas nuevas."
+      "defaultHint": "Se aplica a esta partida y a las nuevas.",
+      "defaultAfterFriends": "Se hicieron amigos en esta partida, así que solo se aplica a las nuevas.",
+      "defaultAfterEnd": "Dejaron de ser amigos en esta partida, así que solo se aplica a las nuevas.",
+      "defaultAfterRequest": "Ya hubo una solicitud en esta partida, así que solo se aplica a las nuevas."
     },
     "playAs": {
       "title": "Jugar como personaje",

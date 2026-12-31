@@ -1794,15 +1794,15 @@
       "notSimulatedNoView": "{name}はシミュレート対象外のため、独自の視点を持っていません。",
       "friends": "フレンド",
       "notFriends": "フレンドではない",
-      "friendsError": "初期設定を変更できませんでした",
-      "friendsHow": "メッセージを送れるのはフレンド同士だけです。相手を選ぶと、最初からフレンドにするか設定できます。",
+      "friendsError": "設定を変更できませんでした",
+      "friendsHow": "メッセージを送れるのはフレンド同士だけです。相手を選ぶと、最初からフレンドにするかどうか設定できます。",
       "becameFriends": "フレンドになった",
       "stoppedBeingFriends": "フレンドではなくなった",
       "friendsByDefault": "最初からフレンド",
-      "defaultHint": "今のゲームにも反映されます。",
-      "defaultAfterFriends": "今のゲームでフレンドになったので、変更は新しいゲームから反映されます。",
-      "defaultAfterEnd": "今のゲームでフレンドを解除したので、変更は新しいゲームから反映されます。",
-      "defaultAfterRequest": "今のゲームでフレンド申請があったので、変更は新しいゲームから反映されます。"
+      "defaultHint": "現在のゲームと新しいゲームの両方に反映されます。",
+      "defaultAfterFriends": "現在のゲームでフレンドになったため、新しいゲームにのみ反映されます。",
+      "defaultAfterEnd": "現在のゲームでフレンドではなくなったため、新しいゲームにのみ反映されます。",
+      "defaultAfterRequest": "現在のゲームでフレンド申請があったため、新しいゲームにのみ反映されます。"
     },
     "playAs": {
       "title": "キャラクターとして参加",
