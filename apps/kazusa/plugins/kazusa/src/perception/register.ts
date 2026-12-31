@@ -117,6 +117,11 @@ export function registerPerception(
     /** Whether a person plays them; their input goes to that person. */
     readonly played?: PerceptionDeps["played"];
     readonly realtime?: PerceptionDeps["realtime"];
+    /** Nothing is judged or handed over before they are (Models). */
+    readonly models?: {
+      readonly ready: () => boolean;
+      readonly onceReady: (run: () => void) => void;
+    };
     /** The world's Simulation settings, as they are now. */
     readonly simulation?: PerceptionDeps["simulation"];
     /** Starts a turn's memory embedding at handoff (Memory). */
@@ -166,6 +171,7 @@ export function registerPerception(
     ...(deps.simulation ? { simulation: deps.simulation } : {}),
     outage: sharedBrainOutage(),
     ...(deps.confirm ? { confirm: deps.confirm } : {}),
+    ...(deps.models ? { modelsReady: deps.models.ready } : {}),
     ...(deps.onstage ? { onstage: deps.onstage } : {}),
     ...(deps.played ? { played: deps.played } : {}),
     speaksAs: (agentId) => systemConsole.speaksAs(agentId),
@@ -200,8 +206,8 @@ export function registerPerception(
   // resumes (all share the lock and the store): live, a later per-turn
   // registration had no decision runtime, and every resume fell back. Kept per
   // registration so the listening outlives any one of them.
-  const unsubscribe = deps.clock.onClockChange((now, before) => {
-    if (before.speed > 0 || now.speed <= 0) return;
+  const takeUp = (): void => {
+    if (lifetime.signal.aborted) return;
     const host = HOSTS.current();
     if (host && host !== perception) return;
     // In the background: the play request that started the clock answers at
@@ -211,6 +217,9 @@ export function registerPerception(
       () => perception.resume(),
       (error) => api.logger.warn(`Perception: resume failed: ${String(error)}`),
     );
+  };
+  const unsubscribe = deps.clock.onClockChange((now, before) => {
+    if (before.speed <= 0 && now.speed > 0) takeUp();
   });
   api.lifecycle.onDispose?.(unsubscribe);
 
@@ -580,6 +589,9 @@ export function registerPerception(
       if (lifetime.signal.aborted) return;
       await chooseBrainLimit(api);
       await perception.recover();
+      // What came before the models were ready: play pressed at once, or a
+      // word to the console.
+      deps.models?.onceReady(takeUp);
     } catch (error) {
       if (lifetime.signal.aborted) return;
       throw error;

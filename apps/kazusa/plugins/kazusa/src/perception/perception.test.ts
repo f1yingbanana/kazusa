@@ -4239,6 +4239,22 @@ describe("Foreseen stimuli", () => {
     expect(h.deliveries[0]?.ids).toEqual(["held"]);
   });
 
+  it("calls no model until the models are ready, the console's included", async () => {
+    let ready = false;
+    const h = setupWake({ systemAgentId: "console" });
+    const router = h.restart({ modelsReady: () => ready });
+    await router.receive("alice", stimulus("early"));
+    await router.receive("console", stimulus("hello", "console"));
+    expect(h.deliveries).toEqual([]);
+    expect(h.evaluateDecision).not.toHaveBeenCalled();
+    ready = true;
+    await router.resume();
+    expect(h.deliveries.map((d) => d.ids).sort()).toEqual([
+      ["early"],
+      ["hello"],
+    ]);
+  });
+
   it("admits the system agent immediately while peers stay frozen, including busy steering", async () => {
     const h = setupWake({ systemAgentId: "alice" });
     h.setSpeed(0);

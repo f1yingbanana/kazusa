@@ -479,7 +479,6 @@ describe("setup", () => {
       cast: ["ann", "admin"],
     });
     expect(kazusa.clock).toEqual({
-      speed: 0,
       startAt: "2027-01-01T06:30:00.000Z",
     });
     expect(kazusa.memory).toEqual({ sleep: { enabled: true } });

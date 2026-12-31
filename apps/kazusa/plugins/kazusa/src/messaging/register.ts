@@ -260,6 +260,7 @@ export function registerMessaging(
      * with it, the chunk index runs in the background.
      */
     readonly embedder?: ChunkIndexDeps["embedder"];
+    readonly modelsReady?: ChunkIndexDeps["modelsReady"];
     /** A line in a character's own records; `appendLedgerEntry` by default. */
     readonly appendLedger?: (
       entry: Parameters<typeof appendLedgerEntry>[1],
@@ -330,6 +331,7 @@ export function registerMessaging(
         embedder: deps.embedder,
         now: () => deps.clock.time(),
         warn: (message) => api.logger.warn(message),
+        ...(deps.modelsReady ? { modelsReady: deps.modelsReady } : {}),
         live: () => standing(api),
         forget: () => forgetRegistration(api),
       },

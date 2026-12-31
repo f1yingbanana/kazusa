@@ -299,13 +299,12 @@ apps/kazusa/
   sentinel), so a key saved while running works at once.
 
 - **A world's first moments** come from config the guide writes: `stage.cast`
-  and `stage.defaultOnstage: false` for who is simulated, `clock.startAt` and
-  `clock.speed: 0` so a chosen cast starts paused. The guide's Time step opens
-  on now by the player's own clock, on the template's `defaultStartDate` when it
-  has one. A world may start in any year, so sim time can be negative: never use
-  0 for "never" or "not yet". The cast picker's tags are the groups its
-  characters are in (what their World Wiki pages' `groups` say knows them or is
-  close to them).
+  and `stage.defaultOnstage: false` for who is simulated, and `clock.startAt`
+  for when its time begins. The guide's Time step opens on now by the player's
+  own clock, on the template's `defaultStartDate` when it has one. A world may
+  start in any year, so sim time can be negative: never use 0 for "never" or
+  "not yet". The cast picker's tags are the groups its characters are in (what
+  their World Wiki pages' `groups` say knows them or is close to them).
 
 ## Module contracts
 
@@ -356,6 +355,14 @@ connect these modules in process.
   `GatewayDrainingError`; every frozen wait lets go, so the turn finishes at the
   paused moment (bubbles said at once) and the Gateway drains cleanly instead of
   timing out a held turn into a tombstone.
+- **Every start is paused, and no model is called before the models are ready.**
+  The clock starts at 0 whatever speed was kept (`clock/register.ts`); only a
+  finished save puts its own speed back. The models are ready once the start
+  read of the catalog is over (`models/ready.ts`: listed, or about 15 s), and
+  until then Perception judges and hands over nothing, the console included, and
+  nothing is embedded and nobody looks back. What came meanwhile is taken up
+  then. A restart inside the same process (a config change) keeps the clock
+  running, and waits for the models again.
 - **One speaker, one thing at a time.** A character's sends queue one after
   another (parallel tool calls in one turn included); `interrupt()` stops the
   one being said and any waiting. Live, a text started alongside a speech
@@ -1164,8 +1171,8 @@ connect these modules in process.
   "in the world", `isSimulated` "their own model plays them". Every registration
   reads the same store; no mirror.
 - `stage.cast` lists who starts onstage when `defaultOnstage` is `false`; the
-  setup guide writes the player's pick there, and `clock.startAt` and
-  `clock.speed` for when and how a new world's time begins.
+  setup guide writes the player's pick there, and `clock.startAt` for when a new
+  world's time begins.
 - Offstage, nothing happens to them: Perception's `drainState` holds their inbox
   unjudged (like a paused clock), Taskman projects no wake and the idle
   supervisor skips them, and Location leaves them out of `participants()`,

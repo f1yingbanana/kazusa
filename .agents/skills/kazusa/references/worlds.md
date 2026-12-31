@@ -576,15 +576,16 @@ in a chat updates without one. That save is the only undo of an update (§4.7):
   full stop would (its stdin lifeline: running turns finish, anything frozen on
   the paused clock lets go), saves, starts it again (with every start-up step,
   since a loaded save's config is from then) and puts the old speed back. A load
-  starts it paused (`KAZUSA_START_PAUSED`, read by the clock). Done means
-  Kazusa's routes answer, not just the port: about 20 s on a small world. The
-  frontend stays up throughout. Requests are picked up once the Gateway has
-  started; one that Kazusa stopped in the middle of is finished at the next
-  start (a load or save done again) or marked failed. A load that fails after it
-  began replacing files stops Kazusa rather than run half one game and half
-  another; the next start loads it again. Done only once the world answers;
-  otherwise failed. Never copy a database from outside a running Gateway: its
-  own checkpoints write the main file while the copy reads it.
+  leaves it paused, as every start is, and drops why the saved clock was held
+  (`KAZUSA_LOADED_SAVE`, read by the clock). Done means Kazusa's routes answer,
+  not just the port: about 20 s on a small world. The frontend stays up
+  throughout. Requests are picked up once the Gateway has started; one that
+  Kazusa stopped in the middle of is finished at the next start (a load or save
+  done again) or marked failed. A load that fails after it began replacing files
+  stops Kazusa rather than run half one game and half another; the next start
+  loads it again. Done only once the world answers; otherwise failed. Never copy
+  a database from outside a running Gateway: its own checkpoints write the main
+  file while the copy reads it.
 - **Before committing**: the Gateway exited with code 0 (otherwise nothing is
   saved or loaded); every leftover `-wal` is checkpointed
   (`PRAGMA wal_checkpoint(TRUNCATE)` through `node:sqlite`). `-wal`, `-shm` and

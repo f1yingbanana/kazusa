@@ -417,10 +417,11 @@ Each chat conversation opens inside its dedicated view (`features/chats/`).
   putting back the speed it found exactly (paused included), when turned off, on
   switching to the transcript, on leaving the chat or the page, when the huddle
   ends, or when the speed is changed from the top bar or the scene's own clock
-  controls (then without setting anything back), or when the page comes back
-  from the browser's back-forward cache. A speed it could not set is tried again
-  shortly, and leaving still puts back the speed it found. It is not remembered
-  and not in the link: opening a chat never pauses the world.
+  controls or a save is being loaded (then without setting anything back: a
+  loaded game starts paused), or when the page comes back from the browser's
+  back-forward cache. A speed it could not set is tried again shortly, and
+  leaving still puts back the speed it found. It is not remembered and not in
+  the link: opening a chat never pauses the world.
 - Deep links: `view=chats&chat=<chatId>&msg=<messageId>` scrolls to the message
   and highlights it. Timeline rows link here.
 

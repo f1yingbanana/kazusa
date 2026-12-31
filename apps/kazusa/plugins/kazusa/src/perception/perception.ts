@@ -433,6 +433,8 @@ export interface PerceptionDeps {
   readonly host?: () => Perception | undefined;
   /** This registration's runtime is gone: let the next one be host. */
   readonly forgetHost?: () => void;
+  /** Whether models can be called yet (`models/ready.ts`). Absent: they can. */
+  readonly modelsReady?: () => boolean;
   /** Whether the character is simulated. Absent: everyone is. */
   readonly onstage?: (agentId: string) => Promise<boolean>;
   /**
@@ -1317,8 +1319,9 @@ export class Perception {
   }
 
   /**
-   * The clock runs again: take up whatever waited while it was paused. Only
-   * characters with something waiting: draining an empty inbox does nothing.
+   * The clock runs again, or the models are ready: take up whatever waited for
+   * it. Only characters with something waiting: draining an empty inbox does
+   * nothing.
    */
   async resume(): Promise<void> {
     const agents = (await this.store.entries())
@@ -1536,6 +1539,9 @@ export class Perception {
       // A person plays them: nothing waits for a model, paused or not.
       if (this.deps.played && (await this.deps.played(agentId)))
         return await this.toPlayer(agentId, state);
+      // Just started: a call now could fail on a model not listed yet. The
+      // console's too, though it runs while the world is paused.
+      if (this.deps.modelsReady && !this.deps.modelsReady()) return undefined;
       const systemAgent =
         this.deps.api?.runtime.config.current().agents?.defaults?.systemAgent
           ?.agentId === agentId;

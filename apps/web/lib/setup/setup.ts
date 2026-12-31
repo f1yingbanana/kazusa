@@ -924,9 +924,6 @@ export function createSetup(
     const own = { ...kazusa, ...world.config };
     const clock = {
       ...(own.clock as object | undefined),
-      // A chosen cast starts paused, so nobody spends anything before the
-      // player is ready.
-      ...(agents.length > 1 ? { speed: 0 } : {}),
       ...(request.startAt ? { startAt: `${request.startAt}:00.000Z` } : {}),
     };
     const config = {

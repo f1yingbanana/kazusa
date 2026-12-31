@@ -23,10 +23,10 @@ at the bottom. Hovering an icon shows its name.
 
 ## Getting started (the first answer most players need)
 
-1. **Start time.** The world starts paused, and nobody thinks or replies while
-   it's paused (you, the console, still do). Press the play button by the clock
-   in the middle of the top bar (**Resume time**). Click the date to pick a
-   **Speed**.
+1. **Start time.** The world starts paused every time Kazusa starts, and nobody
+   thinks or replies while it's paused (you, the console, still do). Press the
+   play button by the clock in the middle of the top bar (**Resume time**).
+   Click the date to pick a **Speed**.
 2. **Find someone to talk to.** Open **Characters**, pick someone's card, press
    **Message**. That starts a chat with them, wherever they are. No **Message**
    button? They're watching as **Observer**: pick someone to play first (click

@@ -677,7 +677,7 @@
           "speed": {
             "type": "number",
             "minimum": 0,
-            "description": "Speed a new world starts at; 0 starts it paused. Default: 1."
+            "description": "Speed a new world starts at; 0 starts it paused. Default: 1. deprecated: every world starts paused."
           }
         }
       },

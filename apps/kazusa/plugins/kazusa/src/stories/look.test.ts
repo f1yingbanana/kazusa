@@ -849,6 +849,21 @@ it("tries again later what failed, and goes on with the rest", async () => {
   expect(prompts).toHaveLength(2);
 });
 
+it("asks nothing until the models are ready, and reads on meanwhile", async () => {
+  const { deps, prompts, say, pass, waiting } = world();
+  await say("mara", "Hey.");
+  let ready = false;
+  const passes = createPasses({ ...deps, modelsReady: () => ready }, () => {});
+  await pass();
+  await passes();
+  expect(waiting()).toHaveLength(1);
+  expect(prompts).toEqual([]);
+  ready = true;
+  await passes();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(prompts).toHaveLength(1);
+});
+
 it("does nothing at all while nobody's stories are kept", () => {
   // Nothing of the plugin or the world is there to be touched.
   registerStories(

@@ -47,7 +47,14 @@ type Warn = (message: string) => void;
  * there is room, waiting for none of them. One that fails is tried again
  * later.
  */
-export function createPasses(deps: LookDeps, warn: Warn, signal?: AbortSignal) {
+export function createPasses(
+  deps: LookDeps & {
+    /** Whether models can be called yet (`models/ready.ts`). Absent: they can. */
+    readonly modelsReady?: () => boolean;
+  },
+  warn: Warn,
+  signal?: AbortSignal,
+) {
   const { running } = deps.looks;
   const failed = new Map<string, { times: number; until: number }>();
   const begin = async (agentId: string): Promise<void> => {
@@ -70,6 +77,7 @@ export function createPasses(deps: LookDeps, warn: Warn, signal?: AbortSignal) {
   return async (): Promise<void> => {
     if (signal?.aborted) return;
     await listen(deps);
+    if (deps.modelsReady && !deps.modelsReady()) return;
     if (running.size >= LOOKING) return;
     for (const agentId of due(deps)) {
       if (running.size >= LOOKING) return;
@@ -143,11 +151,13 @@ export function registerStories(
     clock,
     memory,
     worldModel,
+    modelsReady,
     stats,
   }: {
     readonly clock: ReturnType<typeof registerClock>;
     /** The world's chat model, when no other is set. */
     readonly worldModel: () => Promise<string | undefined>;
+    readonly modelsReady: () => boolean;
     readonly memory: Pick<MemoryService, "pageName" | "callNames" | "life">;
     readonly stats: Pick<StatsService, "review">;
   },
@@ -182,6 +192,7 @@ export function registerStories(
   const pass = createPasses(
     {
       ...lived(),
+      modelsReady,
       marks: {
         lookup: (key) => whileStanding(() => marks.lookup(key)),
         register: (key, value) =>
