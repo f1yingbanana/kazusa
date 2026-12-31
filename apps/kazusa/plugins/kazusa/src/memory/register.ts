@@ -125,6 +125,7 @@ import {
   type FamiliarityService,
 } from "./familiarity.ts";
 import { START, withStart } from "../wiki-layout.ts";
+import type { StartingFriends } from "../messaging/friends.ts";
 import { wentOverADay } from "../world/saves.ts";
 import { writeStart } from "../world/starts.ts";
 
@@ -146,10 +147,10 @@ export interface RememberedPlace {
 /** `learned` of a page they have had since before the world began. */
 const ALWAYS_KNOWN = "always known";
 /**
- * How long who someone has always known is kept. Reading their pages walks the
+ * How long what someone's pages say of friends is kept. Reading them walks the
  * folder, and a friends list asks about the whole cast (v8: up to 470 ms).
  */
-const ALWAYS_KNOWN_TTL_MS = 60_000;
+const ON_PAGES_TTL_MS = 60_000;
 /** How long a started query embedding waits to be used. */
 const QUERY_VECTOR_TTL_MS = 120_000;
 /** At most this many recent query embeddings are kept. */
@@ -366,8 +367,8 @@ export interface MemoryService {
   ) => Promise<ReadonlyMap<string, number>>;
   /** What a look back reads and writes of their own wiki. */
   readonly life: OwnLife;
-  /** Whether `agentId` has always known `other`: their page on them says so. */
-  readonly alwaysKnew: (agentId: string, other: string) => boolean;
+  /** Who starts as friends, by the pages two characters have on each other. */
+  readonly startingFriends: StartingFriends;
   /** World events at this place since they last saw it, in the world's words. */
   readonly placeChanges: (
     agentId: string,
@@ -516,10 +517,30 @@ export function registerMemory(
   );
   const nameOf = (id: string): string | undefined =>
     index.world().pages.get(id)?.name;
-  const alwaysKnown = new Map<
+  const onPages = new Map<
     string,
-    { readonly ids: ReadonlySet<string>; readonly until: number }
+    {
+      readonly friends: ReadonlyMap<string, boolean | "known">;
+      readonly until: number;
+    }
   >();
+  /**
+   * What `agentId`'s pages say of being friends with each person they are on:
+   * their `friends`, else "known" for who they have always known.
+   */
+  const friendsOnPages = (
+    agentId: string,
+  ): ReadonlyMap<string, boolean | "known"> => {
+    const kept = onPages.get(agentId);
+    if (kept && Date.now() < kept.until) return kept.friends;
+    const friends = new Map<string, boolean | "known">();
+    for (const page of index.personal(agentId).values()) {
+      if (page.friends !== undefined) friends.set(page.id, page.friends);
+      else if (page.learned === ALWAYS_KNOWN) friends.set(page.id, "known");
+    }
+    onPages.set(agentId, { friends, until: Date.now() + ON_PAGES_TTL_MS });
+    return friends;
+  };
   const familiarity = createFamiliarity(
     api.runtime.state.openKeyedStore<FamiliarityRecord>({
       namespace: "familiarity",
@@ -878,7 +899,7 @@ export function registerMemory(
       : undefined;
     const root = personal ?? worldDir;
     const gone = deleteSource(root, input);
-    alwaysKnown.clear();
+    onPages.clear();
     try {
       return orRestore(path.join(root, gone.path), gone.text, () => {
         index.invalidateWorld();
@@ -1036,19 +1057,31 @@ export function registerMemory(
       now: () => deps.clock.time(),
       warn,
     }),
-    alwaysKnew: (agentId, other) => {
-      const kept = alwaysKnown.get(agentId);
-      if (kept && Date.now() < kept.until) return kept.ids.has(other);
-      const ids = new Set(
-        [...index.personal(agentId).values()]
-          .filter((page) => page.learned === ALWAYS_KNOWN)
-          .map((page) => page.id),
-      );
-      alwaysKnown.set(agentId, {
-        ids,
-        until: Date.now() + ALWAYS_KNOWN_TTL_MS,
-      });
-      return ids.has(other);
+    startingFriends: {
+      are: (a, b) => {
+        const said = [friendsOnPages(a).get(b), friendsOnPages(b).get(a)];
+        if (said.includes(false)) return false;
+        return said.includes(true) || said.every((one) => one === "known");
+      },
+      set: (a, b, friends) => {
+        const pages = [
+          [a, b],
+          [b, a],
+        ].flatMap(([agentId, other]) =>
+          // How they started too, which is what gets published.
+          withStart(workspaceOf(agentId)).flatMap((folder) => {
+            const root = path.join(folder, "wiki");
+            const page = readSource(root, other, "person");
+            return page.exists ? [path.join(root, page.path)] : [];
+          }),
+        );
+        if (!pages.length) throw new Error("They don't know each other.");
+        for (const file of pages)
+          applyOperation(file, (raw = "") =>
+            withField(raw, "friends", String(friends)),
+          );
+        onPages.clear();
+      },
     },
     placeChanges: (agentId, placeId, now) =>
       changesSince(agentId, placeId, now).map((line) => line.text),
@@ -1658,7 +1691,7 @@ export function registerMemory(
         ...(payload.base !== undefined ? { base: payload.base } : {}),
       });
       index.invalidateWorld();
-      alwaysKnown.clear();
+      onPages.clear();
       return saved;
     }
   };

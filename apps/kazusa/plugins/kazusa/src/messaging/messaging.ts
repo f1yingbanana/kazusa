@@ -1070,6 +1070,14 @@ export class Messaging {
     return change;
   }
 
+  /** Whoever runs the world makes two characters friends or not. */
+  async setFriends(a: string, b: string, areFriends: boolean): Promise<void> {
+    const { friends } = this.deps;
+    if (!friends) throw new Error("This world has no friend lists.");
+    await this.serial.enqueue("messages", () => friends.set(a, b, areFriends));
+    this.deps.friendsChanged?.([a, b]);
+  }
+
   /** `id`'s friends and open requests, among `others`. */
   async friendsOf(id: string, others: readonly string[]): Promise<FriendList> {
     return (

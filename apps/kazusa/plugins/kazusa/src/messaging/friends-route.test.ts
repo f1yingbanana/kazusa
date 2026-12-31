@@ -18,6 +18,7 @@ function setup(playing: { id: string; name: string } | undefined) {
     outgoing: new Set<string>(),
   }));
   const manageFriend = vi.fn<Messaging["manageFriend"]>(async () => "asked");
+  const setFriends = vi.fn<Messaging["setFriends"]>(async () => {});
   registerMessagingHttp(
     {
       config: { gateway: { auth: { token: "token" } } },
@@ -34,7 +35,7 @@ function setup(playing: { id: string; name: string } | undefined) {
       logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
       registerHttpRoute: (route: Route) => routes.set(route.path, route),
     } as unknown as OpenClawPluginApi,
-    { friendsOf, manageFriend } as unknown as Messaging,
+    { friendsOf, manageFriend, setFriends } as unknown as Messaging,
     vi.fn(),
     {
       operator: { id: "operator", name: "Sensei" },
@@ -64,7 +65,7 @@ function setup(playing: { id: string; name: string } | undefined) {
     await route.handler(req, res);
     return { status: res.statusCode, body: JSON.parse(sent) as unknown };
   };
-  return { call, friendsOf, manageFriend };
+  return { call, friendsOf, manageFriend, setFriends };
 }
 
 describe("friends routes", () => {
@@ -110,5 +111,16 @@ describe("friends routes", () => {
     });
     expect(status).toBe(409);
     expect(h.manageFriend).not.toHaveBeenCalled();
+  });
+
+  it("lets the owner set a pair while only watching, among the cast", async () => {
+    const h = setup(undefined);
+    const set = (pair: string[]) =>
+      h.call("/kazusa/friends/set", "POST", { pair, friends: false });
+    expect((await set(["hina", "iori"])).status).toBe(200);
+    expect(h.setFriends).toHaveBeenCalledWith("hina", "iori", false);
+    for (const pair of [["hina", "arona"], ["hina", "hina"], ["hina"]])
+      expect((await set(pair)).status).toBeGreaterThanOrEqual(400);
+    expect(h.setFriends).toHaveBeenCalledTimes(1);
   });
 });

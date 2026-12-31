@@ -1619,7 +1619,8 @@
       "empty": "Aún no tiene amigos.",
       "showAll": "Mostrar los {count}",
       "showFewer": "Mostrar menos",
-      "summaryWithRequests": "{count} · {requests, plural, one {# solicitud} other {# solicitudes}}"
+      "summaryWithRequests": "{count} · {requests, plural, one {# solicitud} other {# solicitudes}}",
+      "edit": "Editar amigos"
     },
     "stage": {
       "loading": "Buscando…",
@@ -1790,7 +1791,12 @@
       "notSimulated": "No simulado",
       "noTakeYet": "{name} tiene una página sobre esta persona, pero aún sin notas.",
       "noMoreWritten": "{by} no ha escrito nada más sobre {about}.",
-      "notSimulatedNoView": "A {name} no se le simula, así que no tiene opinión propia."
+      "notSimulatedNoView": "A {name} no se le simula, así que no tiene opinión propia.",
+      "friends": "Amigos",
+      "friendsHint": "Solo los amigos pueden escribirse.",
+      "notFriends": "No son amigos",
+      "friendsError": "No se pudo cambiar la amistad",
+      "friendsHow": "Abre una tarjeta para cambiar si son amigos."
     },
     "playAs": {
       "title": "Jugar como personaje",

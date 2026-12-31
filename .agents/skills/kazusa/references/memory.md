@@ -299,9 +299,10 @@ My go-to for strawberry milk after club. Lately I'm not sure it'll last.
   - Newest first. Old notes stay: they are the history of the character's
     thinking. A malformed line stays as plain text with a lint warning.
 - **People pages** add `relation` (words: "close friend", "clubmate", "rival"),
-  an `## Open threads` list (promises, unfinished business) and
-  `## What they think of me` (§3.5). No `familiarity`/`affinity`/`trust`
-  numbers.
+  `friends` (`true` or `false`, to overrule
+  [who starts as friends](messaging.md#friends)), an `## Open threads` list
+  (promises, unfinished business) and `## What they think of me` (§3.5). No
+  `familiarity`/`affinity`/`trust` numbers.
 - **What looking back writes** (§7.8): `## Lately` and `## What I learned` on
   the pages of people, places and things, `## The ones I know` on those of
   things, and `said: [<chat>#<first>-<last>]` on every page it touches: the

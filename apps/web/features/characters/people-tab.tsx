@@ -17,7 +17,9 @@ import { ArrowRightIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
 import { useTranslations } from "use-intl";
+import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
+import { useFriends, useSetFriends } from "@/hooks/use-friends";
 import { useStats } from "@/hooks/use-stats";
 import { usePageLookup, useWikiList, useWikiPage } from "@/hooks/use-wiki";
 import { acquaintances, type Acquaintance } from "@/lib/characters/cast-book";
@@ -26,6 +28,8 @@ import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { Note } from "@/ui/note";
+import { SwitchRow } from "@/ui/switch";
+import { toast } from "@/ui/toast";
 import { wikiParsers } from "../wiki/search-params";
 import { WhoKnows } from "../wiki/who-knows";
 import { CharacterAvatar } from "./character-avatar";
@@ -44,8 +48,10 @@ export function PeopleTab({ character }: { character: CharacterSummary }) {
   const { data: list, isLoading } = own;
   const { characters, byId } = useCharacters();
   const { data: stats } = useStats();
+  const { data: friendList } = useFriends(isAgent ? character.id : undefined);
   const [open, setOpen] = useState<string | null>(null);
   const called = shortName(character);
+  const { canManage } = useAccess();
 
   const pairStats = useMemo(
     () => (stats?.catalog ?? []).filter((stat) => stat.on === "pair"),
@@ -78,23 +84,37 @@ export function PeopleTab({ character }: { character: CharacterSummary }) {
           ) : people.length === 0 ? (
             <Note>{t("empty", { name: called })}</Note>
           ) : (
-            <ul className={ACQUAINTANCES}>
-              {people.map((one) => (
-                <li
-                  key={one.id}
-                  className={cx(open === one.id && "col-span-full")}
-                >
-                  <Acquaintance
-                    self={character}
-                    one={one}
-                    other={byId.get(one.id)}
-                    stats={pairStats}
-                    open={open === one.id}
-                    onToggle={() => setOpen(open === one.id ? null : one.id)}
-                  />
-                </li>
-              ))}
-            </ul>
+            <>
+              {canManage &&
+              friendList &&
+              people.some((one) => one.simulated) ? (
+                <p className="-mt-2 text-[0.8125rem] text-ui-soft">
+                  {t("friendsHow")}
+                </p>
+              ) : null}
+              <ul className={ACQUAINTANCES}>
+                {people.map((one) => (
+                  <li
+                    key={one.id}
+                    className={cx(open === one.id && "col-span-full")}
+                  >
+                    <Acquaintance
+                      self={character}
+                      one={one}
+                      other={byId.get(one.id)}
+                      stats={pairStats}
+                      friends={
+                        one.simulated
+                          ? friendList?.friends.includes(one.id)
+                          : undefined
+                      }
+                      open={open === one.id}
+                      onToggle={() => setOpen(open === one.id ? null : one.id)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </PeopleSection>
       ) : null}
@@ -143,6 +163,7 @@ function Acquaintance({
   one,
   other,
   stats,
+  friends,
   open,
   onToggle,
 }: {
@@ -150,6 +171,8 @@ function Acquaintance({
   one: Acquaintance;
   other: CharacterSummary | undefined;
   stats: readonly StatDefinition[];
+  /** Undefined while it loads, and for who can't be friends. */
+  friends: boolean | undefined;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -160,12 +183,19 @@ function Acquaintance({
       name={one.name}
       face={<Face id={one.id} name={one.name} other={other} />}
       under={
-        words.length ? (
-          <span className="truncate text-xs font-bold text-ui-accent-ink">
-            {words.join(" · ")}
+        words.length || !one.simulated || friends !== undefined ? (
+          <span className="flex min-w-0 flex-wrap gap-x-2 text-xs text-ui-soft">
+            {words.length ? (
+              <span className="truncate font-bold text-ui-accent-ink">
+                {words.join(" · ")}
+              </span>
+            ) : !one.simulated ? (
+              <span>{t("notSimulated")}</span>
+            ) : null}
+            {friends === undefined ? null : (
+              <span>{t(friends ? "friends" : "notFriends")}</span>
+            )}
           </span>
-        ) : !one.simulated ? (
-          <span className="text-xs text-ui-soft">{t("notSimulated")}</span>
         ) : null
       }
       take={one.take}
@@ -173,8 +203,42 @@ function Acquaintance({
       open={open}
       onToggle={onToggle}
     >
-      <Mirror self={self} one={one} other={other} />
+      <Mirror self={self} one={one} other={other} friends={friends} />
     </AcquaintanceCard>
+  );
+}
+
+/** Whether two characters are friends, for whoever runs the world to set. */
+function FriendsSwitch({
+  pair,
+  friends,
+}: {
+  pair: [string, string];
+  friends: boolean;
+}) {
+  const t = useTranslations("characters.people");
+  const setFriends = useSetFriends();
+  const [saving, setSaving] = useState<boolean>();
+  return (
+    <div className="rounded-2xl bg-ui-surface inset-ring inset-ring-ui-line">
+      <SwitchRow
+        grouped
+        label={t("friends")}
+        hint={t("friendsHint")}
+        checked={saving ?? friends}
+        disabled={saving !== undefined}
+        onCheckedChange={(next) => {
+          setSaving(next);
+          setFriends({ pair, friends: next })
+            .catch((error: unknown) =>
+              toast.error(t("friendsError"), {
+                description: error instanceof Error ? error.message : undefined,
+              }),
+            )
+            .finally(() => setSaving(undefined));
+        }}
+      />
+    </div>
   );
 }
 
@@ -183,10 +247,12 @@ function Mirror({
   self,
   one,
   other,
+  friends,
 }: {
   self: CharacterSummary;
   one: Acquaintance;
   other: CharacterSummary | undefined;
+  friends: boolean | undefined;
 }) {
   const t = useTranslations("characters.people");
   const tPages = useTranslations("pages.people");
@@ -196,6 +262,7 @@ function Mirror({
     "wiki.edit": wikiParsers["wiki.edit"],
     "wiki.raw": wikiParsers["wiki.raw"],
   });
+  const { canManage } = useAccess();
   const mine = useWikiPage(one.id, self.id);
   const theirs = useWikiPage(one.simulated ? self.id : undefined, one.id);
   const selfName = shortName(self);
@@ -204,6 +271,11 @@ function Mirror({
   const otherName = shortName(person?.name === one.name ? person : one);
   return (
     <Opinions
+      start={
+        canManage && friends !== undefined ? (
+          <FriendsSwitch pair={[self.id, one.id]} friends={friends} />
+        ) : null
+      }
       end={
         other && other.kind === "agent" ? (
           <Button

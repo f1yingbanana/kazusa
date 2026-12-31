@@ -1619,7 +1619,8 @@
       "empty": "まだフレンドがいません。",
       "showAll": "{count}人すべて表示",
       "showFewer": "表示を減らす",
-      "summaryWithRequests": "{count} · 申請{requests, plural, other {#件}}"
+      "summaryWithRequests": "{count} · 申請{requests, plural, other {#件}}",
+      "edit": "フレンドを編集"
     },
     "stage": {
       "loading": "探しています…",
@@ -1790,7 +1791,12 @@
       "notSimulated": "シミュレート対象外",
       "noTakeYet": "{name}はこの人のページを持っていますが、一言メモはまだありません。",
       "noMoreWritten": "{by}は{about}についてこれ以上書いていません。",
-      "notSimulatedNoView": "{name}はシミュレート対象外のため、独自の視点を持っていません。"
+      "notSimulatedNoView": "{name}はシミュレート対象外のため、独自の視点を持っていません。",
+      "friends": "フレンド",
+      "friendsHint": "フレンド同士だけメッセージできます。",
+      "notFriends": "フレンドではない",
+      "friendsError": "フレンド関係を変更できませんでした",
+      "friendsHow": "人物を開くと、フレンドかどうかを変更できます。"
     },
     "playAs": {
       "title": "キャラクターとして参加",

@@ -1619,7 +1619,8 @@
       "empty": "No friends yet.",
       "showAll": "Show all {count}",
       "showFewer": "Show fewer",
-      "summaryWithRequests": "{count} · {requests, plural, one {# request} other {# requests}}"
+      "summaryWithRequests": "{count} · {requests, plural, one {# request} other {# requests}}",
+      "edit": "Edit friends"
     },
     "stage": {
       "loading": "Finding them…",
@@ -1790,7 +1791,12 @@
       "notSimulated": "Not simulated",
       "noTakeYet": "{name} keeps a page on them, with no line about them yet.",
       "noMoreWritten": "{by} has no more written on {about}.",
-      "notSimulatedNoView": "{name} isn't simulated, so has no view of their own."
+      "notSimulatedNoView": "{name} isn't simulated, so has no view of their own.",
+      "friends": "Friends",
+      "friendsHint": "Only friends can text each other.",
+      "notFriends": "Not friends",
+      "friendsError": "Couldn't change who's friends",
+      "friendsHow": "Open someone to change whether they're friends."
     },
     "playAs": {
       "title": "Play as character",

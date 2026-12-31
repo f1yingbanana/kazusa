@@ -92,6 +92,60 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+describe("who starts as friends", () => {
+  const write = (from: string, about: string, front: string) => {
+    const folder = path.join(root, "agents", from, "characters");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      path.join(folder, `${about}.md`),
+      `---\nname: ${about}\n${front}\n---\n\n# ${about}\n`,
+    );
+  };
+  const service = () =>
+    registerMemory(api as never, { clock: { time: () => NOW } });
+
+  it("is those who have always known each other, unless a page says otherwise", () => {
+    const known = "learned: always known";
+    write("ann/wiki", "bo", known);
+    write("bo/wiki", "ann", known);
+    write("ann/wiki", "cy", `relation: enemy\n${known}\nfriends: false`);
+    write("cy/wiki", "ann", `${known}\nfriends: true`);
+    write("ann/wiki", "di", known);
+    write("ann/wiki", "ed", "learned: told by bo\nfriends: true");
+    const { are } = service().startingFriends;
+    expect(are("ann", "bo")).toBe(true);
+    expect(are("ann", "cy")).toBe(false);
+    expect(are("cy", "ann")).toBe(false);
+    // One side has a page.
+    expect(are("ann", "di")).toBe(false);
+    expect(are("ed", "ann")).toBe(true);
+    expect(are("bo", "cy")).toBe(false);
+  });
+
+  it("is written on both pages, and on how each started", () => {
+    write("ann/wiki", "bo", "relation: enemy\nlearned: always known");
+    write("bo/wiki", "ann", "learned: always known");
+    write("bo/.start/wiki", "ann", "learned: always known");
+    const { are, set } = service().startingFriends;
+    expect(are("ann", "bo")).toBe(true);
+    set("ann", "bo", false);
+    expect(are("ann", "bo")).toBe(false);
+    for (const file of ["ann/wiki/characters/bo", "bo/wiki/characters/ann"])
+      expect(
+        readFileSync(path.join(root, "agents", `${file}.md`), "utf8"),
+      ).toContain("learned: always known\nfriends: false\n---");
+    expect(
+      readFileSync(
+        path.join(root, "agents/bo/.start/wiki/characters/ann.md"),
+        "utf8",
+      ),
+    ).toContain("friends: false");
+    set("bo", "ann", true);
+    expect(are("ann", "bo")).toBe(true);
+    expect(() => set("ann", "zed", true)).toThrow("don't know each other");
+  });
+});
+
 describe("deleting a page", () => {
   it("takes its links out of how characters started too", () => {
     const service = registerMemory(api as never, {

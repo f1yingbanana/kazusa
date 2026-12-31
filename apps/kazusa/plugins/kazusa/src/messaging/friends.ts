@@ -3,7 +3,7 @@ import { cachedStore, type StateStore } from "../state.ts";
 
 /**
  * Two characters on each other's phones. A pair with no record is as the world
- * began: friends when each has always known the other (`knownFromStart`).
+ * began (`StartingFriends`).
  */
 export interface Friendship {
   readonly friends: boolean;
@@ -15,6 +15,16 @@ export interface Friendship {
   };
   /** Who ended it. The other finds out when a text doesn't go. */
   readonly endedBy?: string;
+}
+
+/**
+ * Who starts as friends, by the pages two characters have on each other: those
+ * who have always known each other, unless a page's `friends` says otherwise.
+ */
+export interface StartingFriends {
+  readonly are: (a: string, b: string) => boolean;
+  /** Writes it on the pages they have on each other; throws if there is none. */
+  readonly set: (a: string, b: string, friends: boolean) => void;
 }
 
 /** What adding or deleting someone came to. */
@@ -50,8 +60,7 @@ export class Friends {
 
   constructor(
     store: StateStore<Friendship>,
-    /** Whether `a` has always known `b`: a page on them from the start. */
-    private readonly knownFromStart: (a: string, b: string) => boolean,
+    private readonly starting: StartingFriends,
   ) {
     this.store = cachedStore("friends", store);
   }
@@ -59,7 +68,7 @@ export class Friends {
   async between(a: string, b: string): Promise<Friendship> {
     return (
       (await this.store.lookup(pairKey(a, b))) ?? {
-        friends: this.knownFromStart(a, b) && this.knownFromStart(b, a),
+        friends: this.starting.are(a, b),
       }
     );
   }
@@ -115,6 +124,17 @@ export class Friends {
       { friends: false, asked: { ...asked, declined: true } },
       tell,
     );
+  }
+
+  /**
+   * Make them friends or not, from the start and now, as whoever runs the world
+   * decides: nobody asks, and neither is told.
+   */
+  async set(a: string, b: string, friends: boolean): Promise<void> {
+    this.starting.set(a, b, friends);
+    // What came of it in play goes before the pages.
+    if (await this.store.lookup(pairKey(a, b)))
+      await this.store.register(pairKey(a, b), { friends });
   }
 
   async listOf(id: string, others: readonly string[]): Promise<FriendList> {

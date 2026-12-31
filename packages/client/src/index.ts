@@ -333,6 +333,15 @@ export const ManageFriendResponseSchema = z.object({
 });
 export type ManageFriendResponse = z.infer<typeof ManageFriendResponseSchema>;
 
+/** POST /kazusa/friends/set: the owner makes two characters friends or not. */
+export const SetFriendsPayloadSchema = z.object({
+  pair: z
+    .tuple([z.string().min(1), z.string().min(1)])
+    .refine(([a, b]) => a !== b),
+  friends: z.boolean(),
+});
+export type SetFriendsPayload = z.infer<typeof SetFriendsPayloadSchema>;
+
 /** POST /kazusa/chats/settings: the owner's settings for a group. */
 export const ChatSettingsPayloadSchema = z.object({
   chatId: z.string().min(1),

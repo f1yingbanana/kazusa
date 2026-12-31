@@ -74,6 +74,7 @@ there, the Gateway answers as for every other route.
 | `POST /kazusa/chats/settings`                    | Owner only (`manage`): `{ chatId, joinable }` opens a group to anyone with its address, or closes it.                                                                                          |
 | `GET /kazusa/friends?character=`                 | `observe`: whose friends they are, and requests `incoming` and `outgoing`.                                                                                                                     |
 | `POST /kazusa/friends/manage`                    | `play`: `{ action: "add" or "delete", who, message? }` as the played character; answers what it came to (`change`).                                                                            |
+| `POST /kazusa/friends/set`                       | `manage`: `{ pair: [a, b], friends }` makes two characters friends or not, from the start and now.                                                                                             |
 | `POST /kazusa/typing`                            | `sessionKey` and `isTyping` for the configured human.                                                                                                                                          |
 | `GET /kazusa/events`                             | Audience-filtered message, typing and chat-change events; initial connected event includes active typing.                                                                                      |
 

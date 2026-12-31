@@ -1619,7 +1619,8 @@
       "empty": "아직 친구가 없습니다.",
       "showAll": "{count}명 모두 보기",
       "showFewer": "간단히 보기",
-      "summaryWithRequests": "{count} · 요청 {requests, plural, other {#건}}"
+      "summaryWithRequests": "{count} · 요청 {requests, plural, other {#건}}",
+      "edit": "친구 편집"
     },
     "stage": {
       "loading": "찾는 중…",
@@ -1790,7 +1791,12 @@
       "notSimulated": "시뮬레이션 안 함",
       "noTakeYet": "{name} 캐릭터가 쓴 문서는 있지만 아직 한 줄 평이 없습니다.",
       "noMoreWritten": "{by} 캐릭터가 {about}에 대해 더 써 둔 내용이 없습니다.",
-      "notSimulatedNoView": "{name} 캐릭터는 시뮬레이션되지 않으므로 고유한 시각이 없습니다."
+      "notSimulatedNoView": "{name} 캐릭터는 시뮬레이션되지 않으므로 고유한 시각이 없습니다.",
+      "friends": "친구",
+      "friendsHint": "친구끼리만 메시지를 보낼 수 있습니다.",
+      "notFriends": "친구 아님",
+      "friendsError": "친구 관계를 변경할 수 없습니다",
+      "friendsHow": "인물을 열면 친구 여부를 바꿀 수 있습니다."
     },
     "playAs": {
       "title": "캐릭터로 플레이",

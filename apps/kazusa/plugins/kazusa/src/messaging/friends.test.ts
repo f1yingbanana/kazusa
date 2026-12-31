@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Friends, type Friendship } from "./friends.ts";
+import { Friends, type Friendship, type StartingFriends } from "./friends.ts";
 import { Messaging, type MessageDelivery } from "./messaging.ts";
 import type { MessagingDeps, OutboxPlan } from "./messaging.ts";
 import type { ChatConversation } from "./conversations.ts";
@@ -26,11 +26,18 @@ function store<T>() {
 
 /** Airi and Natsu have always known each other; Yoshimi only knows of Airi. */
 const KNOWN = new Set(["airi>natsu", "natsu>airi", "yoshimi>airi"]);
-const knows = (a: string, b: string) => KNOWN.has(`${a}>${b}`);
+const pages = new Map<string, boolean>();
+const starting: StartingFriends = {
+  are: (a, b) =>
+    pages.get([a, b].sort().join()) ??
+    (KNOWN.has(`${a}>${b}`) && KNOWN.has(`${b}>${a}`)),
+  set: (a, b, friends) => pages.set([a, b].sort().join(), friends),
+};
 
 const active: Messaging[] = [];
 
 beforeEach(() => {
+  pages.clear();
   delete (globalThis as Record<symbol, unknown>)[
     Symbol.for("kazusa.state-caches")
   ];
@@ -41,7 +48,7 @@ afterEach(() => {
 
 describe("Friends", () => {
   it("starts those who have always known each other as friends, and nobody else", async () => {
-    const friends = new Friends(store<Friendship>(), knows);
+    const friends = new Friends(store<Friendship>(), starting);
     expect(await friends.canText("natsu", "airi")).toBe(true);
     // Known on one side only.
     expect(await friends.canText("yoshimi", "airi")).toBe(false);
@@ -52,7 +59,7 @@ describe("Friends", () => {
   });
 
   it("takes a request and a yes", async () => {
-    const friends = new Friends(store<Friendship>(), knows);
+    const friends = new Friends(store<Friendship>(), starting);
     expect(await friends.add("yoshimi", "natsu")).toBe("asked");
     expect(await friends.canText("yoshimi", "natsu")).toBe(false);
     expect(await friends.listOf("natsu", ["airi", "yoshimi"])).toEqual({
@@ -66,7 +73,7 @@ describe("Friends", () => {
   });
 
   it("never tells who asked that they were turned down, and lets them take it back and ask again", async () => {
-    const friends = new Friends(store<Friendship>(), knows);
+    const friends = new Friends(store<Friendship>(), starting);
     await friends.add("yoshimi", "natsu");
     expect(await friends.remove("natsu", "yoshimi")).toBe("declined");
     expect((await friends.listOf("yoshimi", ["natsu"])).outgoing).toEqual([
@@ -82,7 +89,7 @@ describe("Friends", () => {
   });
 
   it("lets a request turned down be taken back like any other", async () => {
-    const friends = new Friends(store<Friendship>(), knows);
+    const friends = new Friends(store<Friendship>(), starting);
     await friends.add("yoshimi", "natsu");
     await friends.remove("natsu", "yoshimi");
     expect(await friends.remove("natsu", "yoshimi")).toBe("not-friends");
@@ -90,7 +97,7 @@ describe("Friends", () => {
   });
 
   it("keeps nothing it couldn't tell, so trying again works", async () => {
-    const friends = new Friends(store<Friendship>(), knows);
+    const friends = new Friends(store<Friendship>(), starting);
     const tell = vi
       .fn(async () => {})
       .mockRejectedValueOnce(new Error("The store is busy."));
@@ -100,12 +107,28 @@ describe("Friends", () => {
   });
 
   it("ends a friendship they started with", async () => {
-    const friends = new Friends(store<Friendship>(), knows);
+    const friends = new Friends(store<Friendship>(), starting);
     expect(await friends.remove("airi", "natsu")).toBe("deleted");
     expect(await friends.canText("natsu", "airi")).toBe(false);
     expect(await friends.remove("airi", "natsu")).toBe("not-friends");
     expect(await friends.add("airi", "natsu")).toBe("asked");
     expect(await friends.remove("airi", "natsu")).toBe("withdrawn");
+  });
+
+  it("is what the world's owner makes it, before and after they play", async () => {
+    const kept = store<Friendship>();
+    const friends = new Friends(kept, starting);
+    await friends.set("airi", "natsu", false);
+    expect(await friends.canText("natsu", "airi")).toBe(false);
+    // On their pages alone, so a page edited later still counts.
+    expect(kept.map.size).toBe(0);
+    await friends.add("airi", "natsu");
+    await friends.set("natsu", "airi", true);
+    expect(await friends.between("airi", "natsu")).toEqual({ friends: true });
+    await friends.remove("airi", "natsu");
+    await friends.set("airi", "natsu", false);
+    // Nobody ended it: it reads as never having been.
+    expect(await friends.between("airi", "natsu")).toEqual({ friends: false });
   });
 });
 
@@ -138,7 +161,7 @@ describe("texting friends", () => {
       receive,
       warn: vi.fn(),
       placeOf: async () => ({ placeId: "park", title: "Park" }),
-      friends: new Friends(store<Friendship>(), knows),
+      friends: new Friends(store<Friendship>(), starting),
       friendsChanged,
       awaiting,
     });

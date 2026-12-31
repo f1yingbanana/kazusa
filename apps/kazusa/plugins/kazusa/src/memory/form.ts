@@ -53,7 +53,10 @@ const PLACE_FIELDS = [
 const hasOwnVoice = ({ kind, personal }: PageSpot): boolean =>
   kind === "person" && !personal;
 
-/** Read by Kazusa, set elsewhere (the map, their stories): kept as written. */
+/**
+ * Read by Kazusa, set elsewhere (the map, their stories, who is friends): kept
+ * as written.
+ */
 const KEPT = new Set([
   "seen",
   "touched",
@@ -61,6 +64,7 @@ const KEPT = new Set([
   "date",
   "strength",
   "peer_id",
+  "friends",
   // Deprecated: kept as written until the world is upgraded (`legacy.ts`).
   "groups",
   "renown",

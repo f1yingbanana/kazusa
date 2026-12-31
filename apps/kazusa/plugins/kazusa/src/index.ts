@@ -558,7 +558,7 @@ export default definePluginEntry({
     const messaging = registerMessaging(api, {
       clock,
       perception,
-      knownFromStart: memory.alwaysKnew,
+      startingFriends: memory.startingFriends,
       placeOf: location.placeOf,
       wayOf: location.wayOf,
       justLeft: async (id) => {

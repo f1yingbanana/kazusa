@@ -66,7 +66,7 @@ import {
   type ChatSummary,
 } from "./conversations.ts";
 import { COMPOSING_RATES } from "./composing.ts";
-import { Friends, type Friendship } from "./friends.ts";
+import { Friends, type Friendship, type StartingFriends } from "./friends.ts";
 import { appendLedgerEntry } from "../ledger.ts";
 import { appendToLedger } from "../ledger-reads.ts";
 
@@ -246,8 +246,8 @@ export function registerMessaging(
     readonly wayOf?: MessagingDeps["wayOf"];
     /** Who someone saw go just now, for a line that comes too late. */
     readonly justLeft?: MessagingDeps["justLeft"];
-    /** Whether someone has always known someone (`Friends`); absent, no lists. */
-    readonly knownFromStart?: (a: string, b: string) => boolean;
+    /** Who starts as friends (`Friends`); absent, no lists. */
+    readonly startingFriends?: StartingFriends;
     /** Lets go of anything frozen on a paused clock; the process's shutdown. */
     readonly release?: AbortSignal;
     /**
@@ -352,14 +352,14 @@ export function registerMessaging(
       namespace: "outbox",
       retention: "retained",
     }),
-    ...(deps.knownFromStart
+    ...(deps.startingFriends
       ? {
           friends: new Friends(
             api.runtime.state.openKeyedStore<Friendship>({
               namespace: "friends",
               retention: "retained",
             }),
-            deps.knownFromStart,
+            deps.startingFriends,
           ),
           friendsChanged: (pair: readonly string[]) =>
             deps.broadcaster?.broadcast({ type: "friends", pair: [...pair] }),

@@ -426,7 +426,9 @@ player, name the file after their id without `user:` and add
 
 Characters can only text their friends. Two people start as friends when
 **each** has a page on the other with `learned: always known`; otherwise they
-must meet or send a request. So when you add someone, also write the pages
+must meet or send a request. Enemies who know each other would start as friends
+too: put `friends: false` under `relation` on either page. `friends: true` makes
+friends of two who wouldn't be. So when you add someone, also write the pages
 others have on them, and leave out whoever they haven't met.
 
 **A place** (`wiki/concepts/<place_id>.md`). The places a character knows are

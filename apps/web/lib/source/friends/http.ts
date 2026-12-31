@@ -4,6 +4,7 @@ import {
   type FriendsResponse,
   type ManageFriendPayload,
   type ManageFriendResponse,
+  type SetFriendsPayload,
 } from "@kazusa/client";
 import { buildUrl, postJson, request } from "../http";
 
@@ -26,6 +27,11 @@ export async function fetchFriends(
   return FriendsResponseSchema.parse(
     await request<unknown>(buildUrl("/kazusa/friends", { character })),
   );
+}
+
+/** Makes two characters friends or not, as whoever runs the world. */
+export async function setFriends(payload: SetFriendsPayload): Promise<void> {
+  await postJson<unknown>(buildUrl("/kazusa/friends/set"), payload);
 }
 
 /** Asks, accepts, turns down or deletes, as whoever is played. */

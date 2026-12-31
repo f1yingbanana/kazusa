@@ -89,6 +89,8 @@ export interface Page {
   readonly parent?: string;
   readonly home?: string;
   readonly relation?: string;
+  /** On a character's own page: whether the two start as friends (`friends.ts`). */
+  readonly friends?: boolean;
   /** How they came to know it: `always known`, or `seen it`, `told by …`. */
   readonly learned?: string;
   /**
@@ -214,6 +216,7 @@ const FRONTMATTER = z.looseObject({
   parent: text,
   home: text,
   relation: text,
+  friends: z.boolean().optional().catch(undefined),
   learned: text,
   peer_id: text,
   seen: text,
@@ -527,6 +530,7 @@ export function parsePage(raw: string, relative: string): Page {
     ...(data.parent ? { parent: data.parent } : {}),
     ...(data.home ? { home: data.home } : {}),
     ...(data.relation ? { relation: data.relation } : {}),
+    ...(data.friends === undefined ? {} : { friends: data.friends }),
     ...(data.learned ? { learned: data.learned } : {}),
     ...(data.peer_id && data.peer_id !== id ? { personId: data.peer_id } : {}),
     ...(data.seen ? { seen: data.seen } : {}),
