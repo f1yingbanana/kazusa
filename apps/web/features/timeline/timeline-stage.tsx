@@ -311,7 +311,7 @@ export function TimelineStage() {
               <SegmentedItem
                 key={value}
                 value={value}
-                className="@max-[48rem]/stage:px-2 @max-[48rem]/stage:text-[0.8125rem] @max-[24rem]/stage:px-1 @max-[24rem]/stage:tracking-tight"
+                className="@max-[48rem]/stage:px-2 @max-[48rem]/stage:text-[0.8125rem] @max-[24rem]/stage:flex-auto @max-[24rem]/stage:px-1 @max-[24rem]/stage:tracking-tight"
               >
                 {t(`presets.${value}`)}
               </SegmentedItem>
