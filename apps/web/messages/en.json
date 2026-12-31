@@ -1794,15 +1794,15 @@
       "notSimulatedNoView": "{name} isn't simulated, so has no view of their own.",
       "friends": "Friends",
       "notFriends": "Not friends",
-      "friendsError": "Couldn't change whether they're friends by default",
-      "friendsHow": "Only friends can text. Open someone to set the default.",
+      "friendsError": "Couldn't change the default",
+      "friendsHow": "Only friends can text each other. Pick someone to set the default.",
       "becameFriends": "Now friends",
       "stoppedBeingFriends": "No longer friends",
       "friendsByDefault": "Friends by default",
-      "defaultHint": "Changes this game and new ones.",
-      "defaultAfterFriends": "They became friends in this game. That stays, so this only changes new ones.",
-      "defaultAfterEnd": "They stopped being friends in this game. That stays, so this only changes new ones.",
-      "defaultAfterRequest": "A friend request was sent in this game. They decide, so only new games change."
+      "defaultHint": "Affects this game and new ones.",
+      "defaultAfterFriends": "They became friends in this game, so this only affects new games.",
+      "defaultAfterEnd": "They stopped being friends in this game, so this only affects new games.",
+      "defaultAfterRequest": "There's been a friend request in this game, so this only affects new games."
     },
     "playAs": {
       "title": "Play as character",

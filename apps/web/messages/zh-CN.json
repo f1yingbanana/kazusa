@@ -1794,15 +1794,15 @@
       "notSimulatedNoView": "{name} 未参与模拟，没有自己的看法。",
       "friends": "好友",
       "notFriends": "不是好友",
-      "friendsError": "无法更改默认是否为好友",
-      "friendsHow": "只有好友才能互发消息。点开某人可设置默认关系。",
-      "becameFriends": "现在是好友",
+      "friendsError": "无法更改默认设置",
+      "friendsHow": "只有好友才能互发消息。点开角色可更改默认设置。",
+      "becameFriends": "已加好友",
       "stoppedBeingFriends": "不再是好友",
-      "friendsByDefault": "默认为好友",
-      "defaultHint": "影响当前游戏和新游戏。",
-      "defaultAfterFriends": "他们在当前游戏中成了好友，这不会改变，因此只影响新游戏。",
-      "defaultAfterEnd": "他们在当前游戏中不再是好友，这不会改变，因此只影响新游戏。",
-      "defaultAfterRequest": "当前游戏中有过好友申请，由他们自己决定，因此只影响新游戏。"
+      "friendsByDefault": "默认是好友",
+      "defaultHint": "对当前游戏和新游戏都生效。",
+      "defaultAfterFriends": "他们在当前游戏里已经是好友了，改动只对新游戏生效。",
+      "defaultAfterEnd": "他们在当前游戏里已经不是好友了，改动只对新游戏生效。",
+      "defaultAfterRequest": "他们在当前游戏里发过好友申请，改动只对新游戏生效。"
     },
     "playAs": {
       "title": "扮演角色",

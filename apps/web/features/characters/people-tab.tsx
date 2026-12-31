@@ -89,7 +89,7 @@ export function PeopleTab({ character }: { character: CharacterSummary }) {
               {canManage &&
               friendList &&
               people.some((one) => one.simulated) ? (
-                <p className="-mt-2 text-[0.8125rem] text-ui-soft">
+                <p className="-mt-2 text-[0.8125rem] text-pretty text-ui-soft">
                   {t("friendsHow")}
                 </p>
               ) : null}

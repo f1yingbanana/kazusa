@@ -89,7 +89,7 @@ describe("PeopleTab", () => {
     fireEvent.click(card("About bo"));
     const friends = screen.getByRole("switch", { name: "Friends by default" });
     expect(friends.getAttribute("aria-checked")).toBe("true");
-    screen.getByText(/Changes this game/);
+    screen.getByText(/Affects this game/);
     await act(async () => void fireEvent.click(friends));
     expect(setStartingFriends).toHaveBeenCalledWith({
       pair: ["ann", "bo"],
@@ -122,7 +122,7 @@ describe("PeopleTab", () => {
     show();
     expect(card("About cy").textContent).toContain("Not friends");
     fireEvent.click(card("About cy"));
-    screen.getByText(/friend request was sent in this game/);
+    screen.getByText(/friend request in this game/);
   });
 
   it("offers no switch to anyone else", () => {
