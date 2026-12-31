@@ -8,6 +8,8 @@ import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
 import { useFriends } from "@/hooks/use-friends";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { useSelection } from "@/hooks/use-selection";
 import { useSources } from "@/lib/source/provider";
 import type { EntityRef } from "@/lib/state/entity-ref";
 import { Button } from "@/ui/button";
@@ -107,6 +109,8 @@ function EditFriends({ id }: { id: string }) {
   const t = useTranslations("characters.friends");
   const { canManage } = useAccess();
   const [params, setParams] = useQueryStates(OPENS);
+  const [, select] = useSelection();
+  const docked = useMediaQuery("(min-width: 1280px)");
   const there =
     params.view === "characters" &&
     params.character === id &&
@@ -118,9 +122,11 @@ function EditFriends({ id }: { id: string }) {
       size="sm"
       className="self-start"
       icon={<PencilIcon aria-hidden />}
-      onClick={() =>
-        void setParams({ ...profilePatch(id), "wiki.part": "people" })
-      }
+      onClick={() => {
+        void setParams({ ...profilePatch(id), "wiki.part": "people" });
+        // Closes the sheet this is in, which would cover them.
+        if (!docked) void select(null);
+      }}
     >
       {t("edit")}
     </Button>

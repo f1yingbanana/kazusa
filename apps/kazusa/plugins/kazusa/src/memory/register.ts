@@ -1076,11 +1076,11 @@ export function registerMemory(
           }),
         );
         if (!pages.length) throw new Error("They don't know each other.");
+        onPages.clear();
         for (const file of pages)
           applyOperation(file, (raw = "") =>
             withField(raw, "friends", String(friends)),
           );
-        onPages.clear();
       },
     },
     placeChanges: (agentId, placeId, now) =>
