@@ -258,10 +258,11 @@ export default definePluginEntry({
       },
       visitor: (agentId, name) =>
         messagingRef.current?.visitorNamed(agentId, name),
+      onceModelsReady,
     });
     // With a key already saved, the world is embedded before the first turns.
     api.on("gateway_start", () => {
-      onceModelsReady(() => memory.fillIn());
+      memory.fillIn();
     });
     const pauseSetting = openPauseSetting(api);
     registerProviderPause(api, { clock, enabled: pauseSetting.read });

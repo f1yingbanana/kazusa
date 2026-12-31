@@ -358,11 +358,12 @@ connect these modules in process.
 - **Every start is paused, and no model is called before the models are ready.**
   The clock starts at 0 whatever speed was kept (`clock/register.ts`); only a
   finished save puts its own speed back. The models are ready once the start
-  read of the catalog is over (`models/ready.ts`: listed, or about 15 s), and
-  until then Perception judges and hands over nothing, the console included, and
-  nothing is embedded and nobody looks back. What came meanwhile is taken up
-  then. A restart inside the same process (a config change) keeps the clock
-  running, and waits for the models again.
+  read of the catalog is over (`models/ready.ts`: listed, or given up on after
+  about 15 s of retries, a minute when it doesn't answer), and until then
+  Perception judges and hands over nothing, the console included, and nothing is
+  embedded and nobody looks back. What came meanwhile is taken up then. A
+  restart inside the same process (a config change) keeps the clock running, and
+  waits for the models again.
 - **One speaker, one thing at a time.** A character's sends queue one after
   another (parallel tool calls in one turn included); `interrupt()` stops the
   one being said and any waiting. Live, a text started alongside a speech

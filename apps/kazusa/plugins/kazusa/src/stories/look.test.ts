@@ -850,11 +850,15 @@ it("tries again later what failed, and goes on with the rest", async () => {
 });
 
 it("asks nothing until the models are ready, and reads on meanwhile", async () => {
-  const { deps, prompts, say, pass, waiting } = world();
+  const { deps, prompts, say, waiting } = world();
   await say("mara", "Hey.");
   let ready = false;
-  const passes = createPasses({ ...deps, modelsReady: () => ready }, () => {});
-  await pass();
+  const passes = createPasses(
+    // Later, with nobody having read what was said since.
+    { ...deps, now: () => deps.now() + 2 * HOUR, modelsReady: () => ready },
+    () => {},
+  );
+  expect(waiting()).toEqual([]);
   await passes();
   expect(waiting()).toHaveLength(1);
   expect(prompts).toEqual([]);

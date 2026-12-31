@@ -349,6 +349,42 @@ describe("registerModels", () => {
     vi.useRealTimers();
   });
 
+  it("is ready after a minute when the catalog doesn't answer, and still takes it later", async () => {
+    vi.useFakeTimers();
+    let answer: (payload: unknown) => void = () => {};
+    const call = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const hook = setup({}, {}, { agents: { entries: { arona: {} } } }, call);
+    await hook.hooks.gateway_start?.({}, {});
+    // Held by the start's read too.
+    const turn = hook({}, { sessionKey: "agent:arona:brain" });
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(modelsReady()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(modelsReady()).toBe(true);
+    expect(await turn).toBeUndefined();
+    answer({
+      models: [
+        {
+          id: "zai/glm-5.3-flash",
+          name: "GLM-5.3-Flash",
+          provider: "openrp",
+          available: true,
+        },
+      ],
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await hook({}, { sessionKey: "agent:arona:brain" })).toEqual({
+      providerOverride: "openrp",
+      modelOverride: "zai/glm-5.3-flash",
+    });
+    vi.useRealTimers();
+  });
+
   it("resolves the brain's owner independently of other agents", async () => {
     const hook = setup(
       { model: "venice/qwen3" },

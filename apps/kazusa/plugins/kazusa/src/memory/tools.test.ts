@@ -354,6 +354,53 @@ describe("passive recall", () => {
   });
 });
 
+describe("embedding in the background", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("waits for the models however it is asked for, then does it once", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: { body: string }) => {
+        const { input } = JSON.parse(init.body) as { input: string[] };
+        asked.push(...input);
+        return new Response(
+          JSON.stringify({
+            data: input.map((_, index) => ({ index, embedding: [1, 0] })),
+          }),
+        );
+      }),
+    );
+    const runtime = (api as { runtime: Record<string, unknown> }).runtime;
+    const waiting: Array<() => void> = [];
+    const service = registerMemory(
+      {
+        ...(api as object),
+        runtime: {
+          ...runtime,
+          modelAuth: {
+            isProviderApiKeyConfigured: () => true,
+            resolveApiKeyForProvider: async () => ({ apiKey: "test-key" }),
+          },
+        },
+      } as never,
+      {
+        clock: { time: () => NOW },
+        onceModelsReady: (run) => waiting.push(run),
+      },
+    );
+    const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
+    service.fillIn();
+    service.fillIn();
+    await settled();
+    expect(asked).toEqual([]);
+    for (const run of waiting) run();
+    await vi.waitFor(() => expect(asked).not.toEqual([]));
+    await settled();
+    expect(new Set(asked).size).toBe(asked.length);
+  });
+});
+
 describe("a turn's query embeddings", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

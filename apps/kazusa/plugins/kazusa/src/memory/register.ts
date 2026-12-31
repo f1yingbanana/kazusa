@@ -496,6 +496,8 @@ export function registerMemory(
       agentId: string,
       name: string,
     ) => { readonly id: string; readonly name: string } | undefined;
+    /** Runs it once models can be called (`models/ready.ts`). Absent: now. */
+    readonly onceModelsReady?: (run: () => void) => void;
   },
 ): MemoryService {
   const config = MEMORY_CONFIG.parse(
@@ -607,13 +609,21 @@ export function registerMemory(
    * its index; a turn never waits for it. Without a character, the world wiki:
    * at start, after a key is saved and on a switch of model, so the first turns
    * don't find it unembedded. What is asked for while one runs (a new key,
-   * characters' own wikis) runs next, all in one.
+   * characters' own wikis) runs next, all in one; before the models are ready,
+   * once they are.
    */
   function embedInBackground(agentId?: string): void {
     const state = embeddingOf(index);
     if (agentId) state.waiting.add(agentId);
     else state.again = true;
-    if (!state.running) embedAsked(state);
+    if (state.running) return;
+    const start = (): void => {
+      // Asked for several times before the models were ready: once does.
+      if (!state.running && (state.again || state.waiting.size))
+        embedAsked(state);
+    };
+    if (deps.onceModelsReady) deps.onceModelsReady(start);
+    else start();
   }
   function embedAsked(state: Embedding): void {
     const agentIds = [...state.waiting];
