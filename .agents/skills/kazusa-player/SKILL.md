@@ -85,7 +85,7 @@ Check these in order:
   **Friends** on a character's card shows their friends and open requests, and
   **⋯ → Delete friend** ends one without telling them. The world's owner can
   choose whether any two who know each other start as friends, such as enemies:
-  **Edit friends** there, open the other person, and use **Start as friends**.
+  **Edit friends** there, open the other person, and use **Friends by default**.
   It changes them now too, unless they made or ended the friendship in play.
 - **Group chats:** **New chat**, tick several friends, give a **Group name** if
   you like.

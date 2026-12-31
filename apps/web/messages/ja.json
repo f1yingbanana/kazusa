@@ -1793,13 +1793,14 @@
       "noMoreWritten": "{by}は{about}についてこれ以上書いていません。",
       "notSimulatedNoView": "{name}はシミュレート対象外のため、独自の視点を持っていません。",
       "friends": "フレンド",
-      "friendsHint": "フレンド同士だけメッセージできます。",
       "notFriends": "フレンドではない",
-      "friendsError": "最初からフレンドかどうかを変更できませんでした",
-      "friendsHow": "人物を開くと、最初からフレンドかどうかを変更できます。",
-      "startAsFriends": "最初からフレンド",
-      "becameFriends": "プレイ中にフレンドになりました。",
-      "stoppedBeingFriends": "プレイ中にフレンドではなくなりました。"
+      "friendsError": "初期設定のフレンド関係を変更できませんでした",
+      "friendsHow": "メッセージできるのはフレンド同士だけです。人物を開くと初期設定を変更できます。",
+      "becameFriends": "今はフレンド",
+      "stoppedBeingFriends": "もうフレンドではない",
+      "friendsByDefault": "初期設定でフレンド",
+      "defaultHint": "今すぐ反映。新しいゲームにも適用。",
+      "defaultSettled": "新しいゲームにのみ適用。"
     },
     "playAs": {
       "title": "キャラクターとして参加",

@@ -1793,13 +1793,14 @@
       "noMoreWritten": "{by} no ha escrito nada más sobre {about}.",
       "notSimulatedNoView": "A {name} no se le simula, así que no tiene opinión propia.",
       "friends": "Amigos",
-      "friendsHint": "Solo los amigos pueden escribirse.",
       "notFriends": "No son amigos",
-      "friendsError": "No se pudo cambiar si empiezan como amigos",
-      "friendsHow": "Abre una tarjeta para cambiar si empiezan como amigos.",
-      "startAsFriends": "Empiezan como amigos",
-      "becameFriends": "Se hicieron amigos durante la partida.",
-      "stoppedBeingFriends": "Dejaron de ser amigos durante la partida."
+      "friendsError": "No se pudo cambiar si son amigos por defecto",
+      "friendsHow": "Solo los amigos pueden escribirse. Abre a alguien para elegir si lo son por defecto.",
+      "becameFriends": "Ahora son amigos",
+      "stoppedBeingFriends": "Ya no son amigos",
+      "friendsByDefault": "Amigos por defecto",
+      "defaultHint": "Se aplica ya y en partidas nuevas.",
+      "defaultSettled": "Solo en partidas nuevas, no en esta."
     },
     "playAs": {
       "title": "Jugar como personaje",

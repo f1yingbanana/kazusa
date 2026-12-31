@@ -308,6 +308,8 @@ export const FriendsResponseSchema = z.object({
   outgoing: z.array(z.string()),
   /** Who they start as friends with, whatever came of it in play. */
   starting: z.array(z.string()),
+  /** Who play has a say on, so how they start no longer changes them now. */
+  settled: z.array(z.string()),
 });
 export type FriendsResponse = z.infer<typeof FriendsResponseSchema>;
 

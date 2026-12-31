@@ -594,15 +594,17 @@ export function registerMessagingHttp(
       ),
     );
     const cast = castOf(getConfig());
-    const { friends, incoming, outgoing, starting } = await messaging.friendsOf(
-      character,
-      cast.includes(character) ? cast : [],
-    );
+    const { friends, incoming, outgoing, starting, settled } =
+      await messaging.friendsOf(
+        character,
+        cast.includes(character) ? cast : [],
+      );
     sendJson(res, 200, {
       friends: [...friends],
       incoming: [...incoming],
       outgoing: [...outgoing],
       starting: [...starting],
+      settled: [...settled],
     } satisfies FriendsResponse);
   });
   route("friends/manage", "POST", async (req, res, viewer) => {

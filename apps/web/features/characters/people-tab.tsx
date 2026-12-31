@@ -13,7 +13,7 @@ import {
   Opinions,
   PeopleSection,
 } from "@kazusa/pages";
-import { ArrowRightIcon } from "lucide-react";
+import { ArrowRightIcon, UserCheckIcon, UserXIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
 import { useTranslations } from "use-intl";
@@ -109,6 +109,7 @@ export function PeopleTab({ character }: { character: CharacterSummary }) {
                           : undefined
                       }
                       starts={friendList?.starting.includes(one.id) ?? false}
+                      settled={friendList?.settled.includes(one.id) ?? false}
                       open={open === one.id}
                       onToggle={() => setOpen(open === one.id ? null : one.id)}
                     />
@@ -166,6 +167,7 @@ function Acquaintance({
   stats,
   friends,
   starts,
+  settled,
   open,
   onToggle,
 }: {
@@ -177,6 +179,8 @@ function Acquaintance({
   friends: boolean | undefined;
   /** Whether they start as friends, which play can change. */
   starts: boolean;
+  /** Whether play has a say, so the default no longer changes them now. */
+  settled: boolean;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -188,7 +192,10 @@ function Acquaintance({
       face={<Face id={one.id} name={one.name} other={other} />}
       under={
         words.length || !one.simulated || friends !== undefined ? (
-          <span className="flex min-w-0 flex-wrap gap-x-2 text-xs text-ui-soft">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-ui-soft">
+            {friends === undefined ? null : (
+              <Standing friends={friends} starts={starts} />
+            )}
             {words.length ? (
               <span className="truncate font-bold text-ui-accent-ink">
                 {words.join(" · ")}
@@ -196,9 +203,6 @@ function Acquaintance({
             ) : !one.simulated ? (
               <span>{t("notSimulated")}</span>
             ) : null}
-            {friends === undefined ? null : (
-              <span>{t(friends ? "friends" : "notFriends")}</span>
-            )}
           </span>
         ) : null
       }
@@ -213,20 +217,47 @@ function Acquaintance({
         other={other}
         friends={friends}
         starts={starts}
+        settled={settled}
       />
     </AcquaintanceCard>
+  );
+}
+
+/** Whether they are friends now, and whether that came of play. */
+function Standing({ friends, starts }: { friends: boolean; starts: boolean }) {
+  const t = useTranslations("characters.people");
+  const Icon = friends ? UserCheckIcon : UserXIcon;
+  return (
+    <span className="flex min-w-0 items-center gap-1 text-[0.8125rem] font-bold text-ui-ink">
+      <Icon
+        aria-hidden
+        className={cx(
+          "size-3.5 shrink-0",
+          friends ? "text-ui-primary" : "text-ui-soft",
+        )}
+      />
+      {t(
+        friends === starts
+          ? friends
+            ? "friends"
+            : "notFriends"
+          : friends
+            ? "becameFriends"
+            : "stoppedBeingFriends",
+      )}
+    </span>
   );
 }
 
 /** Whether two characters start as friends, for whoever runs the world to set. */
 function FriendsSwitch({
   pair,
-  friends,
   starts,
+  settled,
 }: {
   pair: [string, string];
-  friends: boolean;
   starts: boolean;
+  settled: boolean;
 }) {
   const t = useTranslations("characters.people");
   const setStartingFriends = useSetStartingFriends();
@@ -235,12 +266,8 @@ function FriendsSwitch({
     <div className="rounded-2xl bg-ui-surface inset-ring inset-ring-ui-line">
       <SwitchRow
         grouped
-        label={t("startAsFriends")}
-        hint={
-          friends === starts
-            ? t("friendsHint")
-            : t(friends ? "becameFriends" : "stoppedBeingFriends")
-        }
+        label={t("friendsByDefault")}
+        hint={t(settled ? "defaultSettled" : "defaultHint")}
         checked={saving ?? starts}
         disabled={saving !== undefined}
         onCheckedChange={(next) => {
@@ -265,12 +292,14 @@ function Mirror({
   other,
   friends,
   starts,
+  settled,
 }: {
   self: CharacterSummary;
   one: Acquaintance;
   other: CharacterSummary | undefined;
   friends: boolean | undefined;
   starts: boolean;
+  settled: boolean;
 }) {
   const t = useTranslations("characters.people");
   const tPages = useTranslations("pages.people");
@@ -293,8 +322,8 @@ function Mirror({
         canManage && friends !== undefined ? (
           <FriendsSwitch
             pair={[self.id, one.id]}
-            friends={friends}
             starts={starts}
+            settled={settled}
           />
         ) : null
       }

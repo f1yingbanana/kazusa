@@ -1793,13 +1793,14 @@
       "noMoreWritten": "{by} has no more written on {about}.",
       "notSimulatedNoView": "{name} isn't simulated, so has no view of their own.",
       "friends": "Friends",
-      "friendsHint": "Only friends can text each other.",
       "notFriends": "Not friends",
-      "friendsError": "Couldn't change who starts as friends",
-      "friendsHow": "Open someone to change whether they start as friends.",
-      "startAsFriends": "Start as friends",
-      "becameFriends": "They became friends in play.",
-      "stoppedBeingFriends": "They stopped being friends in play."
+      "friendsError": "Couldn't change whether they're friends by default",
+      "friendsHow": "Only friends can text. Open someone to set the default.",
+      "becameFriends": "Now friends",
+      "stoppedBeingFriends": "No longer friends",
+      "friendsByDefault": "Friends by default",
+      "defaultHint": "Applies now and to new games.",
+      "defaultSettled": "Applies to new games, not this one."
     },
     "playAs": {
       "title": "Play as character",

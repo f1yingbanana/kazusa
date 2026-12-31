@@ -1793,13 +1793,14 @@
       "noMoreWritten": "{by} 没有写下更多关于 {about} 的内容。",
       "notSimulatedNoView": "{name} 未参与模拟，没有自己的看法。",
       "friends": "好友",
-      "friendsHint": "只有好友才能互发消息。",
       "notFriends": "不是好友",
-      "friendsError": "无法更改一开始是否为好友",
-      "friendsHow": "点开某人，可设置双方一开始是否为好友。",
-      "startAsFriends": "一开始就是好友",
-      "becameFriends": "后来在游戏中成为了好友。",
-      "stoppedBeingFriends": "后来在游戏中不再是好友。"
+      "friendsError": "无法更改默认是否为好友",
+      "friendsHow": "只有好友才能互发消息。点开某人可设置默认关系。",
+      "becameFriends": "现在是好友",
+      "stoppedBeingFriends": "不再是好友",
+      "friendsByDefault": "默认为好友",
+      "defaultHint": "立即生效，也用于新游戏。",
+      "defaultSettled": "只影响新游戏，不影响当前游戏。"
     },
     "playAs": {
       "title": "扮演角色",

@@ -1793,13 +1793,14 @@
       "noMoreWritten": "{by} 캐릭터가 {about}에 대해 더 써 둔 내용이 없습니다.",
       "notSimulatedNoView": "{name} 캐릭터는 시뮬레이션되지 않으므로 고유한 시각이 없습니다.",
       "friends": "친구",
-      "friendsHint": "친구끼리만 메시지를 보낼 수 있습니다.",
       "notFriends": "친구 아님",
-      "friendsError": "처음부터 친구인지 변경할 수 없습니다",
-      "friendsHow": "인물을 열면 처음부터 친구인지 바꿀 수 있습니다.",
-      "startAsFriends": "처음부터 친구",
-      "becameFriends": "플레이 중에 친구가 되었습니다.",
-      "stoppedBeingFriends": "플레이 중에 친구가 아니게 되었습니다."
+      "friendsError": "기본 친구 관계를 변경할 수 없습니다",
+      "friendsHow": "친구만 메시지를 보낼 수 있습니다. 인물을 열어 기본값을 정하세요.",
+      "becameFriends": "이제 친구",
+      "stoppedBeingFriends": "더 이상 친구 아님",
+      "friendsByDefault": "기본값: 친구",
+      "defaultHint": "지금과 새 게임에 모두 적용됩니다.",
+      "defaultSettled": "지금 게임이 아닌 새 게임에만 적용됩니다."
     },
     "playAs": {
       "title": "캐릭터로 플레이",

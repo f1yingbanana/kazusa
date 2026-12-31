@@ -50,6 +50,8 @@ export interface FriendList {
   readonly outgoing: readonly string[];
   /** Who they start as friends with, whatever came of it in play. */
   readonly starting: readonly string[];
+  /** Who play has a say on, so how they start no longer changes them now. */
+  readonly settled: readonly string[];
 }
 
 /** A text, or a place in a group, refused for not being friends. */
@@ -141,15 +143,19 @@ export class Friends {
     const incoming: string[] = [];
     const outgoing: string[] = [];
     const starting: string[] = [];
+    const settled: string[] = [];
     for (const other of others) {
       if (other === id) continue;
-      const pair = await this.between(id, other);
-      if (this.starting.are(id, other)) starting.push(other);
+      const started = this.starting.are(id, other);
+      const played = await this.store.lookup(pairKey(id, other));
+      const pair = played ?? { friends: started };
+      if (started) starting.push(other);
+      if (played) settled.push(other);
       if (pair.friends) friends.push(other);
       else if (pair.asked?.by === id) outgoing.push(other);
       else if (pair.asked && !pair.asked.declined) incoming.push(other);
     }
-    return { friends, incoming, outgoing, starting };
+    return { friends, incoming, outgoing, starting, settled };
   }
 
   private async change(

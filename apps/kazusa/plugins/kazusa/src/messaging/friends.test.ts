@@ -64,6 +64,7 @@ describe("Friends", () => {
     expect(await friends.canText("yoshimi", "natsu")).toBe(false);
     expect(await friends.listOf("natsu", ["airi", "yoshimi"])).toEqual({
       starting: ["airi"],
+      settled: ["yoshimi"],
       friends: ["airi"],
       incoming: ["yoshimi"],
       outgoing: [],
@@ -131,6 +132,7 @@ describe("Friends", () => {
     expect(await friends.listOf("airi", ["natsu"])).toMatchObject({
       friends: [],
       starting: ["natsu"],
+      settled: ["natsu"],
     });
 
     // Strangers who became friends.

@@ -87,8 +87,8 @@ on click or Space) or as its transcript.
 **Characters**: the cast as a contact list (`features/characters/*`), New
 character, Who's active, Play as character; a character's page tabs (Page,
 Relationships, Memory, Looks, Stickers, their own wiki). Relationships
-(`people-tab.tsx`) says of each person whether they are friends, and an opened
-pair has the switch for whether they start as friends.
+(`people-tab.tsx`) says of each person whether they are friends now, or that
+play changed it, and an opened pair has the switch for the default.
 
 **Inspector**: character header and toolbar (Message, Talk in person or Go
 there, Stop while thinking, Watch, Wiki, Memory, Chats, Timeline, Brain), Now
