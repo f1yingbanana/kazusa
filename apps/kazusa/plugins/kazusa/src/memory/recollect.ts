@@ -234,7 +234,8 @@ export function recollect(
     );
     const kept = found.slice(0, mode.maxEntities ?? Infinity);
     // Whoever and whatever an event names ranks above the event itself.
-    const story = mode.storySources ? nearestStory(found) : undefined;
+    const story =
+      mode.storySources && kept.length ? nearestStory(found) : undefined;
     return !story || kept.includes(story) || nearness(story) < STORY.sought
       ? kept
       : [...kept.slice(0, -1), story];

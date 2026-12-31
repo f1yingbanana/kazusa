@@ -730,6 +730,27 @@ describe("one recall", () => {
     expect(pagesWith(false)).toEqual({ speakers: [], said });
   });
 
+  it("keeps to its limit, the story they name in it, and to none", () => {
+    write(
+      "agents/kazusa/wiki/stories/2026-10-20-lantern.md",
+      '---\nname: The pier lantern\ndate: "2026-10-20"\n---\nI won it back.\n',
+    );
+    const found = (maxEntities: number) =>
+      recollect(
+        index,
+        undefined,
+        {
+          agentId: "kazusa",
+          stimulus: "Trinity, Kivotos, Gehenna and the pier lantern?",
+          now: NOW,
+        },
+        undefined,
+        { episodes: {}, storySources: true, maxEntities },
+      ).entities.map(({ id }) => id);
+    expect(found(1)).toEqual(["2026-10-20-lantern"]);
+    expect(found(0)).toEqual([]);
+  });
+
   it("counts a reached own page or linked section as reached", () => {
     const reachedOf = (stimulus: string, id: string): string[] => {
       const entity = retrieve(index, {
