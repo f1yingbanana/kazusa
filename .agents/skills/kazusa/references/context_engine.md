@@ -283,10 +283,10 @@ In order, from what never changes to what changes every turn:
    host left of an earlier part of the turn, and is left out when the turn
    leaves it no room.
 
-   It ends by saying that talking takes a tool call, which the roleplay
-   conventions already say. The repeat is on purpose: smaller models read that
-   far above and still end some turns on speech typed as plain text, which
-   nobody hears.
+   Right after it, `voice-tools` says that talking takes a tool call, which the
+   roleplay conventions already say. The repeat is on purpose: smaller models
+   read that far above and still end some turns on speech typed as plain text,
+   which nobody hears.
 
    A world can pick the language its characters speak (`kazusa.language`). Then
    `language-header` follows the roleplay conventions, and `language-footer`

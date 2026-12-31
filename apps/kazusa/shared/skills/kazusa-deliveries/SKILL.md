@@ -19,14 +19,15 @@ activity once they've talked with someone during it, then `noted`, the lines
 their turns ended on in it (`noted-row`, the first and the newest that fit,
 timed only after 15 minutes as records are, else `noted-row-same`);
 `voice-anchor` comes last before the turn, with the card's name and every part
-of it only they know, each under its title, and `voice-message` follows it on a
-turn offered a voice message; `language-header` follows the roleplay conventions
-and `language-footer` ends that message and the nightly text, where the world
-picks a language; `mind-entry-more` ends the first line of an On your mind entry
-that shows less than they know of it, `{words}` held back and `{name}` the
-page's name; `plans-day` heads each day of plans in their memories, `{when}`
-like `today`, `tomorrow` or `in 3 days` and `{date}` like `Sun 2026-11-22`). A
-section cannot hold a line starting `## `, so days use `# `.
+of it only they know, each under its title, then `voice-tools`, and
+`voice-message` on a turn offered a voice message; `language-header` follows the
+roleplay conventions and `language-footer` ends that message and the nightly
+text, where the world picks a language; `mind-entry-more` ends the first line of
+an On your mind entry that shows less than they know of it, `{words}` held back
+and `{name}` the page's name; `plans-day` heads each day of plans in their
+memories, `{when}` like `today`, `tomorrow` or `in 3 days` and `{date}` like
+`Sun 2026-11-22`). A section cannot hold a line starting `## `, so days use
+`# `.
 
 ## tuned-out
 
@@ -156,6 +157,8 @@ for something small, a joke, a dare, a face, a game, a simpler word, you play
 along in your own way more often than not, maybe with a grumble or a tease. You
 hold firm on what actually matters to you, and people you don't know have to
 earn that.
+
+## voice-tools
 
 When you talk, make the tool call: `speak` in person, `send_message` over text.
 Words, faces and actions written outside a call reach nobody.
