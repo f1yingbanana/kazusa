@@ -656,12 +656,13 @@ without semantic query vectors.
    where 3 episodes found half.
 7. **Cost and lifecycle:** a turn embeds each concern's words in one request
    when Perception hands the brain its messages (`warm`), for the wiki and the
-   chats alike. The prefetch asks in one more request only for what warming
-   couldn't know, the moment in its context (with who said each line, as chunks
-   embed). Query vectors are kept two minutes (`queryVectorsFor`); page chunks
-   embed in the background. Recall reads every chunk heard in the window, about
-   40 ms a turn on the pool's worlds. Track provider cost/latency and inspect
-   the exact captured prompt before attributing a behavioral miss to the model.
+   chats alike, and each line for their stories (§7.8, a few lines a turn). The
+   prefetch asks in one more request only for what warming couldn't know, the
+   moment in its context (with who said each line, as chunks embed). Query
+   vectors are kept two minutes (`queryVectorsFor`); page chunks embed in the
+   background. Recall reads every chunk heard in the window, about 40 ms a turn
+   on the pool's worlds. Track provider cost/latency and inspect the exact
+   captured prompt before attributing a behavioral miss to the model.
 
 **People you know** remains a separate familiarity-ranked roster, excluding
 people already recalled or in front of the character (`memory.rosterLimit`,
@@ -957,7 +958,14 @@ prompt counts for nothing.
 
 **Which comes to mind** (`STORY` in `retrieve.ts`, the one place to tune it):
 
-`cosine + 0.05·shared words + 0.03·activation + 0.03 if someone in it is there`
+`cosine + 0.05·shared words + 0.03·activation + 0.03 if someone in it is there + 0.05 if the line was said to them by name`
+
+What was said brings stories back, one line at a time (`spokenLines`): the
+nearest line counts, not the chat as one text, which blurred what one person
+asked with everyone else's talk. What they are doing and today's plans bring one
+back only when nothing was said, and only what was said can name one: the
+activity is the same every turn, and took both places. A name counts however
+many words it has.
 
 A story has to be about the moment (0.38 before the rest is added), however big
 it was. With no vectors, words stand in for the cosine: two at least and 40% of

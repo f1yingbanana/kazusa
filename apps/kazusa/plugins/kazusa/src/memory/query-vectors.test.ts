@@ -134,10 +134,10 @@ describe("query embeddings started at handoff", () => {
     });
   });
 
-  it("keeps at most 256", async () => {
+  it("keeps at most 1024", async () => {
     const embed = embedding();
-    for (let i = 0; i < 300; i++)
+    for (let i = 0; i < 1100; i++)
       await queryVectorsFor(embedder, [`line ${i}`], false, embed);
-    expect(queryVectorStats().entries).toBe(256);
+    expect(queryVectorStats().entries).toBe(1024);
   });
 });

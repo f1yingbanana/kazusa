@@ -488,6 +488,88 @@ describe("vectors", () => {
   });
 });
 
+describe("stories and what was said", () => {
+  const LONG = "the night we all got lost in the fog";
+  const story = (slug: string, name: string, text: string) =>
+    write(
+      `agents/kazusa/wiki/stories/${slug}.md`,
+      `---\nname: "${name}"\ndate: 2026-10-20\nseen: 2026-10-20\nstrength: 50\n---\n\n# ${name}\n\n${text}\n`,
+    );
+  beforeEach(() => {
+    story("fog", LONG, "We walked in circles until the ferry horn.");
+    story("kiln", "the broken kiln", "Every cup came out cracked.");
+    story("parade", "the lantern parade", "I carried the tallest lantern.");
+  });
+  const line = (text: string, chat = "group:a") =>
+    `- [Natsu \`natsu\` Tue 16:00] (chat:${chat}): ${text}`;
+  /** Their stories that came to mind, nearest first. */
+  const stories = (request: Partial<Parameters<typeof retrieve>[1]>) =>
+    retrieve(index, { agentId: "kazusa", stimulus: "", now: NOW, ...request })
+      .filter(({ personal }) => personal?.kind === "story")
+      .sort((a, b) => (b.recalled ?? 0) - (a.recalled ?? 0))
+      .map(({ id }) => id);
+
+  it("knows a story by its name, however long", () => {
+    index.world();
+    const pages = index.personal("kazusa").values();
+    expect(mentionsIn(`Tell me about ${LONG}, please!`, pages)).toEqual([
+      "fog",
+    ]);
+  });
+
+  it("goes by what was said, not by what they are doing", () => {
+    const background = "Fixing the broken kiln, every cup cracked";
+    expect(
+      stories({
+        stimulus: line("Who carried the tallest lantern in the parade?"),
+        background,
+      }),
+    ).toEqual(["parade"]);
+    // Nothing was said: what they are doing brings it back.
+    expect(stories({ background })).toEqual(["kiln"]);
+  });
+
+  it("searches one line at a time, and one said to them counts for more", () => {
+    index.world();
+    index.personal("kazusa");
+    const vectorFor = (text: string): number[] =>
+      /fog|ferry/.test(text)
+        ? [1, 0, 0]
+        : /kiln|cup/.test(text)
+          ? [0, 1, 0]
+          : [0, 0, 1];
+    index.addVectors(
+      index
+        .unembedded(["world", "agent:kazusa"], 1_000)
+        .map((text) => [text, vectorFor(text)] as const),
+    );
+    const near = (...lines: Array<readonly [string, number[]]>) =>
+      stories({
+        stimulus: lines.map(([text]) => line(text)).join("\n"),
+        // The chat as one text is near none of them.
+        queryVectors: [Float32Array.from([0, 0, 0])],
+        lineVectors: lines.map(([, vector]) => Float32Array.from(vector)),
+      });
+    expect(near(["xyzzy", [0.8, 0, 0.6]], ["plugh", [0, 0, 0]])).toEqual([
+      "fog",
+      "parade",
+    ]);
+    // With no vectors of their own, the lines go by the chat's.
+    expect(
+      stories({
+        stimulus: line("xyzzy"),
+        queryVectors: [Float32Array.from([0.8, 0, 0.6])],
+      }),
+    ).toEqual(["fog", "parade"]);
+    // As near as each other, but for who is asked.
+    const fog = [0.7, 0.51, 0.5];
+    const kiln = [0.5, 0.7, 0.51];
+    expect(near(["xyzzy", fog], ["plugh", fog])[0]).toBe("fog");
+    expect(near(["xyzzy", fog], ["Kazusa, plugh", kiln])[0]).toBe("kiln");
+    expect(near(["Kazusa, xyzzy", fog], ["plugh", kiln])[0]).toBe("fog");
+  });
+});
+
 describe("pages followed to their chats", () => {
   /** Every passage a vector of its own, from its position in this list. */
   const passages: string[] = [];
