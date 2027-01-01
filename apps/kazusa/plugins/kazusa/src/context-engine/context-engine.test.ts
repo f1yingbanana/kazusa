@@ -511,12 +511,12 @@ describe("Context assembly", () => {
     ).toBe(true);
   });
 
-  it("says that talking takes a tool call, right after who they are, even where a world rewords that", async () => {
+  it("says that they act only through tool calls, right after who they are, even where a world rewords that", async () => {
     const page = {
       characterPage: "# Alice",
       voice: { name: "Alice", who: "Alice is calm and dry." },
     };
-    const reminder = "When you talk, make the tool call";
+    const reminder = "only through tool calls";
     const plain = await assemble(page);
     expect(
       contentOf(plain.messages, "think and act as Alice").split("\n\n").at(-1),
@@ -539,6 +539,11 @@ describe("Context assembly", () => {
     const own = contentOf(reworded.messages, "You are Alice. Alice is calm");
     expect(own).not.toContain("think and act as Alice");
     expect(own).toContain(reminder);
+
+    const console = await assemble({ ...page, outsideWorld: true });
+    expect(contentOf(console.messages, "think and act as Alice")).not.toContain(
+      reminder,
+    );
   });
 
   it("speaks of voice messages only on a turn offered one, and says whom it is for", async () => {
