@@ -541,9 +541,9 @@ describe("Context assembly", () => {
     expect(own).toContain(reminder);
 
     const console = await assemble({ ...page, outsideWorld: true });
-    expect(contentOf(console.messages, "think and act as Alice")).not.toContain(
-      reminder,
-    );
+    const worn = contentOf(console.messages, "think and act as Alice");
+    expect(worn).toContain("Alice is calm and dry.");
+    expect(worn).not.toContain(reminder);
   });
 
   it("speaks of voice messages only on a turn offered one, and says whom it is for", async () => {
