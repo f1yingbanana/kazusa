@@ -33,7 +33,10 @@ import { registerBridges, resetSharedBridge } from "./register.ts";
 
 type Handler = (req: unknown, res: unknown) => Promise<boolean>;
 
-afterEach(() => resetSharedBridge());
+afterEach(() => {
+  resetSharedBridge();
+  vi.unstubAllEnvs();
+});
 
 const worlds: string[] = [];
 afterEach(() => {
@@ -181,7 +184,11 @@ function setup() {
     check: async (channelId) =>
       channelId === "333"
         ? { problem: "The bot can't see this channel." }
-        : { name: `channel-${channelId}`, server: "Kivotos" },
+        : {
+            name: `channel-${channelId}`,
+            server: "Kivotos",
+            ageRestricted: channelId === "555",
+          },
   }));
   registerBridges(
     {
@@ -274,6 +281,7 @@ describe("registerBridges", () => {
     const off = await h.call("/kazusa/bridges");
     expect(BridgesResponseSchema.parse(off.body)).toEqual({
       discord: { hasToken: false, status: { state: "off" } },
+      guestsNeedAgeRestriction: false,
       links: [],
     });
 
@@ -288,6 +296,7 @@ describe("registerBridges", () => {
         hasToken: true,
         status: { state: "connected", name: "Office Bot" },
       },
+      guestsNeedAgeRestriction: false,
       links: [],
     });
     expect(JSON.stringify(good.body)).not.toContain('good"');
@@ -381,6 +390,37 @@ describe("registerBridges", () => {
       channelId: null,
     });
     expect(unlinked.body).toMatchObject({ links: [] });
+  });
+
+  it("in a hosted world, says which groups' guests go unheard until their channel is age-restricted", async () => {
+    vi.stubEnv("KAZUSA_SIGN_IN_URL", "https://host.example/worlds");
+    const h = setup();
+    h.tokens.set("discord", "good");
+    h.links.set("group:office", { platform: "discord", channelId: "111" });
+    for (const start of h.starts) start({}, {});
+    await vi.waitFor(async () =>
+      expect((await h.call("/kazusa/bridges")).body).toMatchObject({
+        guestsNeedAgeRestriction: true,
+        links: [{ chatId: "group:office", guestsUnheard: true }],
+      }),
+    );
+    // Linking still works: the owner turns it on in Discord afterwards.
+    await h.call("/kazusa/bridges/link", {
+      chatId: "group:office",
+      channelId: "222",
+    });
+    expect((await h.call("/kazusa/bridges")).body).toMatchObject({
+      links: [{ channelId: "222", guestsUnheard: true }],
+    });
+    const restricted = await h.call("/kazusa/bridges/link", {
+      chatId: "group:office",
+      channelId: "555",
+    });
+    expect(restricted.body).toEqual(
+      expect.objectContaining({
+        links: [expect.not.objectContaining({ guestsUnheard: true })],
+      }),
+    );
   });
 
   it("links a person's own Discord account, and says what they write as whoever they play", async () => {

@@ -547,6 +547,7 @@ export function DiscordChannel({
   direct?: boolean;
 }) {
   const t = useTranslations("chats.controls.discord");
+  const channels = useTranslations("settingsPages.chatApps.channels");
   const { data, link } = useBridges();
   const entry = data?.links.find((l) => l.chatId === id);
   const linked = entry?.channelId;
@@ -629,10 +630,17 @@ export function DiscordChannel({
           {connected
             ? direct
               ? t("hintDirect")
-              : t("hintGroup")
+              : data.guestsNeedAgeRestriction
+                ? t("hintGroupAgeRestricted")
+                : t("hintGroup")
             : t("hintDisconnected")}
         </span>
       )}
+      {entry?.guestsUnheard ? (
+        <span role="alert" className="text-xs text-pretty text-ui-danger">
+          {channels("guestsUnheard")}
+        </span>
+      ) : null}
     </form>
   );
 }

@@ -980,6 +980,7 @@
         "linkedInServer": "已关联至 {server} 中的 <strong>#{channel}</strong>",
         "hintDirect": "这里的对话会同步显示到该频道，你关联的账号会在那里以你扮演的身份发言。",
         "hintGroup": "这里的对话会同步显示到该频道，在那里发言的人会以访客身份加入。",
+        "hintGroupAgeRestricted": "这里的对话会同步显示到该频道。仅当频道设有年龄限制时，在那里发言的人才会以访客身份加入。",
         "hintDisconnected": "请先在“设置 → 聊天应用”中连接 Discord 机器人。"
       }
     },
@@ -3228,6 +3229,7 @@
         "heading": "已关联频道",
         "inServer": "{channel} <muted>位于 {server}</muted>",
         "linkedTo": "已关联至 {title}",
+        "guestsUnheard": "暂时听不到访客发言。请在 Discord 的频道设置中开启“年龄限制频道”。",
         "emptyNote": "还没有关联频道。可在任意聊天的详情面板中关联，或在下方新建对应群聊。"
       },
       "newGroup": {
@@ -3246,7 +3248,8 @@
         "step2": "在 Bot 页面中，开启 Message Content intent。",
         "step3": "在 OAuth2 → URL Generator 中勾选 <bot>bot</bot> 和 <commands>applications.commands</commands>，并勾选 View Channels、Send Messages、Read Message History、Manage Webhooks、Manage Messages 和 Add Reactions 权限，然后打开生成的 URL 将机器人添加到你的服务器。",
         "step4": "在上方粘贴机器人 Token 并点击“连接”。",
-        "step5": "在 Discord 中（需开启开发者模式）复制频道 ID，然后在聊天详情中关联，或在上方新建群聊。"
+        "step5": "在 Discord 中（需开启开发者模式）复制频道 ID，然后在聊天详情中关联，或在上方新建群聊。",
+        "ageRestrictedStep": "在该频道的 Discord 设置中开启“年龄限制频道”，角色才能听到访客发言。"
       }
     },
     "usage": {

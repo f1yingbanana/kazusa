@@ -163,7 +163,8 @@ preferences. Extend registries and hooks rather than fork the UI.
   `KAZUSA_SIGN_IN_URL` is where such a host signs its owner in: the private page
   links there, since its owner was never shown a token. It also turns on the AI
   notice in chats (`lib/ai-notice.ts`), which other worlds show only with
-  `KAZUSA_AI_NOTICE=1`.
+  `KAZUSA_AI_NOTICE=1`, and has characters hear Discord guests only in
+  age-restricted channels ([messaging](messaging.md)).
 
 ## Several players
 

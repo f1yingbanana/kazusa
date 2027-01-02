@@ -328,6 +328,19 @@ italic, a sticker is uploaded as its picture, nobody is ever pinged. A guest's
 own line is never posted back. An open group posts `*joins the chat*` even when
 nobody else is in it, so the channel sees who signs in.
 
+**Age-restricted channels.** In a world a host runs (`KAZUSA_SIGN_IN_URL`, as in
+Kazusa Cloud), guests are heard only in channels Discord marks age-restricted
+(`nsfw`), which it keeps from accounts it takes for minors. It is the only age
+check: nobody's age is asked or guessed from what they write. Elsewhere a
+guest's message gets the mark of one nobody heard, with no reason sent, and the
+link comes back with `guestsUnheard`, so Settings and the chat's details tell
+the owner what to turn on. Linked accounts speak anywhere (the owner let them
+in), and the group's lines still show. The transport keeps each channel's flag
+from Discord's own events and from each check, so a change counts at once and no
+line waits on a request; a channel it knows nothing of counts as unrestricted.
+World plugin commands aren't characters and don't follow this rule. A world
+people run themselves has no such rule.
+
 One connection per process (`kazusa.bridges` cell), made at `gateway_start` and
 whenever the owner saves the bot token (`POST /kazusa/bridges/token`, an auth
 profile `discord:manual` beside the provider keys; never sent back). Links are

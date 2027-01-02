@@ -321,12 +321,14 @@ function ChannelRow({
   channelName,
   server,
   problem,
+  guestsUnheard,
 }: {
   chatId: string;
   channelId: string;
   channelName?: string;
   server?: string;
   problem?: string;
+  guestsUnheard?: boolean;
 }) {
   const t = useTranslations("settingsPages.chatApps.channels");
   const { title } = useChatTitle(chatId);
@@ -353,13 +355,20 @@ function ChannelRow({
         )
       }
       detail={
-        problem ? (
-          <span role="alert" className="text-ui-danger">
-            {problem}
-          </span>
-        ) : (
-          t("linkedTo", { title })
-        )
+        <span className="flex flex-col gap-1">
+          {problem ? (
+            <span role="alert" className="text-ui-danger">
+              {problem}
+            </span>
+          ) : (
+            <span>{t("linkedTo", { title })}</span>
+          )}
+          {guestsUnheard ? (
+            <span role="alert" className="text-ui-danger">
+              {t("guestsUnheard")}
+            </span>
+          ) : null}
+        </span>
       }
     />
   );
@@ -550,6 +559,9 @@ export function ChatAppsSettings() {
                   </li>
                   <li>{t("setupGuide.step4")}</li>
                   <li>{t("setupGuide.step5")}</li>
+                  {bridges.data?.guestsNeedAgeRestriction ? (
+                    <li>{t("setupGuide.ageRestrictedStep")}</li>
+                  ) : null}
                 </ol>
               </Fold>
             </Folds>

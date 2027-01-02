@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 interface Fake {
   catalog: { name: string; options?: unknown[] }[];
   interaction: (data: unknown) => void;
+  /** Sends the bot any other event Discord sends. */
+  dispatch: (event: string, data: unknown) => void;
+  /** The linked channel, as Discord answers for it. */
+  channel: Record<string, unknown>;
   replies: { kind: string; content?: string; allowed_mentions?: unknown }[];
   /** How the fake gateway behaves on `connect()`. */
   connect: "ready" | "refused";
@@ -19,6 +23,8 @@ interface Fake {
 const fake = vi.hoisted((): Fake => ({
   catalog: [],
   interaction: () => {},
+  dispatch: () => {},
+  channel: {},
   replies: [],
   connect: "ready",
   executed: [],
@@ -65,6 +71,7 @@ vi.mock("@discordjs/core", async (importOriginal) => {
       super();
       fake.interaction = (data) =>
         this.emit(actual.GatewayDispatchEvents.InteractionCreate, { data });
+      fake.dispatch = (event, data) => this.emit(event, { data });
     }
     api = {
       users: {
@@ -101,7 +108,7 @@ vi.mock("@discordjs/core", async (importOriginal) => {
         },
       },
       channels: {
-        get: async () => ({ type: 0, name: "office", guild_id: "g" }),
+        get: async () => fake.channel,
         // Slow enough that a second lookup can overlap the first.
         getWebhooks: async () => {
           await new Promise((resolve) => setTimeout(resolve, 5));
@@ -155,6 +162,7 @@ beforeEach(() => {
   fake.executeFailures = 0;
   fake.webhooks = [];
   fake.made = 0;
+  fake.channel = { id: "111", type: 0, name: "office", guild_id: "g" };
 });
 
 describe("discordTransport", () => {
@@ -208,8 +216,40 @@ describe("discordTransport, later", () => {
     expect(await discord.check("111")).toEqual({
       name: "office",
       server: "MomoChat",
+      ageRestricted: false,
     });
     expect(fake.made).toBe(1);
+  });
+
+  it("says of each line whether its channel is age-restricted, as Discord last said", async () => {
+    const heard: (boolean | undefined)[] = [];
+    const discord = discordTransport("token");
+    await discord.start({
+      ...handlers,
+      line: (line) => heard.push(line.ageRestricted),
+    });
+    const write = () =>
+      fake.dispatch("MESSAGE_CREATE", {
+        id: "1",
+        channel_id: "111",
+        guild_id: "g",
+        content: "Hello",
+        author: { id: "42", username: "fan" },
+        mentions: [],
+        attachments: [],
+      });
+    const office = { ...fake.channel };
+    write();
+    fake.dispatch("GUILD_CREATE", { channels: [{ ...office, nsfw: true }] });
+    fake.dispatch("GUILD_CREATE", { id: "g", unavailable: true });
+    write();
+    // Discord leaves the field out as often as it says false.
+    fake.dispatch("CHANNEL_UPDATE", office);
+    write();
+    fake.channel = { ...office, nsfw: true };
+    expect(await discord.check("111")).toMatchObject({ ageRestricted: true });
+    write();
+    expect(heard).toEqual([false, true, false, true]);
   });
 });
 

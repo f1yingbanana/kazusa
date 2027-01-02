@@ -8,6 +8,7 @@ import {
   GatewayIntentBits,
   InteractionType,
   MessageFlags,
+  type APIChannel,
   type GatewayMessageCreateDispatchData,
   type RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from "@discordjs/core";
@@ -243,6 +244,14 @@ export function discordTransport(
    * two people go by maps to "" and pings nobody. The newest few hundred.
    */
   const people = new Map<string, Map<string, string>>();
+  /** Channels Discord opens only to adults, as it last said. */
+  const ageRestricted = new Set<string>();
+  const noteAgeRestriction = (channel: APIChannel): boolean => {
+    const restricted = "nsfw" in channel && channel.nsfw === true;
+    if (restricted) ageRestricted.add(channel.id);
+    else ageRestricted.delete(channel.id);
+    return restricted;
+  };
   /** Names characters post under in each channel: never a ping. */
   const posters = new Map<string, Set<string>>();
   const remember = (
@@ -433,6 +442,16 @@ export function discordTransport(
             warn(`Bridge: couldn't answer /link: ${String(error)}`);
           });
       });
+      // Every channel comes again after a lost connection, and each change as
+      // it is made, so a line never waits on asking.
+      client.on(GatewayDispatchEvents.GuildCreate, ({ data }) => {
+        // A server that is down comes without its channels.
+        if (data.unavailable) return;
+        for (const channel of data.channels) noteAgeRestriction(channel);
+      });
+      client.on(GatewayDispatchEvents.ChannelUpdate, ({ data }) => {
+        noteAgeRestriction(data);
+      });
       client.on(GatewayDispatchEvents.MessageCreate, ({ data }) => {
         // Our own posts come back as webhook messages; other bots are skipped.
         if (data.webhook_id || data.author.bot) return;
@@ -478,6 +497,7 @@ export function discordTransport(
           },
           text: readable(data),
           pictures: picturesOf(data),
+          ageRestricted: ageRestricted.has(data.channel_id),
         });
       });
       // An emitter's unheard error is thrown; a connection's is only told.
@@ -609,6 +629,7 @@ export function discordTransport(
       const found = {
         ...(channel.name ? { name: channel.name } : {}),
         ...(server ? { server } : {}),
+        ageRestricted: noteAgeRestriction(channel),
       };
       if (
         channel.type !== ChannelType.GuildText &&

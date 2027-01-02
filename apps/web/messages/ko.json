@@ -980,6 +980,7 @@
         "linkedInServer": "{server}의 <strong>#{channel}</strong>에 연결됨",
         "hintDirect": "대화가 해당 채널에 표시되며, 연결된 계정으로 보낸 메시지는 현재 플레이 중인 캐릭터의 말로 전달됩니다.",
         "hintGroup": "대화가 해당 채널에 표시되며, 그곳에 글을 쓰는 사람들은 게스트로 참여합니다.",
+        "hintGroupAgeRestricted": "대화가 해당 채널에 표시됩니다. 연령 제한 채널인 경우에만 그곳에 글을 쓰는 사람들이 게스트로 참여합니다.",
         "hintDisconnected": "먼저 설정 → 채팅 앱에서 Discord 봇을 연결하세요."
       }
     },
@@ -3228,6 +3229,7 @@
         "heading": "연결된 채널",
         "inServer": "{channel} <muted>({server})</muted>",
         "linkedTo": "{title}에 연결됨",
+        "guestsUnheard": "아직 게스트의 메시지가 전달되지 않습니다. Discord 채널 설정에서 ‘연령 제한 채널’을 켜세요.",
         "emptyNote": "연결된 채널이 없습니다. 채팅 상세 정보에서 연결하거나 아래에서 채널용 그룹을 새로 만드세요."
       },
       "newGroup": {
@@ -3246,7 +3248,8 @@
         "step2": "Bot 페이지에서 Message Content Intent를 켜세요.",
         "step3": "OAuth2 → URL Generator에서 <bot>bot</bot>과 <commands>applications.commands</commands>를 선택하고 View Channels, Send Messages, Read Message History, Manage Webhooks, Manage Messages, Add Reactions 권한을 체크하세요. 생성된 URL을 열어 서버에 봇을 추가하세요.",
         "step4": "위 입력란에 봇 토큰을 붙여넣고 ‘연결’을 클릭하세요.",
-        "step5": "Discord(개발자 모드 활성화)에서 채널 ID를 복사해 기존 채팅에 연결하거나 위에서 새 그룹을 만드세요."
+        "step5": "Discord(개발자 모드 활성화)에서 채널 ID를 복사해 기존 채팅에 연결하거나 위에서 새 그룹을 만드세요.",
+        "ageRestrictedStep": "게스트의 메시지가 전달되도록 해당 채널의 Discord 설정에서 ‘연령 제한 채널’을 켜세요."
       }
     },
     "usage": {
