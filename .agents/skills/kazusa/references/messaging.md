@@ -178,14 +178,15 @@ beside a `type` field, the tag went into the text as well; when a face read as
 live). So there are no fields beside the text, nothing is shown that `written`
 would not take back as the same thing, and a new thing seen of a speaker (an
 outfit, later) is added the same way: one tag, written as read. Only those exact
-forms are read: a bubble that opens and closes with an asterisk, a face tag
-opening a bubble, a bubble that is only a sticker tag (names may use spaces or
-`_` for `-`). A face that is not one of the writer's moods is dropped with its
-tag, and a sticker they don't have is refused. Anything else is speech as typed.
-The skills ask for an action and a sticker on a line of their own, and models
-still put them beside words, so `tidyBubbles` gives a sticker at a line's start
-or end its own bubble (`stickerBubbles`), and said aloud an action anywhere in
-it (`actionBubbles`). Emphasis is written like an action, and taking it for one
+forms are read: a bubble that opens and closes with an asterisk (not one with
+words between two actions, which would then never be said), a face tag opening a
+bubble, a bubble that is only a sticker tag (names may use spaces or `_` for
+`-`). A face that is not one of the writer's moods is dropped with its tag, and
+a sticker they don't have is refused. Anything else is speech as typed. The
+skills ask for an action and a sticker on a line of their own, and models still
+put them beside words, so `tidyBubbles` gives a sticker at a line's start or end
+its own bubble (`stickerBubbles`), and said aloud an action anywhere in it
+(`actionBubbles`). Emphasis is written like an action, and taking it for one
 breaks a sentence and leaves those words unsaid, while an action left in its
 line is only untidy. So a line is split only on proof (`isDone`): the marked
 words start with a small letter where only a new sentence could start, after the

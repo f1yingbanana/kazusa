@@ -396,6 +396,25 @@ export function stickerBubbles(line: string): string[] {
     : [...stickerBubbles(edge[3]), edge[4]];
 }
 
+/** A first asterisk pair that closes, not one opening again: `*to "*cool*"*`. */
+const CLOSES = /^\*[^*]+(?<!\s)\*(?![\p{Ll}\p{Lu}\p{N}])/u;
+
+/**
+ * What is done in a bubble that opens and closes with an asterisk. With words
+ * between two such pairs (`*sighs* What a day. *nods*`) it is none: as one
+ * action, those words would never be said.
+ */
+function doneIn(text: string): string | undefined {
+  const action = ACTION.exec(text)?.[1];
+  // Every second part stands outside the asterisks, when they pair up.
+  const parts = text.split("*");
+  const mixed =
+    CLOSES.test(text) &&
+    parts.length % 2 === 1 &&
+    parts.some((part, at) => at % 2 === 0 && /[\p{L}\p{N}]/u.test(part));
+  return mixed ? undefined : action;
+}
+
 /** Anything between two asterisks in a line; `**bold**` is not. */
 const MARKED = /(?<!\*)\*(?![\s*])([^*]+)(?<![\s*])\*(?!\*)/g;
 /*
@@ -410,14 +429,14 @@ const ENDED = new RegExp(
   "u",
 );
 /** A full stop that may end only a short word: `Mr.`, `p.m.`. */
-const SHORTENED = /(?<![\p{L}\p{N}])\p{L}{1,2}\.\s*$/u;
+const SHORTENED = /(?<![\p{L}\p{N}])(?:\p{L}{1,2}|Mrs|Prof|Capt)\.\s*$/u;
 /** A sentence's first capital after an action, past a pause or a quote mark. */
 const STARTED = new RegExp(
   String.raw`^(?:\s|\.\.|…)[\s.…"'“‘«(（「『[¡¿${NOTES}]*\p{Lu}`,
   "u",
 );
-/** Nothing said after an action, only `...` or `♪`. */
-const SILENT = new RegExp(String.raw`^[\s.…${NOTES}]*$`, "u");
+/** Nothing said after an action, only `...` or `♪`; a lone full stop ends words. */
+const SILENT = new RegExp(String.raw`^(?!\s*\.(?!\.))[\s.…${NOTES}]*$`, "u");
 /** Words start with a capital: who writes this uses them. */
 const CAPITALIZED = /^\P{L}*\p{Lu}/u;
 
@@ -476,7 +495,7 @@ export function actionBubbles(line: string): string[] {
   const say = (piece: string): void => {
     const said = tidyBubble(piece.trim());
     // Alone in its bubble, a stressed word would be read as done (`written`).
-    if (ACTION.test(said)) mistaken = true;
+    if (doneIn(said) !== undefined) mistaken = true;
     if (said) out.push(said);
   };
   for (const marked of whole.matchAll(MARKED)) {
@@ -552,7 +571,7 @@ export function written(
   // A face with nothing said or done is not a face shown: as typed.
   if (!text) return { text: line };
   const mood = tag?.[1] === undefined ? undefined : name(tag[1]);
-  const action = aloud ? ACTION.exec(text.trim())?.[1] : undefined;
+  const action = aloud ? doneIn(text.trim()) : undefined;
   return {
     ...(action === undefined ? { text } : { text: action, type: "action" }),
     ...(mood !== undefined && moods.includes(mood) ? { face: mood } : {}),

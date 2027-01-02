@@ -39,6 +39,32 @@ describe("stickerBubbles", () => {
   });
 });
 
+describe("speech between two actions", () => {
+  const said = (line: string) =>
+    tidyBubbles([line], true).map((bubble) => written(bubble));
+
+  it("is said, not read as part of one long action", () => {
+    for (const line of [
+      "*Sighs* What a day. *Shakes head*",
+      "*Leans in close* What a day. *Shakes her head*",
+      "*Nods* *Smiles* Fine. *Walks off*",
+      "*nods* Fine. *walks over to the window and looks out at the rain* *Go.*",
+      "*笑* 你好。 *挥手*",
+      "Stop. *grabs your arm* *Never* do *this*",
+    ])
+      expect(said(line)).toEqual([{ text: line }]);
+  });
+
+  it("leaves an action that holds asterisks whole", () => {
+    for (const action of [
+      'renames the chat to "*cool*"',
+      "nom* *nom",
+      "leans in closer*, peering at the cake",
+    ])
+      expect(said(`*${action}*`)).toEqual([{ text: action, type: "action" }]);
+  });
+});
+
 describe("actionBubbles", () => {
   it("gives an action between sentences a bubble of its own", () => {
     for (const [line, bubbles] of [
@@ -116,6 +142,8 @@ describe("actionBubbles", () => {
       "I ❤️ *you*",
       "You're soooo~ *cute*",
       "It's Mr. *freaking* President!",
+      "That's Mrs. *actual* President to you.",
+      "Listen. *i will never ever forgive you for this one*.",
       "come on! *please*",
       "**No.** Stop.",
       '*renames the chat to "*cool*"*',
@@ -141,7 +169,6 @@ describe("actionBubbles", () => {
       "*小声* 不过你说得对。",
       // Split, the stressed end would be read as done.
       "Stop. *grabs your arm* *No.*",
-      "Stop. *grabs your arm* *Never* do *this*",
       "*sets the bag down*",
       "*",
       "",
