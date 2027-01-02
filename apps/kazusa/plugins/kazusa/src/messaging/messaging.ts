@@ -276,12 +276,6 @@ export interface OpenChat {
   readonly newest: string;
 }
 
-/**
- * How much of a conversation in person reaches a slowed character as it is said
- * (`perception/pace.ts`): enough to greet and answer someone who walks up.
- */
-const OPENING_LINES = 10;
-
 /** Sim time after a private text of theirs before its silence is noticed. */
 const SILENCE_MS = 3 * 60_000;
 
@@ -3563,11 +3557,6 @@ export class Messaging {
                 (id) => id === delivery.sender || id === copy.agentId,
               ),
             }
-          : {}),
-        ...(delivery.chatId.startsWith("huddle:") &&
-        this.deps.store.linesUpTo(delivery.chatId, delivery.sequence) <=
-          OPENING_LINES
-          ? { opening: true }
           : {}),
       });
       await this.serial.enqueue("messages", async () => {

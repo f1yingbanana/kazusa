@@ -653,7 +653,6 @@ export class Perception {
       (stimulus.byPlayer === true || isOutsider(stimulus.sender));
     const prompt =
       fromPlayer ||
-      stimulus.opening === true ||
       stimulus.resume === true ||
       (isChatLine(stimulus) &&
         (await this.slowed(stimulus.sender)) === undefined);
@@ -1977,7 +1976,7 @@ export class Perception {
   }
 
   /** The sim time of a slowed character's next turn; undefined at full pace. */
-  private async slowed(
+  async slowed(
     agentId: string,
     state?: PerceptionState,
     task?: ActiveTask,

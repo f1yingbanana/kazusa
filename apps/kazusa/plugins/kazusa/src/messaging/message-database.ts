@@ -258,8 +258,6 @@ export interface MessageStore {
   voicedAt(sender: string, since: number): number[];
   /** How many messages `sender` sent in the chat, from sim time `since` on. */
   sentSince(sender: string, chatId: string, since: number): number;
-  /** How many messages the chat has, up to and including `sequence`. */
-  linesUpTo(chatId: string, sequence: number): number;
   /**
    * The chats whose id starts with `prefix` in which both `participant` and
    * someone else sent or received a message from sim time `since` on, the one
@@ -936,9 +934,6 @@ function createStore({
   // `+chat`: by sender and time, never through everything in the chat.
   const sentIn = db.prepare(
     "SELECT count(*) AS n FROM messages WHERE sender = ? AND timestamp >= ? AND +chat = ?",
-  );
-  const upTo = db.prepare(
-    "SELECT count(*) AS n FROM messages WHERE chat = ? AND sequence <= ?",
   );
   // Someone else is looked for once a chat, not once a message.
   const shared = db.prepare(
@@ -1670,12 +1665,6 @@ function createStore({
       return chat === undefined
         ? 0
         : (sentIn.get(sender, since, chat) as unknown as { n: number }).n;
-    },
-    linesUpTo: (chatId, sequence) => {
-      const chat = numberOf(chatId);
-      return chat === undefined
-        ? 0
-        : (upTo.get(chat, sequence) as unknown as { n: number }).n;
     },
     sharedSince: (participant, since, prefix) =>
       (

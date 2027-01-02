@@ -994,8 +994,16 @@ nobody is looking.
   comes with that turn. When it had to wait too, 64 of v8's 172 characters stood
   idle at one moment, for up to 71 minutes.
 - **What gets through** (`PendingItem.prompt`), judged as usual: a player's
-  message, one from a character who isn't minor, and the first 10 lines of an
-  in-person conversation (`OPENING_LINES`), so people who meet still talk.
+  message, and one from a character who isn't minor.
+- **A talk in person between minor characters only is told, not played out**
+  (`offscreen/offscreen.ts`). Someone begins it in a turn of their own. Once
+  nobody has spoken for 20 seconds, the world's chat model says in a few
+  sentences how the rest went (the `offscreen-talk` skill), as no character, and
+  that goes into the talk as one action of whoever spoke last. All of them have
+  that one line, in their chats and so in their stories, and they agree on what
+  happened. With a player there, or anyone who isn't minor, nothing is told.
+  Played out, such talks were 18% of the chat model's cost, and stopped halfway
+  once the 10 lines let through were used up.
 - A player's message puts them back at full pace, and what waited joins that
   turn. A character's own lines never do, so two minor characters can't keep
   each other awake.

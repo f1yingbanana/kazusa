@@ -4904,15 +4904,6 @@ describe.each([
         return fromBob("now", h.at(5));
       },
     ],
-    [
-      "the first lines of a conversation in person",
-      (h) => ({
-        ...stimulus("now"),
-        sender: "bob",
-        opening: true,
-        timestamp: h.at(5),
-      }),
-    ],
   ] as [string, (h: ReturnType<typeof slowed>) => Stimulus][])(
     "hears %s at once",
     async (_who, line) => {
