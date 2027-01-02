@@ -3373,6 +3373,12 @@ export class Messaging {
     return chat?.kind === "huddle" && chat.members.includes(agentId);
   }
 
+  /** Who is in a conversation in person now; nobody once it is over. */
+  async inTalk(chatId: string): Promise<readonly string[]> {
+    await this.ready();
+    return this.chats.get(chatId)?.members ?? [];
+  }
+
   /** Send every bubble of plans a previous generation left unfinished. */
   private async flushOutbox(): Promise<void> {
     for (const { key } of await this.deps.outbox.entries()) {

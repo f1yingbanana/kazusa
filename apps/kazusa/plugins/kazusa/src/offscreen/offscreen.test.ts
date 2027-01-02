@@ -32,7 +32,8 @@ function talk(
   more: Partial<OffscreenDeps> = {},
 ) {
   const ask = vi.fn<OffscreenDeps["ask"]>(async () => NOTE);
-  const post = vi.fn<OffscreenDeps["post"]>(async () => undefined);
+  const post = vi.fn<OffscreenDeps["post"]>(async () => "note");
+  const heard = vi.fn<OffscreenDeps["heard"]>(async () => undefined);
   const deps: OffscreenDeps = {
     messages: {
       page: () => ({
@@ -41,16 +42,17 @@ function talk(
       }),
     },
     text: bundledSkillText(),
-    addressOf: async (id) => `agent:${id}:chat:${CHAT}`,
+    inTalk: async () => ["fuuka", "juri"],
     isMinor: async () => true,
     about: async (id) => `### ${id}`,
     placeOf: async () => "Dining Hall Kitchen",
     ask,
-    movedOn: () => false,
+    movedOn: async () => false,
     post,
+    heard,
     ...more,
   };
-  return { ask, post, tell: () => tellTalk(deps, CHAT) };
+  return { ask, post, heard, tell: () => tellTalk(deps, CHAT) };
 }
 
 describe("a talk between minor characters", () => {
@@ -61,7 +63,7 @@ describe("a talk between minor characters", () => {
     expect(await tell()).toBe(true);
     expect(ask).toHaveBeenCalledTimes(1);
     const [prompt] = ask.mock.calls[0];
-    expect(prompt).toContain("### juri\n\n### fuuka");
+    expect(prompt).toContain("### fuuka\n\n### juri");
     expect(prompt).toContain("Dining Hall Kitchen");
     expect(prompt).toContain("Juri: Good morning! What can I do first?");
     expect(prompt).not.toMatch(/\{\w+\}/u);
@@ -75,6 +77,17 @@ describe("a talk between minor characters", () => {
           requestId: "told:m1",
         },
       ],
+    ]);
+  });
+
+  it("is taken in by everyone in it, with the lines before", async () => {
+    const { heard, tell } = talk([
+      line(1, "juri", "Anyone?", ["juri"]),
+      line(2, "juri", "Good morning!"),
+    ]);
+    await tell();
+    expect(heard.mock.calls).toEqual([
+      ["fuuka", `agent:fuuka:chat:${CHAT}`, ["m2", "note"]],
     ]);
   });
 
@@ -94,17 +107,10 @@ describe("a talk between minor characters", () => {
     ],
     [
       "a visitor is there",
-      [line(1, "juri", "Hi!", ["juri", "fuuka", "guest:discord-1"])],
-      {},
-    ],
-    [
-      "the other one left",
       opened,
-      {
-        addressOf: async (id) =>
-          id === "juri" ? `agent:juri:chat:${CHAT}` : undefined,
-      },
+      { inTalk: async () => ["fuuka", "guest:discord-1", "juri"] },
     ],
+    ["the other one left", opened, { inTalk: async () => [] }],
     ["nobody said anything", [], {}],
   ])("is not told when %s", async (_when, lines, more) => {
     const { ask, post, tell } = talk(lines, more);
@@ -114,7 +120,17 @@ describe("a talk between minor characters", () => {
   });
 
   it.each<[string, () => Partial<OffscreenDeps>]>([
-    ["it went on", () => ({ movedOn: () => true })],
+    ["it went on", () => ({ movedOn: async () => true })],
+    [
+      "someone joined",
+      () => {
+        const there = [
+          ["fuuka", "juri"],
+          ["akari", "fuuka", "juri"],
+        ];
+        return { inTalk: async () => there.shift() ?? [] };
+      },
+    ],
     [
       "someone who isn't minor came",
       () => {
@@ -130,14 +146,10 @@ describe("a talk between minor characters", () => {
   });
 
   it("is said by whoever spoke last and is still there", async () => {
-    const lines = [
-      ...opened,
-      line(2, "fuuka", "The rice, please.", ["juri", "fuuka", "akari"]),
-    ];
-    const { post, tell } = talk(lines, {
-      addressOf: async (id) =>
-        id === "fuuka" ? undefined : `agent:${id}:chat:${CHAT}`,
-    });
+    const { post, tell } = talk(
+      [...opened, line(2, "fuuka", "The rice, please.")],
+      { inTalk: async () => ["akari", "juri"] },
+    );
     expect(await tell()).toBe(true);
     expect(post.mock.calls[0][0].sender).toBe("juri");
   });
@@ -148,10 +160,14 @@ describe("following talks", () => {
     vi.useRealTimers();
   });
 
-  it("waits until nobody has spoken for a while", () => {
+  /** Hears what is said, in a talk of its own. */
+  function follow(answers: readonly "wait"[] = []) {
     vi.useFakeTimers();
     let hear: (event: MessagingEvent) => void = () => {};
-    const settled = vi.fn<(chatId: string) => void>();
+    const left = [...answers];
+    const settled = vi.fn<
+      (chatId: string, said: string) => Promise<"wait" | undefined>
+    >(async () => left.shift());
     followTalks(
       {
         onEvent: (listener) => {
@@ -161,24 +177,46 @@ describe("following talks", () => {
       },
       settled,
     );
-    const say = (more: Partial<MessageDelivery> = {}) =>
+    const say = (id: string, more: Partial<MessageDelivery> = {}) =>
       hear({
         type: "message",
-        delivery: { ...line(1, "juri", "Hi!"), ...more },
+        delivery: { ...line(1, "juri", "Hi!"), id, ...more },
       });
-    say();
-    vi.advanceTimersByTime(15_000);
-    say();
-    vi.advanceTimersByTime(15_000);
-    expect(settled).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(5_000);
-    expect(settled.mock.calls).toEqual([[CHAT]]);
+    return { settled, say };
+  }
 
-    // The note itself, a text, and a person playing someone.
-    say({ params: { text: NOTE, type: "action", requestId: "r" } });
-    say({ chatId: "direct:juri:fuuka" });
-    say({ byPlayer: true });
-    vi.advanceTimersByTime(60_000);
+  it("waits until nobody has spoken for a while", async () => {
+    const { settled, say } = follow();
+    say("a");
+    await vi.advanceTimersByTimeAsync(15_000);
+    say("b");
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(settled.mock.calls).toEqual([[CHAT, "b"]]);
+
+    // The note itself, and a text.
+    say("note", { params: { text: NOTE, type: "action", requestId: "r" } });
+    say("text", { chatId: "direct:juri:fuuka" });
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(settled).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits on while someone is still speaking", async () => {
+    const { settled, say } = follow(["wait"]);
+    say("a");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(settled.mock.calls).toEqual([
+      [CHAT, "a"],
+      [CHAT, "a"],
+    ]);
+  });
+
+  it("leaves a talk a player speaks in alone", async () => {
+    const { settled, say } = follow();
+    say("a");
+    say("b", { byPlayer: true });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(settled).not.toHaveBeenCalled();
   });
 });

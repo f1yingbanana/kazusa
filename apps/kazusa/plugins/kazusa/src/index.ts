@@ -591,9 +591,7 @@ export default definePluginEntry({
       messaging,
       memory,
       worldModel: models.worldModel,
-      isMinor: async (id) =>
-        (await perception.slowed(id)) !== undefined &&
-        !(await stage.isPlayed(id)),
+      perception,
       placeOf: async (id) => (await location.placeOf(id))?.title,
       activityOf: async (id) => (await taskman.store.lookup(id))?.description,
     });

@@ -15,8 +15,10 @@ import {
   openMessageDatabase,
 } from "../messaging/message-database.ts";
 import type { Messaging } from "../messaging/messaging.ts";
+import type { Perception } from "../perception/perception.ts";
 import { pluginSkillText, type SkillText } from "../skill-text.ts";
 import { resolveStateDir } from "../state-dir.ts";
+import { stimulusKey } from "../stimulus.ts";
 import { askModel } from "../stories/register.ts";
 
 /**
@@ -29,26 +31,30 @@ import { askModel } from "../stories/register.ts";
 export interface OffscreenDeps {
   readonly messages: Pick<MessageStore, "page">;
   readonly text: SkillText;
-  /** Their own address of a talk they are still in. */
-  readonly addressOf: (
-    id: string,
-    chatId: string,
-  ) => Promise<string | undefined>;
+  /** Who is in this talk now. */
+  readonly inTalk: (chatId: string) => Promise<readonly string[]>;
   /** Whether they are minor now, with nobody playing them. */
   readonly isMinor: (id: string) => Promise<boolean>;
   /** Who they are, for someone who never met them. */
   readonly about: (id: string, others: readonly string[]) => Promise<string>;
   readonly placeOf: (id: string) => Promise<string | undefined>;
   readonly ask: (prompt: string) => Promise<string>;
-  /** Whether someone spoke again since this began. */
-  readonly movedOn: (chatId: string) => boolean;
+  /** Whether someone spoke since, or is speaking now. */
+  readonly movedOn: () => Promise<boolean>;
+  /** The note's id once it is in the talk. */
   readonly post: (note: {
     readonly sender: string;
     readonly senderName: string;
     readonly sessionKey: string;
     readonly text: string;
     readonly requestId: string;
-  }) => Promise<unknown>;
+  }) => Promise<string | undefined>;
+  /** They took these messages in: nothing of the talk waits for an answer. */
+  readonly heard: (
+    id: string,
+    sessionKey: string,
+    messageIds: readonly string[],
+  ) => Promise<void>;
 }
 
 /** Real time: whoever speaks may still have more to say. */
@@ -56,6 +62,9 @@ const SETTLE_MS = 20_000;
 /** The last lines shown, a note on what came before among them. */
 const LINES = 12;
 const NOTE_TOKENS = 300;
+
+const addressOf = (id: string, chatId: string): string =>
+  `agent:${id}:chat:${chatId}`;
 
 /** Tells how this talk went, if only minor characters are in it. */
 export async function tellTalk(
@@ -65,22 +74,14 @@ export async function tellTalk(
   const lines = deps.messages
     .page(chatId, { limit: LINES })
     .messages.map(({ value }) => value);
-  const last = lines.at(-1);
-  if (!last) return false;
-  const here = new Map<string, string>();
-  for (const id of last.audience) {
-    const address = await deps.addressOf(id, chatId);
-    if (address) here.set(id, address);
-  }
-  const people = [...here.keys()];
+  const people = await deps.inTalk(chatId);
   const offscreen = async (): Promise<boolean> => {
     for (const id of people)
       if (isOutsider(id) || !(await deps.isMinor(id))) return false;
     return people.length > 1;
   };
-  if (!(await offscreen())) return false;
-  const speaker = lines.findLast(({ sender }) => here.has(sender));
-  if (!speaker) return false;
+  const speaker = lines.findLast(({ sender }) => people.includes(sender));
+  if (!speaker || !(await offscreen())) return false;
   const about = await Promise.all(
     people.map((id) =>
       deps.about(
@@ -92,7 +93,7 @@ export async function tellTalk(
   const reply = await deps.ask(
     deps.text("offscreen-talk#ask", {
       people: about.join("\n\n"),
-      when: formatSimTime(last.timestamp),
+      when: formatSimTime(speaker.timestamp),
       where: (await deps.placeOf(speaker.sender)) ?? "on the way",
       lines: lines
         .map((line) => `${line.senderName}: ${heardAs(line.params)}`)
@@ -100,84 +101,119 @@ export async function tellTalk(
     }),
   );
   const text = reply.replace(/\*/gu, "").replace(/\s+/gu, " ").trim();
-  // Someone who matters may have joined, or the talk gone on, meanwhile.
-  if (!text || deps.movedOn(chatId) || !(await offscreen())) return false;
-  const sessionKey = await deps.addressOf(speaker.sender, chatId);
-  if (!sessionKey) return false;
-  await deps.post({
+  // Someone may have joined or left, or the talk gone on, meanwhile.
+  if (
+    !text ||
+    (await deps.movedOn()) ||
+    (await deps.inTalk(chatId)).join() !== people.join() ||
+    !(await offscreen())
+  )
+    return false;
+  const note = await deps.post({
     sender: speaker.sender,
     senderName: speaker.senderName,
-    sessionKey,
+    sessionKey: addressOf(speaker.sender, chatId),
     text,
-    requestId: `told:${last.id}`,
+    requestId: `told:${lines.at(-1)?.id ?? speaker.id}`,
   });
+  if (!note) return false;
+  // Left for a slowed turn of theirs, the note would come too late for their
+  // stories, and what it settled would be answered again.
+  for (const id of people)
+    if (id !== speaker.sender)
+      await deps.heard(id, addressOf(id, chatId), [
+        ...lines
+          .filter(({ audience }) => audience.includes(id))
+          .map((line) => line.id),
+        note,
+      ]);
   return true;
 }
 
 const TELL = Symbol.for("kazusa.offscreen");
 const WAITING = Symbol.for("kazusa.offscreen.waiting");
 
-/** Talks someone just spoke in, for the process. */
-function talks(): Map<string, NodeJS.Timeout> {
+/** A talk someone spoke in: their last line, and when it has settled. */
+interface Talk {
+  readonly said: string;
+  readonly timer: NodeJS.Timeout;
+}
+
+/** Talks still to be told, for the process. */
+function talks(): Map<string, Talk> {
   const holder = globalThis as unknown as Record<
     symbol,
-    Map<string, NodeJS.Timeout> | undefined
+    Map<string, Talk> | undefined
   >;
-  const waiting = holder[WAITING] ?? new Map<string, NodeJS.Timeout>();
+  const waiting = holder[WAITING] ?? new Map<string, Talk>();
   holder[WAITING] = waiting;
   return waiting;
 }
 
-/** Calls `settled` once nobody has spoken in a talk in person for a while. */
+function forget(chatId: string): void {
+  clearTimeout(talks().get(chatId)?.timer);
+  talks().delete(chatId);
+}
+
+/**
+ * Calls `settled` once nobody has spoken in a talk in person for a while, and
+ * again when it answers that someone is speaking.
+ */
 export function followTalks(
   messaging: Pick<Messaging, "onEvent">,
-  settled: (chatId: string) => void,
+  settled: (chatId: string, said: string) => Promise<"wait" | undefined>,
 ): () => void {
-  const waiting = talks();
-  return messaging.onEvent((event) => {
-    if (event.type !== "message") return;
-    const { chatId, params, byPlayer } = event.delivery;
-    // What they do, a note like this and someone leaving among it, begins no
-    // talk.
-    if (!chatId.startsWith("huddle:") || byPlayer || params.type === "action")
-      return;
-    clearTimeout(waiting.get(chatId));
+  const wait = (chatId: string, said: string): void => {
+    forget(chatId);
     const timer = setTimeout(() => {
-      waiting.delete(chatId);
-      settled(chatId);
+      void settled(chatId, said).then((answer) => {
+        // Someone spoke meanwhile: theirs to wait for now.
+        if (talks().get(chatId)?.said !== said) return;
+        if (answer === "wait") wait(chatId, said);
+        else forget(chatId);
+      });
     }, SETTLE_MS);
     timer.unref();
-    waiting.set(chatId, timer);
+    talks().set(chatId, { said, timer });
+  };
+  return messaging.onEvent((event) => {
+    if (event.type !== "message") return;
+    const { id, chatId, params, byPlayer } = event.delivery;
+    if (!chatId.startsWith("huddle:")) return;
+    if (byPlayer) forget(chatId);
+    // What they do, a note like this and someone leaving among it, begins no
+    // talk.
+    else if (params.type !== "action") wait(chatId, id);
   });
 }
 
 export function registerOffscreenTalks(
   api: OpenClawPluginApi,
   deps: {
-    readonly messaging: Pick<Messaging, "onEvent" | "huddles" | "speak">;
+    readonly messaging: Pick<
+      Messaging,
+      "onEvent" | "inTalk" | "getTyping" | "speak" | "markRead"
+    >;
+    readonly perception: Pick<Perception, "isMinor" | "readElsewhere">;
     readonly memory: Pick<MemoryService, "life" | "pageName">;
     readonly worldModel: () => Promise<string | undefined>;
-    readonly isMinor: OffscreenDeps["isMinor"];
     readonly placeOf: OffscreenDeps["placeOf"];
     readonly activityOf: (id: string) => Promise<string | undefined>;
   },
 ): void {
-  const { messaging, memory } = deps;
+  const { messaging, memory, perception } = deps;
   const text = pluginSkillText(api);
   const nameOf = (id: string): string => memory.pageName(id) ?? id;
-  const offscreen: OffscreenDeps = {
+  const speaking = async (chatId: string): Promise<boolean> =>
+    (await messaging.getTyping()).some((line) => line.chatId === chatId);
+  const offscreen: Omit<OffscreenDeps, "movedOn"> = {
     messages: openMessageDatabase({
       path: path.join(resolveStateDir(), "kazusa", "messages.sqlite"),
     }),
     text,
-    isMinor: deps.isMinor,
+    isMinor: (id) => perception.isMinor(id),
     placeOf: deps.placeOf,
-    addressOf: async (id, chatId) =>
-      isOutsider(id)
-        ? chatId
-        : (await messaging.huddles(id)).find((key) =>
-            key.endsWith(`:chat:${chatId}`),
-          ),
+    inTalk: (chatId) => messaging.inTalk(chatId),
     about: async (id, others) => {
       const { card, lately } = memory.life.self(id);
       const known = memory.life
@@ -204,40 +240,59 @@ export function registerOffscreenTalks(
         purpose: "Tell how a talk went",
       });
     },
-    movedOn: (chatId) => talks().has(chatId),
-    post: ({ sender, senderName, sessionKey, text: told, requestId }) =>
-      messaging.speak(
+    post: async ({ sender, senderName, sessionKey, text: told, requestId }) => {
+      const { messageIds } = await messaging.speak(
         sender,
         senderName,
         { sessionKey, messages: [{ type: "action", text: told }], requestId },
         undefined,
         undefined,
         true,
-      ),
+      );
+      return messageIds.at(-1);
+    },
+    heard: async (id, sessionKey, messageIds) => {
+      const keys = messageIds.map((message) =>
+        stimulusKey({ id: message, sessionKey }),
+      );
+      await messaging.markRead(id, keys, [sessionKey]);
+      await perception.readElsewhere(id, keys);
+    },
   };
   // A turn's registration may be gone once its talk has settled.
-  const share = hostShare<(chatId: string) => Promise<void>>(TELL);
-  const tell = async (chatId: string): Promise<void> => {
+  type Tell = (chatId: string, said: string) => Promise<"wait" | undefined>;
+  const share = hostShare<Tell>(TELL);
+  const tell: Tell = async (chatId, said) => {
     try {
-      if (await tellTalk(offscreen, chatId))
+      if (await speaking(chatId)) return "wait";
+      const movedOn = async (): Promise<boolean> =>
+        talks().get(chatId)?.said !== said || (await speaking(chatId));
+      if (await tellTalk({ ...offscreen, movedOn }, chatId))
         api.logger.info(`Offscreen: told how ${chatId} went.`);
+      return undefined;
     } catch (error) {
       if (!runtimeGone(error)) throw error;
       forgetRegistration(api);
-      await share.current()?.(chatId);
+      return await share.current()?.(chatId, said);
     }
   };
   share.offer(api, tell);
   api.lifecycle.onDispose?.(
-    followTalks(messaging, (chatId) =>
-      inBackground(
-        undefined,
-        async () => await share.current()?.(chatId),
-        (error) =>
-          api.logger.warn(
-            `Offscreen: can't tell how ${chatId} went: ${String(error)}`,
-          ),
-      ),
+    followTalks(
+      messaging,
+      (chatId, said) =>
+        new Promise((resolve) => {
+          inBackground(
+            undefined,
+            async () => resolve(await share.current()?.(chatId, said)),
+            (error) => {
+              api.logger.warn(
+                `Offscreen: can't tell how ${chatId} went: ${String(error)}`,
+              );
+              resolve(undefined);
+            },
+          );
+        }),
     ),
   );
 }
