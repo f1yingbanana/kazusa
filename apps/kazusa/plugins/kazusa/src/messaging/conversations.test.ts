@@ -50,6 +50,7 @@ describe("speech between two actions", () => {
       "*Nods* *Smiles* Fine. *Walks off*",
       "*nods* Fine. *walks over to the window and looks out at the rain* *Go.*",
       "*笑* 你好。 *挥手*",
+      "*叹气*好吧*点头*",
       "Stop. *grabs your arm* *Never* do *this*",
     ])
       expect(said(line)).toEqual([{ text: line }]);
@@ -58,6 +59,8 @@ describe("speech between two actions", () => {
   it("leaves an action that holds asterisks whole", () => {
     for (const action of [
       'renames the chat to "*cool*"',
+      'writes "*你好*" on the board',
+      'looks at the sign reading "Stop. *please* Help."',
       "nom* *nom",
       "leans in closer*, peering at the cake",
     ])
@@ -72,6 +75,7 @@ describe("actionBubbles", () => {
       ["*whispers* ...Sensei?", ["*whispers*", "...Sensei?"]],
       ["*sighs*... Where is it?", ["*sighs*", "... Where is it?"]],
       ["Soba? *laughs softly*", ["Soba?", "*laughs softly*"]],
+      ["I like it. *smiles*", ["I like it.", "*smiles*"]],
       ["Swoosh!! 💨 *ducks*", ["Swoosh!! 💨", "*ducks*"]],
       ["This is perfect.*nods*", ["This is perfect.", "*nods*"]],
       ["*waves* Hi! *smiles*", ["*waves*", "Hi!", "*smiles*"]],
@@ -143,6 +147,8 @@ describe("actionBubbles", () => {
       "You're soooo~ *cute*",
       "It's Mr. *freaking* President!",
       "That's Mrs. *actual* President to you.",
+      "My name is Mr. 😤 *freaking* Smith.",
+      "Nine p.m. *sharp* Sensei.",
       "Listen. *i will never ever forgive you for this one*.",
       "come on! *please*",
       "**No.** Stop.",

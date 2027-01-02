@@ -397,7 +397,7 @@ export function stickerBubbles(line: string): string[] {
 }
 
 /** A first asterisk pair that closes, not one opening again: `*to "*cool*"*`. */
-const CLOSES = /^\*[^*]+(?<!\s)\*(?![\p{Ll}\p{Lu}\p{N}])/u;
+const CLOSES = /^\*[^*]+(?<![\s“‘「『（《(]|\s")\*(?![\p{Ll}\p{Lu}\p{N}])/u;
 
 /**
  * What is done in a bubble that opens and closes with an asterisk. With words
@@ -429,7 +429,10 @@ const ENDED = new RegExp(
   "u",
 );
 /** A full stop that may end only a short word: `Mr.`, `p.m.`. */
-const SHORTENED = /(?<![\p{L}\p{N}])(?:\p{L}{1,2}|Mrs|Prof|Capt)\.\s*$/u;
+const SHORTENED = new RegExp(
+  String.raw`(?<![\p{L}\p{N}])(?:\p{L}|\p{Lu}r|Ms|St|Lt|vs|Mrs|Prof|Capt)\.${CLOSERS}[\s${NOTES}]*$`,
+  "u",
+);
 /** A sentence's first capital after an action, past a pause or a quote mark. */
 const STARTED = new RegExp(
   String.raw`^(?:\s|\.\.|…)[\s.…"'“‘«(（「『[¡¿${NOTES}]*\p{Lu}`,
@@ -489,6 +492,8 @@ function isDone(marked: string, before: string, after: string): boolean {
 export function actionBubbles(line: string): string[] {
   const face = FACE.exec(line.trimStart())?.[0] ?? "";
   const whole = line.trimStart().slice(face.length);
+  // What an action holds is part of it: `*reads "Stop. *now* Go."*`.
+  if (doneIn(whole) !== undefined && !CLOSES.test(whole)) return [line];
   const out: string[] = [];
   let from = 0;
   let mistaken = false;
