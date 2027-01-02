@@ -1000,13 +1000,11 @@ export function registerLocation(
     delayTaskParameters: {},
     required: ["where"],
     async prepare(transition) {
-      const where = transition.params.where;
-      if (
-        transition.kind === "started" &&
-        (typeof where !== "string" || where.trim() === "")
-      ) {
-        throw new Error("`where` names where this activity happens.");
-      }
+      // Left out, it is where they are.
+      const where =
+        typeof transition.params.where === "string"
+          ? transition.params.where.trim()
+          : "";
       const { agentId, at } = transition;
       const current = await record(agentId);
       // Where they have been until now; moving on means they took it in.
@@ -1021,7 +1019,7 @@ export function registerLocation(
           ? placeMeant(
               map,
               agentId,
-              typeof where === "string" ? where : "",
+              where,
               at,
               config.travelCategories.includes(transition.task.type),
             )
@@ -1030,6 +1028,10 @@ export function registerLocation(
       );
       return {
         ...(move.note === undefined ? {} : { note: move.note }),
+        // Elsewhere, what they'll do begins when they get there.
+        ...(move.record?.trip?.purpose && transition.kind === "started"
+          ? { ahead: true }
+          : {}),
         ...(move.payload === undefined ? {} : { payload: move.payload }),
         async commit(): Promise<void> {
           if (!move.record) return;
@@ -1465,7 +1467,7 @@ export function registerLocation(
       if (!world) return undefined;
       const current = await record(agentId);
       const position = current && positionAt(current, at);
-      // With you: who they have noticed here, and anyone talking with them.
+      // You see: who they have noticed here, and anyone talking with them.
       let company: Companion[] = [];
       let ownHuddle: string | undefined;
       if (position?.kind === "at") {

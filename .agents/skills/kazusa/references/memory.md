@@ -760,8 +760,8 @@ shown twice.
 | `recall`                       | what is on the tip of the tongue                               | the character, by asking                               |
 
 People you know leaves out who On your mind shows and who is present; Places you
-know leaves out the current place, Around you and On your mind. Memory's
-prefetch runs before Location's whereabouts so the two can exclude each other.
+know leaves out the current place, Nearby and On your mind. Memory's prefetch
+runs before Location's whereabouts so the two can exclude each other.
 
 **Familiarity** (`familiarity.ts`, keyed store `familiarity`, one record per
 character) is how much they have to do with each person and place. A _use_ is

@@ -9,7 +9,7 @@ Usage: score_chain.py OUT.jsonl [OUT2.jsonl ...]
 """
 import collections, json, sys
 
-ACT = {"start_task", "delay_task"}
+ACT = {"start_task", "take_longer", "delay_task"}
 
 
 def ok(call):

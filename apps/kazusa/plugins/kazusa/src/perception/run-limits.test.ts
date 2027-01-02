@@ -18,6 +18,7 @@ function playing(id?: string) {
   sharedPlayerIndex().byPerson = new Map(id ? [["user:sensei", id]] : []);
 }
 import type { Clock } from "../clock/clock.ts";
+import type { ActiveTask } from "../taskman/types.ts";
 
 const native = vi.hoisted(() => ({
   abort: vi.fn(() => true),
@@ -56,8 +57,12 @@ function setup(
       },
     },
   } as unknown as OpenClawPluginApi;
-  const clock = { time: () => 0 } as Pick<Clock, "time">;
-  const finish = registerBrainRunLimits(api, clock);
+  let time = 0;
+  const clock = { time: () => time } as Pick<Clock, "time">;
+  const tasks = {
+    lookup: async () => ({ description: "Making curry" }) as ActiveTask,
+  };
+  const finish = registerBrainRunLimits(api, clock, tasks);
   const ctx = {
     runId,
     sessionKey: "agent:alice:brain",
@@ -72,6 +77,9 @@ function setup(
   return {
     api,
     finish: () => finish(runId),
+    setTime: (ms: number) => {
+      time = ms;
+    },
     ctx,
     call,
     start: (callId: string) => call("model_call_started", { runId, callId }),
@@ -107,18 +115,20 @@ describe("brain run hard budgets", () => {
     expect(h.tool("r3", "recall")).toMatchObject({ block: true });
   });
 
-  it("releases only a natively rejected activity so its arguments can be corrected", () => {
+  it("releases only a natively rejected activity so its arguments can be corrected", async () => {
     const h = setup();
     Object.assign(h.ctx, { agentId: "alice" });
     beginTurn("alice");
     expect(h.tool("first", "start_task")).toBeUndefined();
-    expect(h.tool("blocked", "start_task")).toMatchObject({ block: true });
+    expect(await h.tool("blocked", "start_task")).toMatchObject({
+      block: true,
+    });
     h.call("after_tool_call", {
       toolName: "start_task",
       toolCallId: "blocked",
       result: { details: { status: "blocked" } },
     });
-    expect(h.tool("still-blocked", "start_task")).toMatchObject({
+    expect(await h.tool("still-blocked", "start_task")).toMatchObject({
       block: true,
     });
     h.call("after_tool_call", {
@@ -132,9 +142,11 @@ describe("brain run hard budgets", () => {
       toolCallId: "corrected",
       result: { details: { success: true } },
     });
-    expect(h.tool("too-soon", "start_task")).toMatchObject({ block: true });
+    expect(await h.tool("too-soon", "start_task")).toMatchObject({
+      block: true,
+    });
   });
-  it("refuses a second choice of activity in one run, whatever the clocks say", () => {
+  it("refuses a second choice of activity in one run, whatever the clocks say", async () => {
     const h = setup({
       maxModelCalls: 20,
       maxToolCalls: 20,
@@ -144,14 +156,19 @@ describe("brain run hard budgets", () => {
     beginTurn("alice");
     h.start("m1");
     expect(h.tool("start", "start_task")).toBeUndefined();
+    h.setTime(2 * 60_000);
     expect(h.tool("say", "speak")).toBeUndefined();
-    expect(h.tool("again", "start_task")).toMatchObject({
+    expect(await h.tool("again", "start_task")).toMatchObject({
       block: true,
-      blockReason: expect.stringContaining("already chosen"),
+      blockReason: expect.stringMatching(
+        /^You just chose to do "Making curry" 2 min ago\.$/u,
+      ),
     });
-    expect(h.tool("longer", "delay_task")).toMatchObject({ block: true });
+    expect(await h.tool("longer", "take_longer")).toMatchObject({
+      block: true,
+    });
     beginTurn("alice");
-    expect(h.tool("next-run", "delay_task")).toBeUndefined();
+    expect(h.tool("next-run", "take_longer")).toBeUndefined();
   });
   it("leaves the system agent's activity tools outside its brain alone", () => {
     const h = setup();
@@ -225,7 +242,7 @@ describe("brain run hard budgets", () => {
     h.tool("a");
     h.tool("b");
     expect(h.tool("c")).toMatchObject({
-      blockReason: expect.stringContaining("You can still speak"),
+      blockReason: expect.stringContaining("Say what you still want to say"),
     });
     expect(h.tool("d", "send_message")).toBeUndefined();
     // Speaking in person, and opening a chat to text in, still run too.
@@ -275,7 +292,7 @@ describe("brain run hard budgets", () => {
     h.tool("b");
     expect(h.tool("c")).toMatchObject({ block: true });
     expect(h.tool("d", "start_task")).toBeUndefined();
-    expect(h.tool("e", "delay_task")).toBeUndefined();
+    expect(h.tool("e", "take_longer")).toBeUndefined();
   });
   it("keeps the last of a run's context for saving and handing over the job", () => {
     const h = setup({ maxModelCalls: 20 });

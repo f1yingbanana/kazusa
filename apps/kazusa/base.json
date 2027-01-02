@@ -19,7 +19,7 @@
         "code_execution",
         "openclaw",
         "start_task",
-        "delay_task",
+        "take_longer",
         "speak",
         "create_group",
         "manage_chat",
@@ -407,7 +407,7 @@
       "profile": "minimal",
       "alsoAllow": [
         "start_task",
-        "delay_task",
+        "take_longer",
         "change_state",
         "send_message",
         "create_group",

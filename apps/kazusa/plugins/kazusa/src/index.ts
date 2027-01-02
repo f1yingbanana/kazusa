@@ -342,8 +342,8 @@ export default definePluginEntry({
       memory: memory.prefetch,
       // Only what the character read shows its words: an ignored message was
       // never shown, and a deferred one has not been yet.
-      inbox: async (agentId, since, ownSince) =>
-        (await messagingRef.current?.inbox(agentId, since, ownSince)) ?? [],
+      inbox: async (agentId, since) =>
+        (await messagingRef.current?.inbox(agentId, since)) ?? [],
       chatTail: async (agentId, sessionKeys, now, except) =>
         (await messagingRef.current?.recentLines(
           agentId,
@@ -623,7 +623,7 @@ export default definePluginEntry({
     registerWikiEditor(api, { places: () => location.world?.map.places });
 
     // Huddles live in Messaging; Location reads them for sightings and
-    // `With you`, and takes people out of them when they walk away.
+    // `You see`, and takes people out of them when they walk away.
     location.attachConversations(messaging);
 
     registerGeneral(api, {

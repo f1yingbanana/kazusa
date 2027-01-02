@@ -33,7 +33,6 @@ export function runCase(
       prompt: promptOf(test),
       ...(test.task ? { task: test.task } : {}),
       here: test.here ?? [],
-      awaiting: test.awaiting ?? [],
       now,
     }),
     ...(queryVectors?.length ? { queryVectors } : {}),

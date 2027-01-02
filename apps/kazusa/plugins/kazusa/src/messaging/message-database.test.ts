@@ -144,11 +144,10 @@ describe("message database", () => {
         await store.register(delivery.id, delivery);
       for (const participant of [...PEOPLE, "dave"])
         for (const chatId of [...CHATS, "group:none"])
-          for (const from of [undefined, 0, 150_000, 290_000])
-            expect(
-              store.conversation(participant, chatId, from),
-              `${participant} in ${chatId} from ${from}`,
-            ).toEqual(replayConversation(messages, participant, chatId, from));
+          expect(
+            store.conversation(participant, chatId),
+            `${participant} in ${chatId}`,
+          ).toEqual(replayConversation(messages, participant, chatId));
     },
   );
 

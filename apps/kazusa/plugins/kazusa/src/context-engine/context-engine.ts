@@ -156,15 +156,14 @@ export async function prepareContext(params: {
   readonly episodes?: readonly { readonly lines: readonly ChatLine[] }[];
   /** The people they know, rendered verbatim. */
   readonly roster?: string;
-  /** Their chats at a glance (`Messaging.inbox`), newest first. */
+  /**
+   * Their chats lately (`Messaging.inbox`), newest first. Like an app's
+   * notifications, only those with unread messages are listed: reading one
+   * clears it, answered or not.
+   */
   readonly inbox?: readonly InboxRow[];
   /** The chats this turn is about: listed in the tail, not the inbox. */
   readonly tailChats?: readonly string[];
-  /**
-   * Other chats with a line lately: their read lines are in the tail too, so
-   * their row stays in the inbox only for what they haven't read yet.
-   */
-  readonly latelyChats?: readonly string[];
   /**
    * What they took in of those chats that no closed chunk holds yet, oldest
    * first.
@@ -229,8 +228,6 @@ export async function prepareContext(params: {
       "chat-tail",
       "inbox",
       "inbox-row",
-      "inbox-unread",
-      "inbox-awaiting",
       "mind-chats",
       "mind-more",
       "records-day",
@@ -311,29 +308,11 @@ export async function prepareContext(params: {
         ? personLabel(name, id)
         : id;
   const tailChats = new Set(params.tailChats ?? []);
-  // A chat whose latest line already came to mind in a recalled excerpt: the
-  // row would say it again (a third of v4's turns), unless it is waiting on a
-  // reply, which the excerpt doesn't say.
-  const recalledIds = new Set(
-    (params.episodes ?? []).flatMap((episode) =>
-      episode.lines.map((line) => line.id),
-    ),
-  );
-  const latelyChats = new Set(params.latelyChats ?? []);
   const rows = (params.inbox ?? [])
-    .filter((row) => !tailChats.has(row.sessionKey))
-    // A chat shown only for its last hour keeps its row while something
-    // there is new or waits on them: the tail doesn't say so.
-    .filter(
-      (row) =>
-        !latelyChats.has(row.sessionKey) || row.unread > 0 || row.awaiting,
-    )
-    .filter(
-      (row) => row.awaiting || row.unread > 0 || !recalledIds.has(row.last.id),
-    )
+    .filter((row) => row.unread > 0 && !tailChats.has(row.sessionKey))
     .slice(0, DIALOGUE.inboxRows)
     .map((row) => {
-      const values = {
+      return deliveries("inbox-row", {
         chat: formatSessionHeader(row.sessionKey),
         title: row.title ? ` "${row.title}"` : "",
         members: row.others.map((id) => who(id)).join(", "),
@@ -341,13 +320,8 @@ export async function prepareContext(params: {
         time: formatSimTime(row.last.timestamp),
         when: formatAgo(row.last.timestamp, params.simTime),
         count: String(row.unread),
-      };
-      // The newest line shows as a preview whether read or not.
-      const shown = deliveries(row.unread > 0 ? "inbox-unread" : "inbox-row", {
-        ...values,
         text: clip(row.last.text, DIALOGUE.inboxLineTokens),
       });
-      return row.awaiting ? `${shown} ${deliveries("inbox-awaiting")}` : shown;
     });
   const inbox: Message | undefined = rows.length
     ? {
@@ -389,24 +363,21 @@ export async function prepareContext(params: {
     content: [
       // A leading sim-time stamp also stops the host from stamping this
       // message with its own clock and time zone.
-      `[${formatSimTime(params.simTime)}] Current simulation time`,
+      `[${formatSimTime(params.simTime)}] Right now`,
       ...(params.outsideWorld
         ? []
         : [
             "",
-            "### Current activity",
+            "### What you're doing",
             task
               ? [
-                  `Status: ${needsActivity ? "time to decide what's next" : "under way"}`,
-                  `Activity: ${JSON.stringify(task.type)}`,
-                  `Description: ${JSON.stringify(task.description)}`,
-                  `Since ${formatClock(Date.parse(task.startedAt), params.simTime)}, until about ${formatClock(Date.parse(task.endAt), params.simTime)}`,
+                  `${JSON.stringify(task.description)} (${task.type}), since ${formatClock(Date.parse(task.startedAt), params.simTime)}, until about ${formatClock(Date.parse(task.endAt), params.simTime)}.${needsActivity ? " Time's up." : ""}`,
                   ...(params.company && templates.get("with-you")
                     ? [deliveries("with-you", { people: params.company })]
                     : []),
                   ...noted,
                 ].join("\n")
-              : "No activity has been chosen yet.",
+              : "Nothing in particular.",
           ]),
       ...(params.operator ? ["", params.operator] : []),
       ...(params.whereabouts

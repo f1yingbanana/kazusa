@@ -17,7 +17,7 @@ Usage: sets.py chain|bedtime OUT.jsonl [--n 300] [--world W] [--runs runs.jsonl]
 import argparse, collections, glob, gzip, json, os, random, re, time
 
 V6_WORLD = "/Users/f1yingbanana/Documents/GitHub/kazusa/apps/kazusa/old-worlds/world-v6-2026-12-06"
-ACT = {"start_task", "delay_task"}
+ACT = {"start_task", "take_longer", "delay_task"}
 
 
 def kind(r):

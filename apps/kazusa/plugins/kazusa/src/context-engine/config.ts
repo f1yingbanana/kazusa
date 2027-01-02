@@ -105,12 +105,10 @@ export const DIALOGUE = {
    * that fit.
    */
   notesTokens: 250,
-  /** Other chats: one row each, newest first, at most this many. */
+  /** Chats with unread messages: one row each, newest first, at most this many. */
   inboxRows: 8,
   /** A chat stays listed this long after its last message. */
   inboxHours: 16,
-  /** Or this long, when the character sent that message. */
-  inboxOwnHours: 1,
   /** The last line of a listed chat, cut to about this many tokens. */
   inboxLineTokens: 50,
   /**

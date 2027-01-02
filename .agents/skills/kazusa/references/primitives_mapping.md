@@ -39,7 +39,7 @@ the one exception, in Kazusa's own database: [messaging](messaging.md)):
 
 1. **`agent:<id>:tasks`**:
    - Append-only execution ledger for task leases.
-   - Records every `start_task` transition and `delay_task` call with start/end
+   - Records every `start_task` transition and `take_longer` call with start/end
      timestamps, duration, and outcomes.
    - Tools accept an optional one- or two-sentence `monologue` separately from
      the summary or delay reason. It is kept in the entry's metadata payload,
@@ -232,8 +232,8 @@ Kazusa adopts **direct native TypeScript plugins** located under
      keyed-store namespaces, while sharing the `kazusa` plugin identity.
    - **Agent Tools & RPC**: Clock exposes `clock_now`, `clock_set_speed`,
      `clock_advance`, and matching `clock.*` RPC methods; Taskman exposes
-     `start_task` and `delay_task`. The context engine injects task context from
-     the character's task stream when it assembles a turn.
+     `start_task` and `take_longer`. The context engine injects task context
+     from the character's task stream when it assembles a turn.
    - **Scope boundary**: Taskman must not acquire location, transit, desires, or
      social-state responsibilities. It owns no Gateway cron jobs. An event queue
      is not a task ledger; keep those roles separate.

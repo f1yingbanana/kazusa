@@ -37,9 +37,9 @@ authored text stay in place. Character/world skill overrides still take
 precedence over base defaults.
 
 After `MEMORY.md`, from slower to faster changing: recent activities (the task
-ledger), other chats (an inbox glance), the active chat's tail, the situation,
-and what comes to mind, then any transcript summaries and the native
-assistant/tool-result exchange. NakedClaw appends the stimulus after them. See
+ledger), unread messages, the active chat's tail, the situation, and what comes
+to mind, then any transcript summaries and the native assistant/tool-result
+exchange. NakedClaw appends the stimulus after them. See
 [What a turn sends](#what-a-turn-sends). There is no tool-call digest. Idle,
 deadline, chat, sighting, sleep review, look-back, and steer inputs remain
 native brain-channel deliveries. The channel allows `NO_REPLY`. Human CLI
@@ -206,7 +206,7 @@ What each setting does and where it is stored: [Settings](#settings).
    at a silence, which began a new conversation; in a text chat it doesn't, as a
    phone shows the history. Unread lines and the stimuli the turn carries are
    left out, by key. Quiet chunks are closed by the turn's sim time first. The
-   inbox (`Messaging.inbox`) lists their other chats.
+   inbox (`Messaging.inbox`) lists their unread messages.
 4. Budget the owned prompt for card-backed characters or the native memory
    addition for host-composed runs, then `MEMORY.md`, the situation, what comes
    to mind, the inbox and the turn under way. Simulation time leads the
@@ -261,16 +261,15 @@ In order, from what never changes to what changes every turn:
 2. **What they carry forward**: full authored `MEMORY.md` and dated plans.
 3. **What they did lately**: their activities of the last 16 to 20 hours
    (starts, check-ins, what they saw and thought), oldest first.
-4. **Their other chats**: one line each, newest first, at most 8: who is in it,
-   who spoke last and when, and the start of that line if they have read it
-   (otherwise how many are unread), marked when someone awaits their reply. A
-   chat stays listed for 16 hours after its last message, or 1 hour when they
-   sent it.
-5. **The conversation so far**: of the chat that woke them, and of the
-   conversation they are in face to face, what isn't saved as a closed chunk
-   yet, the last two closed chunks before it and the last ten minutes, up to
-   2,000 tokens (read lines only, the stimulus left out); earlier lines come
-   back by relevance.
+4. **Unread messages**: one line per chat with messages they haven't read,
+   newest first, at most 8: who is in it, who spoke last and when, the start of
+   that line and how many are unread. Reading the chat clears it. One whose last
+   message is over 16 hours old isn't listed.
+5. **Recent conversations**: of the chat that woke them, and of the conversation
+   they are in face to face, what isn't saved as a closed chunk yet, the last
+   two closed chunks before it and the last ten minutes, up to 2,000 tokens
+   (read lines only, the stimulus left out); earlier lines come back by
+   relevance.
 6. **The situation**: the time, their activity, where they are, how they feel.
 7. **What comes to mind**: what they know about the people, places and things in
    the moment, the people they know, and earlier moments of their chats that
@@ -434,24 +433,18 @@ injected bodies, not a hint to read a file.
 
 ## Other chats (the "phone glance")
 
-The inbox message lists the character's chats other than those in the tail and
-those whose latest line a recalled excerpt already shows (unless it waits on
-their reply; in v4 a third of turns showed that line twice), newest first, at
-most 8 (`Messaging.inbox`, `kazusa-deliveries#inbox-row`): address, group title,
-the others in it, who spoke last and when, and up to about 50 tokens of that
-line. A chat is listed while its last message is under 16 sim hours old, or 1
-hour when the character sent it, so a chat they are waiting on doesn't stay on
-their mind all day. Only a line they have read shows its words; an unread one
-shows how many are unread (`inbox-unread`), so the glance never shows what
-Perception has not let through: `IGNORE`d stimuli were never shown and waiting
-(`DEFER`, delayed `WAKE`) ones are unread. In a text chat, showing one message
-reads everything above it, as opening the chat would.
+The inbox message ("Unread messages") is the character's notifications: the
+chats with messages they haven't read, newest first, at most 8
+(`Messaging.inbox`, `kazusa-deliveries#inbox-row`): address, group title, the
+others in it, who spoke last and when, up to about 50 tokens of that line and
+how many are unread. The chats the turn is about are left out. In a text chat,
+showing one message reads everything above it, as opening the chat would.
 
-A row is marked `(unreplied)` when someone spoke after the character's latest
-line there and they read it, the newest such message. This is how a character
-notices a conversation they read but forgot to answer; those senders also seed
-what comes to mind (`unanswered`). Messaging answers from its canonical store,
-never catalog attribution (outgoing catalog records can lack sender metadata).
+Reading a chat clears its row, answered or not. Until 2027-01-02 a read chat
+stayed listed with `(you haven't replied)` (in v8 `(unreplied)`), which asked
+for an answer to "Understood." and to stickers: on v8's last day they texted
+into one in eight of those rows. What was said lately still shows, as lines in
+the tail; older chats come back through recall or `list_chats`.
 
 ## Chat tail and activities as records
 

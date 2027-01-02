@@ -14,7 +14,6 @@ export function replayConversation(
   deliveries: Iterable<MessageDelivery>,
   participant: string,
   chatId: string,
-  from?: number,
 ): Conversation {
   let lastSpokeAt: number | null = null;
   let since: MessageDelivery[] = [];
@@ -29,22 +28,6 @@ export function replayConversation(
       lastSpokeAt = message.timestamp;
       since = [];
     } else since.push(message);
-  const read =
-    from === undefined
-      ? undefined
-      : since
-          .filter(
-            (message) =>
-              message.timestamp >= from &&
-              // Read unless their copy says otherwise, as `unread` rows do.
-              !message.copies.some(
-                (copy) =>
-                  copy.agentId === participant &&
-                  copy.role === "user" &&
-                  copy.readAt === undefined,
-              ),
-          )
-          .at(-1);
   return {
     lastSpokeAt,
     unanswered: since.length,
@@ -55,16 +38,6 @@ export function replayConversation(
         since.filter((message) => message.sender === sender).length,
       ]),
     ),
-    ...(read
-      ? {
-          lastRead: {
-            id: read.id,
-            sender: read.sender,
-            senderName: read.senderName,
-            timestamp: read.timestamp,
-          },
-        }
-      : {}),
   };
 }
 

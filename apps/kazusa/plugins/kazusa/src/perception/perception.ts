@@ -304,10 +304,6 @@ export interface PerceptionState extends Pace {
    * whatever was said there until then goes unheard, even arriving later.
    */
   tunedOut?: { conversation: string; at: number }[];
-  /** Chats they let go, by address. */
-  letGo?: Record<string, LetGo>;
-  /** When a person, or anyone with a real need, last wrote in a chat. */
-  owed?: Record<string, number>;
 }
 
 /** Said where they had already stopped listening. */
@@ -343,13 +339,6 @@ export interface PerceptionDelivery {
   sessionKeys?: string[];
   /** The guidance skills its message carries. */
   guidance?: string[];
-}
-
-/** A chat they let go: when, until when it counts, and the sends still held. */
-interface LetGo {
-  readonly at: number;
-  readonly until: number;
-  holds: number;
 }
 
 /** Whose lines were read, and which. */
@@ -708,9 +697,6 @@ export class Perception {
         }
         if (!state.deliveries?.length) state.stopped = false;
         if (fromPlayer) state.playerAt = stimulus.timestamp;
-        // Something new there opens a chat they had let go.
-        if (!stimulus.silence)
-          delete state.letGo?.[formatSessionHeader(stimulus.sessionKey)];
         const burst = this.burstFor(state, stimulus);
         if (burst) {
           burst.text = `${burst.text}\n${stimulus.text}`;
@@ -1339,9 +1325,7 @@ export class Perception {
   /**
    * A person plays them: nothing waits for their model. Everything queued is
    * cleared; what has already happened is marked read, since the person sees it
-   * in their client, so senders see it read and, handed back, the model finds
-   * what the person left unanswered among chats awaiting a reply. A handoff in
-   * custody is left for its run to settle.
+   * in their client. A handoff in custody is left for its run to settle.
    */
   private async toPlayer(
     agentId: string,
@@ -1819,31 +1803,6 @@ export class Perception {
         await this.save(agentId, state);
         continue;
       }
-      if (decision.owed)
-        for (const item of fresh) {
-          const chat = formatSessionHeader(item.sessionKey);
-          const owed = (state.owed ??= {});
-          // An older line may come late: the newest is what they owe.
-          owed[chat] = Math.max(
-            owed[chat] ?? -Infinity,
-            item.burstAt ?? item.timestamp,
-          );
-        }
-      if (decision.closes) {
-        const { ms, holds } = decision.closes;
-        const at = this.deps.clock.time();
-        state.letGo = Object.fromEntries(
-          Object.entries(state.letGo ?? {}).filter(
-            ([, chat]) => chat.until > at,
-          ),
-        );
-        for (const item of fresh)
-          state.letGo[formatSessionHeader(item.sessionKey)] = {
-            at,
-            until: at + ms,
-            holds,
-          };
-      }
       // Out of a conversation they stopped following before anything else, so
       // what is left is judged on its own. Only a leave that happened counts.
       const { tunedOut, ...judged } = decision;
@@ -1866,7 +1825,7 @@ export class Perception {
         ...(left ? { tunedOut } : {}),
       };
       const { action, delayMs } = effective;
-      // start_task/delay_task can execute while Jev is evaluating.
+      // start_task/take_longer can execute while Jev is evaluating.
       const currentTask = await this.taskStore.lookup(agentId);
       const current = heard.filter((item) => this.isCurrent(item, currentTask));
       for (const item of current) delete item.reviewAfterRun;
@@ -2049,39 +2008,6 @@ export class Perception {
       changed = true;
     }
     return changed;
-  }
-
-  /**
-   * Whether to hold back a send of theirs into a chat they let go lately, so
-   * they decide again. Never while a person or a real need there is newer than
-   * their own last line (`spokeAt`). Each one held is logged.
-   */
-  async holdBack(
-    agentId: string,
-    sessionKey: string,
-    spokeAt: number | null,
-  ): Promise<boolean> {
-    const chat = formatSessionHeader(sessionKey);
-    let held: LetGo | undefined;
-    await this.change(
-      agentId,
-      (state) => {
-        const left = state.letGo?.[chat];
-        const owed = state.owed?.[chat];
-        if (!left || left.until <= this.deps.clock.time() || left.holds <= 0)
-          return;
-        if (owed !== undefined && (spokeAt === null || spokeAt < owed)) return;
-        left.holds -= 1;
-        held = left;
-      },
-      false,
-    );
-    if (!held) return false;
-    const minutes = Math.round((this.deps.clock.time() - held.at) / 60_000);
-    this.api?.logger.info(
-      `Perception ${agentId}: held back a send ${JSON.stringify({ chat, minutes })}`,
-    );
-    return true;
   }
 
   /** What a foreseen stimulus comes to now; undefined when it doesn't happen. */
@@ -2421,44 +2347,24 @@ export class Perception {
     }
     const verdict = weighReply(scores, facts);
     if (!verdict) return undefined;
-    const real = scores.need === "ASK" || scores.need === "STUCK";
-    const { player, outsider, group } = facts.counts;
-    // What a visitor said to them by name is theirs to answer, once admitted.
-    const owed =
-      real ||
-      (player && scores.need !== "NOTHING") ||
-      (outsider && group?.named && verdict.when !== "rest")
-        ? { owed: true }
-        : {};
     if (verdict.when === "rest")
       return {
         action: "IGNORE",
         delayMs: 0,
         choice: "REST",
         rests: true,
-        // Nothing from a person, nothing real and no desk they hold is shut.
-        ...(real || player || outsider || scores.duty === "YES"
-          ? {}
-          : {
-              closes: {
-                ms: facts.weights.closed * 60_000,
-                holds: facts.weights.holds,
-              },
-            }),
-        ...owed,
         ...trace,
       };
     // With nothing to wait for the end of, a break is now.
     if (verdict.when === "break")
       return task && Date.parse(task.endAt) > now
-        ? { action: "DEFER", delayMs: 0, choice: "BREAK", ...owed, ...trace }
-        : { action: "STEER", delayMs: 0, choice: "BREAK", ...owed, ...trace };
+        ? { action: "DEFER", delayMs: 0, choice: "BREAK", ...trace }
+        : { action: "STEER", delayMs: 0, choice: "BREAK", ...trace };
     if (verdict.when !== "now" && verdict.when !== "later") return undefined;
     return {
       action: "STEER",
       delayMs: Math.round(verdict.minutes * 60_000),
       choice: verdict.when.toUpperCase(),
-      ...owed,
       ...trace,
     };
   }
@@ -2820,9 +2726,6 @@ export class Perception {
         this.slots.dispatch(agentId);
       } else steerCustody().set(delivery.id, new AbortController());
       state.deliveries = [...(state.deliveries ?? []), delivery];
-      // What is handed over is theirs to answer after all.
-      for (const item of bundle)
-        delete state.letGo?.[formatSessionHeader(item.sessionKey)];
       // One look, and if still nothing comes, a later one: planned as this one
       // is handed over, so it never comes due while this one waits for a slot.
       for (const item of bundle) {

@@ -54,7 +54,6 @@ interface ContextEngineDeps {
   readonly inbox?: (
     agentId: string,
     since: number,
-    ownSince: number,
   ) => Promise<readonly InboxRow[]>;
   /**
    * What they took in of these chats that no closed chunk holds yet
@@ -360,11 +359,7 @@ function createContextEngine(
       consoleTurn
         ? []
         : Promise.resolve(
-            inbox?.(
-              self,
-              now - DIALOGUE.inboxHours * HOUR_MS,
-              now - DIALOGUE.inboxOwnHours * HOUR_MS,
-            ) ?? [],
+            inbox?.(self, now - DIALOGUE.inboxHours * HOUR_MS) ?? [],
           ).then((all) =>
             all.filter((row) => !PERSONS_CHAT.test(row.sessionKey)),
           ),
@@ -428,9 +423,6 @@ function createContextEngine(
       keys: input.keys,
       shown: tail.map((line) => line.id),
     });
-    const awaiting = rows.flatMap((row) =>
-      row.awaiting ? [row.awaiting.sender] : [],
-    );
     // One memory search a turn: what comes to mind is about what arrived.
     const recallStart = performance.now();
     const recollection = await memory?.(
@@ -439,14 +431,13 @@ function createContextEngine(
         prompt,
         ...(activeTask ? { task: activeTask.description } : {}),
         here,
-        awaiting,
         now,
       }),
       {
         turn: true,
         maxTokens: chosen.onYourMindTokens,
         rosterLimit: chosen.peopleLimit,
-        // Who is in front of them is in With you already.
+        // Who is in front of them is in You see already.
         exclude: here,
         episodes: {
           count: DIALOGUE.episodeCount,
@@ -571,7 +562,6 @@ function createContextEngine(
       roster: recollection?.roster,
       inbox: rows,
       tailChats: [...about],
-      latelyChats: lately,
       tail,
       feelings: feeling,
       states: state,

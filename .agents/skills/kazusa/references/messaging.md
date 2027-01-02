@@ -146,10 +146,12 @@ in the installed SDK is distinct from conformance to the latest rolling docs.
 
 ## Conversation tools and routing metadata
 
-`send_message` takes a required `sessionKey` and `text`: it only ever writes
-into a chat, and refuses a huddle's address (`kazusa-results#text-only`). The
-caller supplies its own full key or the `chat:...` shorthand; the registry
-resolves the current members. Starting a chat is its own tool:
+`send_message` takes a required `sessionKey` and `text`: it writes into a chat.
+Given a huddle's address (`chatAfterTalk`), it says it there, as `speak` does,
+while they are still in that conversation; once they aren't, it texts the people
+from it, in their direct chat or a group of exactly them, started if there is
+none. The caller supplies its own full key or the `chat:...` shorthand; the
+registry resolves the current members. Starting a chat is its own tool:
 `create_group({ members, title? })` for a text group (one other member is the
 canonical direct pair, and its title is ignored), which returns the address.
 What is said in person is `speak({ text, to? })`, with no address: one person

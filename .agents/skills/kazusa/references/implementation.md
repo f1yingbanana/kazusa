@@ -344,7 +344,7 @@ connect these modules in process.
 - **A paused clock freezes the world.** Perception judges and hands over nothing
   while the clock is stopped (`drainState` returns early; `resume()` runs on the
   clock's restart, from a listener owned by the first registration: a per-turn
-  registration has no decision runtime). `start_task`, `delay_task`,
+  registration has no decision runtime). `start_task`, `take_longer`,
   `send_message`, `create_group`, `speak`, `manage_chat` and `manage_friend`
   wait in `untilRunning` before acting, and the typing gap between bubbles waits
   in `sleepSim` instead of sending the rest at once. A turn already generating
@@ -387,7 +387,7 @@ connect these modules in process.
 ### 3.2 `src/taskman/` — Lease State, Ledger & Wake Scheduling
 
 - **Lease & Ledger Ownership**: Manages active leases in the `"tasks"` keyed
-  store and exposes `start_task` and `delay_task`. Every task transition or
+  store and exposes `start_task` and `take_longer`. Every task transition or
   delay appends to the native `agent:<agentId>:tasks` session transcript and
   publishes its update. Because `enqueueSystemEvent` is transient, never use it
   as a task ledger.
@@ -415,17 +415,17 @@ connect these modules in process.
   new lease is computed. `prepare` validates without writing and returns
   `{ note?, payload?, commit }`. A thrown error fails the tool call with its
   message; only when every extension accepted do the commits run, then the lease
-  is written. Notes go in the tool result only ("Traveling from … to …"), never
-  the ledger text; payloads merge into the row's journal payload. Desires uses
-  this for `afterwards` (§3.5), Location for `where` (§3.6). `prepare` may also
-  return `checkInAt`: the earliest one brings the lease's end forward (walking
-  over checks in on arrival), and every `commit(task)` receives the lease as
-  written. A `commit` may return `{ note?, payload? }`, reported in place of
-  what it prepared: States does, because a change is worked out as it is written
-  and another may have landed first. There is exactly one wake per character.
-  `start_task`, `delay_task` and `send_message` are
-  `catalogMode: "direct-only"`: behind Tool Search their parameter descriptions
-  are invisible and models route calls through a generic `tool_call`.
+  is written. Notes go in the tool result only ("You're only just leaving … for
+  …"), never the ledger text; payloads merge into the row's journal payload.
+  Desires uses this for `afterwards` (§3.5), Location for `where` (§3.6). With
+  `ahead`, the result says the trip first and the activity as what comes after
+  it. Every `commit(task)` receives the lease as written. A `commit` may return
+  `{ note?, payload? }`, reported in place of what it prepared: States does,
+  because a change is worked out as it is written and another may have landed
+  first. There is exactly one wake per character. `start_task`, `take_longer`
+  and `send_message` are `catalogMode: "direct-only"`: behind Tool Search their
+  parameter descriptions are invisible and models route calls through a generic
+  `tool_call`.
 - **In-Character Monologues**: Transitions and delays may include a brief
   in-character `monologue`. It goes in the entry's metadata payload (the
   timeline shows it), never in the ledger text: read back under Recent
@@ -438,7 +438,7 @@ connect these modules in process.
 - **Company**: who a character talked with during an activity
   (`Messaging.company`: the others who spoke in every chat they said something
   in, and the other one of a direct chat even unanswered) shows under Current
-  activity ("Talked with since then: …", `kazusa-deliveries#with-you`), read
+  activity ("You've been talking with …", `kazusa-deliveries#with-you`), read
   when the turn is built, and goes into the log line of the activity it ends
   (`ledger-with`), read when `start_task` runs, mid-turn included. A summary of
   what they did can't be told without it, and this way it is never made up.
@@ -447,8 +447,8 @@ connect these modules in process.
   never delivers). `agent_end` keeps the run's last assistant text, `NO_REPLY`
   stripped and cut at 400 characters, with the activity it happened in (a retry
   of the run replaces its note). A tool call typed out as text is no note; the
-  brain view marks it (`closingOf`). They show under Current activity ("What you
-  noted:", the first and the newest within `DIALOGUE.notesTokens`), so the
+  brain view marks it (`closingOf`). They show under What you're doing ("What
+  you noted:", the first and the newest within `DIALOGUE.notesTokens`), so the
   summary of what they did can be told from them, and go into the payload of
   that activity's log row when it ends; the prompt then sees them no more.
 - **Ledger Writes (`src/ledger.ts`)**: All ledger rows go through
@@ -623,23 +623,22 @@ connect these modules in process.
   renders it verbatim.
 - **Where you are**: Location's `whereabouts(agentId, at, evidence)` provider
   (§3.6) supplies the current place with its id and one-line `summary`, what is
-  visible from it (**Around you**), the whole description when the character has
-  no card for it yet, and the places on the character's mind (**Places you
-  know**), each with usual travel times; or the trip in progress. `evidence` is
-  the turn's prompt, so places it names come to mind. Rendered verbatim after
-  Current activity. Never the whole map.
+  visible from it (**Nearby**), the whole description when the character has no
+  card for it yet, and the places on the character's mind (**Places you know**),
+  each with usual travel times; or the trip in progress. `evidence` is the
+  turn's prompt, so places it names come to mind. Rendered verbatim after What
+  you're doing. Never the whole map.
 - **People are "Name `id`"** everywhere a character reads them (deliveries,
   Location's lines; `personLabel`): the name to read and say, the id to address.
   Background records, the chat tail and the inbox show the id alone. Names come
   from `personName` (the character's own identity, the operator's config), never
   a transcript's display label, which is not trusted.
-- **Other chats**: A message lists, from Messaging's canonical store (`inbox`),
-  the character's chats other than the tail's, newest first, at most 8, while
-  the last message is under 16 sim hours old (1 when their own): who is in it,
-  who spoke last and when, and that line's start if they read it, otherwise how
-  many are unread. A row is marked awaiting a reply when someone spoke after the
-  character's latest line and they read it: the "glance at the phone" for
-  conversations read but never answered. Ignored stimuli never show their words.
+- **Unread messages**: A message lists, from Messaging's canonical store
+  (`inbox`), the chats with messages the character hasn't read, newest first, at
+  most 8, while the last message is under 16 sim hours old: who is in it, who
+  spoke last and when, that line's start and how many are unread. It works as a
+  phone's notifications do: reading a chat clears it, whether or not they
+  answered. The tail's chats are left out.
 - Keep delivery hashes in operational run/adoption/provider metadata, not
   `MessageSid`; the latter is rendered into prompts. Use the native
   `AmbientTranscriptBody` for clean room-event text while preserving the host's
@@ -915,14 +914,14 @@ connect these modules in process.
   character preempts or transitions tasks early (`start_task`), Taskman moves
   that character's wake; any racing stale deadline stimulus is validated against
   `task.id` and dropped silently. A turn can end without
-  `start_task`/`delay_task` (it failed, or the model chose nothing), leaving the
-  activity overdue: the character is still at it, over time. The idle supervisor
-  (`taskman/supervisor.ts`, every 60 real seconds, two characters a tick) gives
-  an onstage character whose brain is idle and whose activity is over (or
-  missing) an idle check-in, whether or not items are queued: they come along in
-  the same turn. Being a new stimulus, the check-in also clears the `stopped` a
-  failed run left, unless a handoff is still in custody (Restart recovery,
-  below).
+  `start_task`/`take_longer` (it failed, or the model chose nothing), leaving
+  the activity overdue: the character is still at it, over time. The idle
+  supervisor (`taskman/supervisor.ts`, every 60 real seconds, two characters a
+  tick) gives an onstage character whose brain is idle and whose activity is
+  over (or missing) an idle check-in, whether or not items are queued: they come
+  along in the same turn. Being a new stimulus, the check-in also clears the
+  `stopped` a failed run left, unless a handoff is still in custody (Restart
+  recovery, below).
 - **Restart recovery**: stopping the Gateway mid-turn can make OpenClaw
   tombstone the interrupted `:brain` session (`mainRestartRecovery.tombstone`),
   after which it refuses every later run there. The brain channel clears that
@@ -952,12 +951,11 @@ connect these modules in process.
   `0..100` to ordered states (default `depleted`/`low`/`fine`/`full`, each with
   a `min` and a target `level`). The brain reads one `### How you feel` line
   (`energy: fine · satiety: low · …`) and declares a required
-  `afterwards: { <desire>: "<current>→<afterwards>" }` on `start_task` and
-  `delay_task`, listing only desires the activity changes. Same-state pairs
-  (`fine→fine`) are in the enum and silently dropped: models list them anyway,
-  and refusing them cost a whole retry. Code uses only the afterwards state and
-  turns it into a linear rate toward that state's `level` over the planned
-  duration.
+  `afterwards: { <desire>: "<level>" }` on `start_task` and `take_longer`,
+  listing only desires the activity changes. One that is already at that level
+  is silently dropped. Names or levels with quotes inside them are taken as
+  meant (800 refusals in v8). Code turns it into a linear rate toward that
+  state's `level` over the planned duration.
 - **Catalog**: `desires.catalog: [{ name, description, drain }]`, per world,
   defaulting to `energy`, `satiety`, `social`, `stimulation`, `composure`,
   `purpose`, `expression`. `description` is the only semantic contract and is
@@ -969,7 +967,7 @@ connect these modules in process.
   form of sim time: no ticks, polling, or settlement step. Desire values never
   go in Markdown or ledgers.
 - **Hook**: a Taskman `TaskExtension` re-anchors on every `start_task` and
-  `delay_task`: `prepare` validates `afterwards` and computes the record, and
+  `take_longer`: `prepare` validates `afterwards` and computes the record, and
   `commit` writes it before the lease is written.
 - **RPCs**: `desires.get { agentId }` and
   `desires.configure { agentId, drain?, levels? }` (levels as numbers or state
@@ -1062,9 +1060,9 @@ connect these modules in process.
   remember. **Places you know**: home, then places named (names, aliases, card
   aliases) in the turn's prompt or `MEMORY.md`, then the cards they go to most
   (familiarity, below), capped (`location.listLimit`), never repeating the
-  current place, Around you, or what On your mind shows (`exclude`, so the
-  context engine runs memory's prefetch before `whereabouts`). Fuzzy recall is
-  the character's own `recall` (see [memory](memory.md)), which only reaches the
+  current place, Nearby, or what On your mind shows (`exclude`, so the context
+  engine runs memory's prefetch before `whereabouts`). Fuzzy recall is the
+  character's own `recall` (see [memory](memory.md)), which only reaches the
   world wiki at their knowledge depth.
 - **Familiarity** (`memory/familiarity.ts`, retained store `"familiarity"`, one
   record per character): what they did with someone or somewhere, never what
@@ -1098,16 +1096,14 @@ connect these modules in process.
   `spot` where they are. A travel category with words that are no place says
   "You don't know the way to …" and leaves them where they are: a trip needs a
   route. A travel category (`location.travelCategories`) is a trip scaled to the
-  task's duration; any other activity elsewhere walks over at the usual pace and
-  checks in on arrival (`checkInAt`); an activity too short for that walk is
-  refused with the usual time before any judgment ("Getting from X to Y usually
-  takes 13 minutes, which doesn't fit in this 10-minute activity…"): the walk
-  counts against the duration, and a check-in after the end is a hard error the
-  model must hear. Planning the route is the model's job. `where` also resolves
-  a backticked id inside a label (``Library `school_library` ``), the form
-  prompts show. Mid-trip starts stop at the place being passed; `delay_task`
-  moves a trip's arrival. Journal payloads carry `where`, `from`, `arriveAt`,
-  `usualMinutes`, `spot`.
+  task's duration; any other activity elsewhere walks over at the usual pace; an
+  activity too short for that walk is refused with the usual time before any
+  judgment ("Getting from X to Y usually takes 13 minutes, which doesn't fit in
+  this 10-minute activity."): the walk counts against the duration. Planning the
+  route is the model's job. `where` also resolves a backticked id inside a label
+  (``Library `school_library` ``), the form prompts show. Mid-trip starts stop
+  at the place being passed; `take_longer` moves a trip's arrival. Journal
+  payloads carry `where`, `from`, `arriveAt`, `usualMinutes`, `spot`.
 - **Judgments (`judgment.ts`)** follow Perception's decision pattern: rubric in
   `shared/skills/location-judgment/SKILL.md` frontmatter, one `choice` question,
   the direct decision call (§3.4) owned by the acting agent,
@@ -1145,7 +1141,7 @@ connect these modules in process.
   move clears. Someone passing through (either side mid-trip) is still sighted,
   judged, delivered and kept in the ledger, so "I saw you zoom by" works, but
   never enters `noticed`, which means who is here now. Noticing is one-way.
-- **With you** lists noticed people and your own huddle's members there, with
+- **You see** lists noticed people and your own huddle's members there, with
   their activity and huddle: its category for anyone, its description only
   within your own huddle. Noted for optimization: busy places mean many `notice`
   judgments, uncapped for now. Overhearing is a later feature.
@@ -1155,7 +1151,7 @@ connect these modules in process.
   `place()`: seen arriving and leaving, out of their huddles; 409 while
   watching); taking someone over stops a trip at the place being passed
   (`halt`); a played character shows what the person says they are doing
-  (§3.10), or nothing, in others' **With you**; **read models**
+  (§3.10), or nothing, in others' **You see**; **read models**
   `GET /kazusa/places`, `GET /kazusa/locations`; **SSE** `location` on every
   record write (place, trip start, arrival, `noticed` change) and `journal` for
   each confirmed sighting (`location.noticed`; the timeline reads it back from
@@ -1293,22 +1289,21 @@ connect these modules in process.
   wake goes, and the inbox drains to the person. Each step after the record is
   best-effort: a failure is logged, never half a switch.
 - **While played**: Perception judges nothing and hands the model nothing
-  (`toPlayer`): what arrives is marked read (read receipts; after hand-back the
-  inbox marks what the person left unanswered) and dropped, their own check-ins
-  included. Sightings are not confirmed: who arrived while they were played is
-  in no ledger and not in `noticed` (still to do). No wake, no idle check-in
-  (`simulated`). Desires hold still. HTTP sends go out as the character
-  (`messaging.send(..., byPlayer)`), unpaced, into their own ledgers as if their
-  model had said them. `actorFor` decides who a request acts as: the operator
-  for their console chat (its session key, which has no owner; or a new chat
-  naming them among its members; or one to the console's member alone while
+  (`toPlayer`): what arrives is marked read (read receipts) and dropped, their
+  own check-ins included. Sightings are not confirmed: who arrived while they
+  were played is in no ledger and not in `noticed` (still to do). No wake, no
+  idle check-in (`simulated`). Desires hold still. HTTP sends go out as the
+  character (`messaging.send(..., byPlayer)`), unpaced, into their own ledgers
+  as if their model had said them. `actorFor` decides who a request acts as: the
+  operator for their console chat (its session key, which has no owner; or a new
+  chat naming them among its members; or one to the console's member alone while
   watching), else the character played, whose own `members: [arona]` is their
   own in-world chat with her. `byPlayer` rides on the delivery and the stimulus
   (what Perception keeps for the timeline).
 - **What the person has them doing** (`StageRecord.activity`, set by
   `taskman.setPlayed` through `POST /kazusa/player/activity`): one of
   `taskman.categories` (sent as `world.activities`) and, if they like, their own
-  words, for **With you** and the client. Not a lease: it has no end, wakes
+  words, for **You see** and the client. Not a lease: it has no end, wakes
   nobody and moves no desires. Rows go in their `:tasks` ledger as for any
   activity. It ends when the person changes it, goes to another place, or stops
   playing (`finishActivity`, before the hand-back turn reads that ledger).
@@ -1346,7 +1341,7 @@ connect these modules in process.
   plus `kazusa-deliveries#console-wearing` and `#console`; wearing nobody,
   `#console-nobody` is its page and no roleplay prompt is loaded. Its tools act
   as them: `send_message` and `list_chats` only in the console chat,
-  `recall`/`remember` on their memory. `start_task`, `delay_task`, `speak`,
+  `recall`/`remember` on their memory. `start_task`, `take_longer`, `speak`,
   `create_group`, `manage_chat`, `manage_friend` and `change_state` are denied
   in `base.json`, and the messaging ones refused in code too.
 - **A person's chat is the console's.** Every other brain, the worn character's
@@ -1398,7 +1393,7 @@ deferred OpenRP PR.
 ### Runtime and code conventions
 
 - **Character Tool Surface (`tools.profile` + `tools.alsoAllow`)**: characters
-  inherit native `minimal` plus `tools.alsoAllow`: `start_task`, `delay_task`,
+  inherit native `minimal` plus `tools.alsoAllow`: `start_task`, `take_longer`,
   `send_message`, `create_group`, `speak`, `list_chats`, `manage_chat`,
   `manage_friend`, `recall`, `remember`, `view_image`, `skills_read`. Memory
   goes through tools, not files; ARONA keeps file access. **Character skills**:
@@ -1462,7 +1457,7 @@ deferred OpenRP PR.
   runs have their own limits (`perception.systemAgent`). For every character,
   near the limits only `send_message`, `speak`, `create_group` and
   `continue_work` still run, so a run can report before it ends, and
-  `start_task` and `delay_task`, so it can always move on. A run's time limit
+  `start_task` and `take_longer`, so it can always move on. A run's time limit
   (`maxThinkingSeconds`) counts only its model calls, summed from OpenClaw's
   `model_call_started`/`model_call_ended` hooks; waiting on a tool (typing, the
   floor, a paused world) spends none of it, so the host's wall-clock turn

@@ -21,12 +21,6 @@ import {
 import { heardAs } from "./conversations.ts";
 import type { MessageCopy, MessageDelivery } from "./messaging.ts";
 
-/** A message someone received, as "unreplied" names it. */
-export type ReceivedMessage = Pick<
-  MessageDelivery,
-  "id" | "sender" | "senderName" | "timestamp"
->;
-
 /** One participant's side of one chat, from the messages they received. */
 export interface Conversation {
   /** Their latest message there (sim time), if they have spoken. */
@@ -37,11 +31,6 @@ export interface Conversation {
   readonly waitingSince: number | null;
   /** Those messages, counted by sender. */
   readonly unansweredBy: Readonly<Record<string, number>>;
-  /**
-   * The newest of those sent at or after `from` that they have read, as their
-   * read receipts say; none without `from`.
-   */
-  readonly lastRead?: ReceivedMessage;
 }
 
 /** A private chat since it was last quiet, as one of the two sees it. */
@@ -905,18 +894,6 @@ function createStore({
      WHERE participant = ? AND chat = ?
      ORDER BY sequence DESC`,
   );
-  // An unread copy has an `unread` row; any other they received is read.
-  const lastRead = db.prepare(
-    `SELECT m.id, m.sender, m.sender_name AS senderName, r.timestamp
-     FROM received r JOIN messages m ON m.n = r.n
-     WHERE r.participant = ? AND r.chat = ? AND r.sequence > ?
-       AND r.timestamp >= ?
-       AND NOT EXISTS (
-         SELECT 1 FROM unread u
-         WHERE u.agent_id = r.participant AND u.chat = r.chat
-           AND u.sequence = r.sequence AND u.n = r.n)
-     ORDER BY r.sequence DESC LIMIT 1`,
-  );
   const chatPage = db.prepare(
     `SELECT ${MESSAGE} FROM ${FROM}
      WHERE m.chat = ? AND m.sequence < ?
@@ -1610,7 +1587,7 @@ function createStore({
       }
       return bursts;
     },
-    conversation(participant, chatId, from) {
+    conversation(participant, chatId) {
       const chat = numberOf(chatId);
       const own =
         chat === undefined
@@ -1625,11 +1602,6 @@ function createStore({
               unanswered: number;
               waitingSince: number | null;
             });
-      const read =
-        from === undefined || chat === undefined
-          ? undefined
-          : (lastRead.get(participant, chat, since, from) as
-              ReceivedMessage | undefined);
       const by =
         chat === undefined
           ? []
@@ -1642,7 +1614,6 @@ function createStore({
         unanswered: tail.unanswered,
         waitingSince: tail.waitingSince,
         unansweredBy: Object.fromEntries(by.map((row) => [row.sender, row.n])),
-        ...(read ? { lastRead: read } : {}),
       };
     },
     page,

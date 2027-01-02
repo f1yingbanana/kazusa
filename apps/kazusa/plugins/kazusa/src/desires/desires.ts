@@ -185,35 +185,11 @@ export function feelingsLine(
     .join("; ");
 }
 
-const ARROW = "→";
-
-/**
- * Every `current→afterwards` value. Asking for the transition makes the model
- * compare against how it feels now. An unchanged one (`fine→fine`) is accepted
- * and means no change: rejecting it only cost the model a retry, live.
- */
-export function transitions(config: DesiresConfig): string[] {
-  const states = config.states.map(({ name }) => name);
-  return states.flatMap((from) => states.map((to) => `${from}${ARROW}${to}`));
-}
-
-/** The afterwards state of a `current→afterwards` value. */
-export function targetOf(transition: string): string {
-  return transition.slice(transition.indexOf(ARROW) + ARROW.length);
-}
-
-/** Whether a `current→afterwards` value names no change. */
-export function isUnchanged(transition: string): boolean {
-  return (
-    transition.slice(0, transition.indexOf(ARROW)) === targetOf(transition)
-  );
-}
-
 /**
  * The task tools' `afterwards` parameter, generated from the catalog. Each
- * value is `current→afterwards` in the catalog's levels, said once in prose
- * rather than as an enum of every pair (16 strings, in both task tools): the
- * extension validates them (`prepare`) and names the valid ones when it can't.
+ * value is the level it leaves that desire at, one of the catalog's, said once
+ * in prose: the extension validates them (`prepare`) and names the valid ones
+ * when it can't.
  */
 export function afterwardsParameter(
   config: DesiresConfig,
@@ -228,12 +204,11 @@ export function afterwardsParameter(
   return {
     type: "object",
     description: `${desires}\nLevels, lowest first: ${levels}.`,
-    propertyNames: { enum: config.catalog.map(({ name }) => name) },
     additionalProperties: { type: "string" },
   };
 }
 
-/** `delay_task`'s copy, pointing at `start_task` instead of repeating it. */
+/** `take_longer`'s copy, pointing at `start_task` instead of repeating it. */
 export function delayAfterwardsParameter(): Record<string, unknown> {
   return { type: "object", additionalProperties: { type: "string" } };
 }

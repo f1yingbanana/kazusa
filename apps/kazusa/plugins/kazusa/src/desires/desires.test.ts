@@ -168,12 +168,8 @@ describe("desire rendering", () => {
   it("names each desire with its description, and the levels, once", () => {
     const parameter = afterwardsParameter(config) as {
       description: string;
-      propertyNames: { enum: string[] };
       additionalProperties: { enum?: string[] };
     };
-    expect(parameter.propertyNames.enum).toEqual(
-      config.catalog.map(({ name }) => name),
-    );
     // The pairs are validated, not listed: 16 strings in both task tools.
     expect(parameter.additionalProperties.enum).toBeUndefined();
     expect(parameter.description).toContain(
@@ -231,7 +227,11 @@ describe("registerDesires", () => {
       }),
     } as unknown as OpenClawPluginApi;
     Object.assign(api, {
-      runtime: { ...api.runtime, config: { current: () => api.config } },
+      runtime: {
+        ...api.runtime,
+        agent: { resolveAgentWorkspaceDir: () => undefined },
+        config: { current: () => api.config },
+      },
     });
     const clock = {
       init: vi.fn(async () => {}),
@@ -280,7 +280,7 @@ describe("registerDesires", () => {
         type: "eating",
         description: "Macarons at the cafe",
         duration: 30,
-        afterwards: { satiety: "fine→full" },
+        afterwards: { satiety: "full" },
       },
       context,
     );
@@ -291,14 +291,14 @@ describe("registerDesires", () => {
     );
   });
 
-  it("lets delay_task restate effects until the new end", async () => {
+  it("lets take_longer restate effects until the new end", async () => {
     const { desireStore, context, setNow } = setup();
     await executeStartTask(
       {
         type: "eating",
         description: "Lunch",
         duration: 30,
-        afterwards: { satiety: "fine→full" },
+        afterwards: { satiety: "full" },
       },
       context,
     );
@@ -306,7 +306,7 @@ describe("registerDesires", () => {
     await executeDelayTask(
       {
         minutesLeft: 50,
-        afterwards: { satiety: "fine→full", social: "fine→full" },
+        afterwards: { satiety: "full", social: "full" },
       },
       context,
     );
@@ -316,21 +316,36 @@ describe("registerDesires", () => {
   });
 
   it("accepts an unchanged desire and leaves it out", async () => {
-    // Live: `fine→fine` was rejected by the schema and characters retried
-    // start_task several times.
     const { desireStore, context } = setup();
     const result = await executeStartTask(
       {
         type: "eating",
         description: "Lunch",
         duration: 30,
-        afterwards: { satiety: "fine→full", social: "fine→fine" },
+        afterwards: { satiety: "full", social: "fine" },
       },
       context,
     );
     expect(result.success).toBe(true);
     const effects = desireStore.values.get("kazusa")?.effects;
     expect(Object.keys(effects?.byDesire ?? {})).toEqual(["satiety"]);
+  });
+
+  it("takes names and levels written in quotes", async () => {
+    // v8: 1,300 refusals, over what only ever meant one thing.
+    const { desireStore, context } = setup();
+    const result = await executeStartTask(
+      {
+        type: "eating",
+        description: "Lunch",
+        duration: 30,
+        afterwards: { '"satiety"': '"full"', social: "full" },
+      },
+      context,
+    );
+    expect(result.success).toBe(true);
+    const effects = desireStore.values.get("kazusa")?.effects;
+    expect(Object.keys(effects?.byDesire ?? {})).toEqual(["satiety", "social"]);
   });
 
   it("requires effects, accepting none as an empty object", async () => {
@@ -364,7 +379,7 @@ describe("registerDesires", () => {
       context,
     );
     expect(result.success).toBe(false);
-    expect(result.message).toMatch(/^Task not started: invalid afterwards/u);
+    expect(result.message).toContain("full");
     expect(await taskStore.lookup("kazusa")).toBeUndefined();
   });
 

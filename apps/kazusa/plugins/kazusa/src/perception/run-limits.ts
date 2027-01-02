@@ -6,9 +6,9 @@ import {
 } from "openclaw/plugin-sdk/agent-harness-runtime";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import type { Clock } from "../clock/clock.ts";
-import { formatClock } from "../context-engine/format.ts";
 import { currentConfig } from "../current-config.ts";
 import { pluginSkillText } from "../skill-text.ts";
+import type { TaskStore } from "../taskman/types.ts";
 import {
   chooseActivity,
   LOOKUP_NAMES,
@@ -36,7 +36,7 @@ const SPEECH_TOOLS: ReadonlySet<string> = new Set([
  */
 const ACTIVITY_TOOLS: ReadonlySet<string> = new Set([
   "start_task",
-  "delay_task",
+  "take_longer",
 ]);
 
 /** Never refused near the end either: keeping what can't wait. */
@@ -297,6 +297,7 @@ function brainRun(
 export function registerBrainRunLimits(
   api: OpenClawPluginApi,
   clock: Pick<Clock, "time">,
+  tasks: Pick<TaskStore, "lookup">,
 ): (runId: string) => void {
   // What a refused call says is the `kazusa-results` skill's.
   const text = pluginSkillText(api);
@@ -363,12 +364,20 @@ export function registerBrainRunLimits(
       if (
         ACTIVITY_TOOLS.has(event.toolName) &&
         ctx.sessionKey === `agent:${ctx.agentId}:brain` &&
-        !chooseActivity(ctx.agentId, ctx.toolCallId ?? event.toolCallId)
+        !chooseActivity(
+          ctx.agentId,
+          ctx.toolCallId ?? event.toolCallId,
+          clock.time(),
+        )
       ) {
-        const now = clock.time();
-        return refuse("second-activity", ctx.agentId, {
-          now: formatClock(now, now),
-        });
+        const { agentId } = ctx;
+        const ago = clock.time() - (turn.activity?.at ?? clock.time());
+        return tasks.lookup(agentId).then((task) =>
+          refuse("second-activity", agentId, {
+            description: task?.description ?? "",
+            minutes: String(Math.max(1, Math.round(ago / 60_000))),
+          }),
+        );
       }
     }
     if (!state) return;

@@ -218,11 +218,6 @@ export interface InboxRow {
   readonly last: Omit<ChatLine, "sessionKey">;
   /** Messages there they have not read. */
   readonly unread: number;
-  /**
-   * Someone spoke after their own latest line, and they read it: the newest
-   * such message. Absent when nothing they read waits on them.
-   */
-  readonly awaiting?: Pick<ChatLine, "sender" | "senderName" | "timestamp">;
 }
 
 /**
@@ -1155,6 +1150,49 @@ export class Messaging {
     );
   }
 
+  /**
+   * The chat a text to people from a talk in person goes to: with them, started
+   * if there is none. `undefined` while they are still in that talk, or were
+   * only talking to themselves: it is said there.
+   */
+  async chatAfterTalk(
+    agentId: string,
+    sessionKey: string,
+    assertInvocationCurrent?: () => void,
+    configuredAgents?: Roster,
+  ): Promise<string | undefined> {
+    PARTICIPANT_ID.parse(agentId);
+    await this.ready();
+    let talk = this.chats.get(conversationId(agentId, sessionKey));
+    while (talk?.mergedInto) talk = this.chats.get(talk.mergedInto);
+    // `joinedAt` keeps who left, and who was in it once it is over. A talk they
+    // only saw going on is nothing of theirs.
+    if (!talk?.joinedAt?.[agentId])
+      throw new Error(this.refusal("chat-unavailable", agentId));
+    if (talk.members.includes(agentId)) return undefined;
+    const people = (
+      talk.members.length ? talk.members : Object.keys(talk.joinedAt ?? {})
+    ).filter((member) => member !== agentId);
+    if (!people.length) return undefined;
+    const everyone = JSON.stringify([agentId, ...people].sort());
+    const group = [...this.chats.values()].find(
+      (chat) =>
+        chat.kind === "group" &&
+        JSON.stringify([...chat.members].sort()) === everyone,
+    );
+    return group
+      ? chatSummary(group, agentId).sessionKey
+      : (
+          await this.createGroup(
+            agentId,
+            people,
+            null,
+            assertInvocationCurrent,
+            configuredAgents,
+          )
+        ).sessionKey;
+  }
+
   private async openChat(
     agentId: string,
     assertInvocationCurrent: (() => void) | undefined,
@@ -1637,19 +1675,11 @@ export class Messaging {
     return this.deps.store.visitorNamed(agentId, name);
   }
 
-  /**
-   * Where someone stands, required for anything said aloud. On the way, only to
-   * themselves (`alone`): said on the trip, where nobody else is.
-   */
-  private async standingPlace(
+  /** Where someone is: a place, or on the way, where only they are. */
+  private async sceneOf(
     who: string,
-    alone = false,
-  ): Promise<{ readonly placeId: string; readonly title: string }> {
-    const place =
-      (await this.deps.placeOf?.(who)) ??
-      (alone ? await this.deps.wayOf?.(who) : undefined);
-    if (!place) throw new Error(this.refusal("aloud-on-the-way", who));
-    return place;
+  ): Promise<{ readonly placeId: string; readonly title: string } | undefined> {
+    return (await this.deps.placeOf?.(who)) ?? (await this.deps.wayOf?.(who));
   }
 
   /**
@@ -1707,21 +1737,23 @@ export class Messaging {
    *   (`unheardBy`).
    * - People talking with nobody: they join you where you end up, or a new
    *   conversation starts.
-   * - Nobody named (`speak` without `to`): your own conversation, or, in none, a
-   *   new one with only you in it, talking to yourself until someone turns to
-   *   you.
+   * - Nobody named, or only yourself: your own conversation, or, in none, a new
+   *   one with only you in it, talking to yourself until someone turns to you.
    */
   private async startHuddle(
     sender: string,
-    others: readonly string[],
+    named: readonly string[],
     assertInvocationCurrent?: () => void,
   ): Promise<ChatConversation> {
-    if (others.includes(sender))
-      throw new Error(this.refusal("aloud-self", sender));
-    const place = await this.standingPlace(sender, others.length === 0);
+    const others = named.filter((other) => other !== sender);
+    // Not anywhere yet, they are by themselves.
+    const place = (await this.sceneOf(sender)) ?? {
+      placeId: `nowhere:${sender}`,
+      title: "",
+    };
     for (const other of others) {
       if ((await this.deps.placeOf?.(other))?.placeId !== place.placeId)
-        throw new Error(this.notHere(sender, other));
+        throw new Error(await this.notHere(sender, other));
     }
     const huddleOf = (who: string) =>
       [...this.chats.values()].find(
@@ -1773,19 +1805,29 @@ export class Messaging {
     return joined;
   }
 
+  /** Whom they might find gone: only words aloud to people named can. */
+  private async goneFor(
+    sender: string,
+    params: SendMessageParams,
+  ): Promise<readonly Departed[]> {
+    if (!params.members?.length || !this.deps.justLeft) return [];
+    return await this.deps.justLeft(sender).catch((error: unknown) => {
+      this.warn(error);
+      return [];
+    });
+  }
+
   /**
-   * Someone named isn't where the speaker stands: if they were just seen going,
-   * the line comes too late; otherwise they aren't here.
+   * Someone named isn't where the speaker is, which may be on the way
+   * somewhere: if they were just seen going, the line comes too late.
    */
-  private notHere(sender: string, other: string): string {
+  private async notHere(sender: string, other: string): Promise<string> {
+    const who = await this.nameOf(other);
     const gone = this.goneNow.get(sender)?.find(({ id }) => id === other);
-    if (!gone) return this.refusal("aloud-not-here", sender, { who: other });
+    if (!gone) return this.refusal("aloud-not-here", sender, { who });
     return gone.toward
-      ? this.refusal("aloud-gone-toward", sender, {
-          who: other,
-          place: gone.toward,
-        })
-      : this.refusal("aloud-gone", sender, { who: other });
+      ? this.refusal("aloud-gone-toward", sender, { who, place: gone.toward })
+      : this.refusal("aloud-gone", sender, { who });
   }
 
   /**
@@ -1800,18 +1842,16 @@ export class Messaging {
     if (last === undefined) return undefined;
     const placeOf = async (who: string) =>
       (await this.deps.placeOf?.(who))?.placeId;
-    const here = await placeOf(sender);
+    const here = await this.sceneOf(sender);
+    if (!here) return undefined;
     const places = await Promise.all(listeners.map(placeOf));
-    // Two people on their way are nowhere, not in one place.
-    const stayed = listeners.filter(
-      (_, at) => here !== undefined && places[at] === here,
-    );
+    const stayed = listeners.filter((_, at) => places[at] === here.placeId);
     if (stayed.length)
       return this.refusal("turned-away", sender, {
         who: await this.namesOf(stayed),
       });
     this.goneNow.set(sender, (await this.deps.justLeft?.(sender)) ?? []);
-    return this.notHere(sender, last);
+    return await this.notHere(sender, last);
   }
 
   /** Members by when they joined, with `joining` joining now. */
@@ -1838,9 +1878,10 @@ export class Messaging {
       kind: "huddle",
       members: [...members].sort(),
       // A trip is named already ("On the way to …").
-      title: place.placeId.startsWith("way:")
-        ? place.title
-        : `Talking at ${place.title}`,
+      title:
+        place.placeId.startsWith("way:") || !place.title
+          ? place.title || null
+          : `Talking at ${place.title}`,
       placeId: place.placeId,
       needsProjection: true,
     };
@@ -1854,11 +1895,15 @@ export class Messaging {
     let chat = addressed;
     while (chat?.mergedInto) chat = this.chats.get(chat.mergedInto);
     if (!chat || chat.members.length === 0)
-      throw new ConversationOver(this.refusal("conversation-over", sender));
+      throw new ConversationOver("This conversation is over.");
     if (!chat.members.includes(sender)) {
       const place = await this.deps.placeOf?.(sender);
       if (place?.placeId !== chat.placeId)
-        throw new Error(this.refusal("aloud-not-there", sender));
+        throw new Error(
+          this.refusal("aloud-not-here", sender, {
+            who: await this.namesOf(chat.members),
+          }),
+        );
     }
     if (chat.members.includes(sender)) return chat;
     await this.leaveOtherHuddles(sender, chat.id);
@@ -1911,7 +1956,7 @@ export class Messaging {
   }
 
   /**
-   * The huddles going on at a place, for sightings and `With you`: as they are
+   * The huddles going on at a place, for sightings and `You see`: as they are
    * once the writes queued ahead are done, or `asTheyStand`, as other reads
    * are, for one that can't wait that long.
    */
@@ -2156,14 +2201,7 @@ export class Messaging {
   ): Promise<SendMessageResult> {
     const params = deliveryParams(sender, input);
     const id = messagingId([sender, params.requestId]);
-    // Only words aloud to people named can find one of them gone.
-    const gone =
-      params.aloud && params.members?.length && this.deps.justLeft
-        ? await this.deps.justLeft(sender).catch((error: unknown) => {
-            this.warn(error);
-            return [];
-          })
-        : [];
+    const gone = params.aloud ? await this.goneFor(sender, params) : [];
     const result = await this.serial.enqueue("messages", async () => {
       await this.init();
       this.assertCurrent();
@@ -2715,10 +2753,12 @@ export class Messaging {
       );
     }
     const params = deliveryParams(sender, bubble);
+    const gone = params.aloud ? await this.goneFor(sender, params) : [];
     const chat = await this.serial.enqueue("messages", async () => {
       await this.init();
       this.assertCurrent();
       assertInvocationCurrent?.();
+      this.goneNow.set(sender, gone);
       const chat = await this.resolveChat(
         sender,
         params,
@@ -2842,18 +2882,12 @@ export class Messaging {
   }
 
   /**
-   * The chats they are in whose latest message came at or after `since`, or
-   * `ownSince` when they sent it, newest first, each with its latest line. In
-   * v6 a hidden unread line was gone for good once Perception let it pass ("7
-   * unread" and no way to read them); `list_chats` opens one. `awaiting` is the
-   * newest message from someone else after their own latest line that they have
-   * read (`markRead`): one never shown to their brain is not read.
+   * The chats they are in whose latest message came at or after `since`, newest
+   * first, each with its latest line. In v6 a hidden unread line was gone for
+   * good once Perception let it pass ("7 unread" and no way to read them);
+   * `list_chats` opens one.
    */
-  async inbox(
-    agentId: string,
-    since: number,
-    ownSince: number,
-  ): Promise<InboxRow[]> {
+  async inbox(agentId: string, since: number): Promise<InboxRow[]> {
     PARTICIPANT_ID.parse(agentId);
     await this.ready();
     const rows: InboxRow[] = [];
@@ -2861,8 +2895,7 @@ export class Messaging {
       if (!chat.members.includes(agentId)) continue;
       const latest = this.deps.store.latest(chat.id, agentId)?.value;
       if (!latest) continue;
-      const own = latest.sender === agentId;
-      if (latest.timestamp < (own ? ownSince : since)) continue;
+      if (latest.timestamp < since) continue;
       const read = (delivery: MessageDelivery): boolean =>
         delivery.sender === agentId ||
         delivery.copies.some(
@@ -2871,11 +2904,6 @@ export class Messaging {
       const unread = this.deps.store
         .unreadFrom(agentId, chat.id)
         .filter((delivery) => !read(delivery)).length;
-      const waiting = this.deps.store.conversation(
-        agentId,
-        chat.id,
-        since,
-      ).lastRead;
       rows.push({
         sessionKey: chatSummary(chat, agentId).sessionKey,
         kind: chat.kind,
@@ -2889,15 +2917,6 @@ export class Messaging {
           text: heardAs(latest.params),
         },
         unread,
-        ...(waiting
-          ? {
-              awaiting: {
-                sender: waiting.sender,
-                senderName: waiting.senderName,
-                timestamp: waiting.timestamp,
-              },
-            }
-          : {}),
       });
     }
     return rows.sort((a, b) => b.last.timestamp - a.last.timestamp);

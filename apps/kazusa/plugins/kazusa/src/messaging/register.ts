@@ -155,19 +155,22 @@ function sharedMessagingState(): MessagingState {
 }
 
 /**
- * What a character reads back from `send_message`: whether it went out and,
- * when cut off, how many bubbles were said and what was heard of the one cut
- * short. Its words are in its own call already; repeating them costs tokens.
+ * What a character reads back from `send_message` or `speak`: that it went out
+ * or, when cut off, after how many lines and at which words. What they said is
+ * in their own call already; repeating it costs tokens.
  */
-export function speechReply(result: SpeechResult): Record<string, unknown> {
-  if (result.status !== "interrupted") return { status: result.status };
+export function speechReply(
+  result: SpeechResult,
+  medium: "said" | "sent",
+  text: (section: string, values: Readonly<Record<string, string>>) => string,
+): string {
+  if (result.status !== "interrupted") return text(`speech-${medium}`, {});
   const said = result.said.length - (result.heard === undefined ? 0 : 1);
-  return {
-    status: result.status,
-    said,
-    of: said + result.unsaid.length,
-    ...(result.heard === undefined ? {} : { heard: result.heard }),
-  };
+  return text(result.heard === undefined ? "speech-cut" : "speech-cut-at", {
+    said: String(said),
+    of: String(said + result.unsaid.length),
+    heard: result.heard ?? "",
+  });
 }
 
 /** A chat `create_group` opened, as its starter reads it. */
@@ -212,7 +215,6 @@ export function registerMessaging(
   deps: {
     readonly clock: Pick<Clock, "init" | "time" | "now">;
     readonly perception: Pick<Perception, "receive"> &
-      Partial<Pick<Perception, "holdBack">> &
       Partial<
         Pick<
           Perception,
@@ -278,7 +280,8 @@ export function registerMessaging(
     opened: OpenedChat | undefined,
     agentId: string,
   ): string => {
-    if (!opened) return text("kazusa-results#chat-read-none", {}, { agentId });
+    if (!opened)
+      return text("kazusa-results#chat-unavailable", {}, { agentId });
     const chat = chatAddress(opened.sessionKey);
     if (opened.kind === "huddle")
       return text("kazusa-results#chat-read-aloud", { chat }, { agentId });
@@ -661,11 +664,17 @@ export function registerMessaging(
           return all;
         };
         /** What a call to `send_message` or `speak` returns. */
-        const replied = (details: SpeechResult) => ({
+        const replied = (
+          details: SpeechResult,
+          medium: "said" | "sent",
+          agentId: string,
+        ) => ({
           content: [
             {
               type: "text" as const,
-              text: JSON.stringify(speechReply(details)),
+              text: speechReply(details, medium, (section, values) =>
+                text(`kazusa-results#${section}`, values, { agentId }),
+              ),
             },
             // What stopped them, read as any delivery is.
             ...(details.meanwhile === undefined
@@ -682,6 +691,63 @@ export function registerMessaging(
           ],
           details,
         });
+        /** Says something where they are, as `speak` does. */
+        const sayAloud = async (
+          agentId: string,
+          said: string,
+          to: string[] | undefined,
+          signal: AbortSignal | undefined,
+        ) => {
+          const { agents, config } = caller(context);
+          const senderName = await characterName(api, config, agentId);
+          // What each line means, then its face as everyone sees it, only
+          // as it changes. Any mood of theirs is taken, offered or not.
+          const moods = knownMoods(portraitsOf(agentId));
+          const [here] = await messaging.huddles(agentId);
+          const bubbles = sayFaces(
+            tidyBubbles(linesOf(said, agentId), true).map((line) =>
+              written(line, moods, true),
+            ),
+            here ? messaging.shownFace(agentId, here) : undefined,
+          );
+          // Stickers are a phone thing: one written here isn't shown.
+          const messages = bubbles.filter(
+            (bubble): bubble is Exclude<typeof bubble, { sticker: string }> =>
+              !("sticker" in bubble),
+          );
+          if (!messages.length)
+            throw new Error(
+              text(
+                // Only a face, or nothing, left: nothing said (Gemma 4
+                // sends a lone broken `[face=` tag).
+                bubbles.length
+                  ? "kazusa-results#speak-sticker"
+                  : "kazusa-results#speak-empty",
+                {},
+                { agentId },
+              ),
+            );
+          // To whoever they turn to; else the conversation they are in
+          // here, or, in none, to themselves (`startHuddle`).
+          return replied(
+            await messaging.speak(
+              agentId,
+              senderName,
+              {
+                aloud: true,
+                ...(to?.length ? { members: to } : {}),
+                messages,
+                requestId: generateSecureUuid(),
+              },
+              context.assertInvocationCurrent,
+              agents,
+              false,
+              signal,
+            ),
+            "said",
+            agentId,
+          );
+        };
         return [
           {
             ...worded(
@@ -725,25 +791,18 @@ export function registerMessaging(
                   deps.clock,
                   signal ? AbortSignal.any([release, signal]) : release,
                 );
-              // Texting only: what is said in person is `speak`'s.
-              if (/(?:^|:)chat:huddle:/.test(params.sessionKey))
-                throw new Error(
-                  text("kazusa-results#text-only", {}, { agentId }),
-                );
-              const [there] = console
-                ? []
-                : await messaging.chatFacts(agentId, [params.sessionKey]);
-              if (
-                there &&
-                (await deps.perception.holdBack?.(
-                  agentId,
-                  params.sessionKey,
-                  there.lastSpokeAt,
-                ))
-              )
-                throw new Error(
-                  text("kazusa-results#left-chat", {}, { agentId }),
-                );
+              // To a talk in person: said there while they're in it, else a text
+              // to the people from it.
+              const sessionKey = /(?:^|:)chat:huddle:/.test(params.sessionKey)
+                ? await messaging.chatAfterTalk(
+                    agentId,
+                    params.sessionKey,
+                    context.assertInvocationCurrent,
+                    agents,
+                  )
+                : params.sessionKey;
+              if (sessionKey === undefined)
+                return await sayAloud(agentId, params.text, undefined, signal);
               const senderName = await characterName(api, config, agentId);
               // A sticker is sent as its description, frozen now. Any of theirs
               // is taken: the tool lists those of what they are wearing, and
@@ -770,7 +829,7 @@ export function registerMessaging(
                   // Nothing said, not offered this turn, or to someone else:
                   // a text.
                   const said = spokenWords(bubble.text);
-                  return said && deps.voice?.use(agentId, params.sessionKey)
+                  return said && deps.voice?.use(agentId, sessionKey)
                     ? { ...bubble, text: said }
                     : bubble.text;
                 });
@@ -782,12 +841,14 @@ export function registerMessaging(
                 await messaging.speak(
                   agentId,
                   senderName,
-                  { sessionKey: params.sessionKey, messages, requestId },
+                  { sessionKey, messages, requestId },
                   context.assertInvocationCurrent,
                   agents,
                   console,
                   signal,
                 ),
+                "sent",
+                agentId,
               );
             },
           },
@@ -800,7 +861,7 @@ export function registerMessaging(
             // Talking where they are is most turns' action, as texting is.
             catalogMode: "direct-only",
             async execute(_toolCallId, input: unknown, signal?: AbortSignal) {
-              const { agentId, agents, config, console } = caller(context);
+              const { agentId, console } = caller(context);
               if (console)
                 throw new Error(
                   text("kazusa-results#console-elsewhere", {}, { agentId }),
@@ -810,54 +871,7 @@ export function registerMessaging(
                 signal ? AbortSignal.any([release, signal]) : release,
               );
               const { text: said, to } = parseArguments(speakSchema, input);
-              const senderName = await characterName(api, config, agentId);
-              // What each line means, then its face as everyone sees it, only
-              // as it changes. Any mood of theirs is taken, offered or not.
-              const moods = knownMoods(portraitsOf(agentId));
-              const [here] = await messaging.huddles(agentId);
-              const bubbles = sayFaces(
-                tidyBubbles(linesOf(said, agentId), true).map((line) =>
-                  written(line, moods, true),
-                ),
-                here ? messaging.shownFace(agentId, here) : undefined,
-              );
-              // Stickers are a phone thing: one written here isn't shown.
-              const messages = bubbles.filter(
-                (
-                  bubble,
-                ): bubble is Exclude<typeof bubble, { sticker: string }> =>
-                  !("sticker" in bubble),
-              );
-              if (!messages.length)
-                throw new Error(
-                  text(
-                    // Only a face, or nothing, left: nothing said (Gemma 4
-                    // sends a lone broken `[face=` tag).
-                    bubbles.length
-                      ? "kazusa-results#speak-sticker"
-                      : "kazusa-results#speak-empty",
-                    {},
-                    { agentId },
-                  ),
-                );
-              // To whoever they turn to; else the conversation they are in
-              // here, or, in none, to themselves (`startHuddle`).
-              return replied(
-                await messaging.speak(
-                  agentId,
-                  senderName,
-                  {
-                    aloud: true,
-                    ...(to?.length ? { members: to } : {}),
-                    messages,
-                    requestId: generateSecureUuid(),
-                  },
-                  context.assertInvocationCurrent,
-                  agents,
-                  console,
-                  signal,
-                ),
-              );
+              return await sayAloud(agentId, said, to, signal);
             },
           },
           {

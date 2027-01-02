@@ -720,7 +720,7 @@
       "clock_set_speed",
       "clock_advance",
       "start_task",
-      "delay_task",
+      "take_longer",
       "send_message",
       "create_group",
       "speak",

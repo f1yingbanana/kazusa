@@ -42,9 +42,9 @@ def activities(world, cid):
     out = []
     for (ej,) in db.execute(
             "SELECT event_json FROM trajectory_runtime_events WHERE event_json LIKE '%\"tool.result\"%' "
-            "AND (event_json LIKE '%start_task%' OR event_json LIKE '%delay_task%') ORDER BY created_at"):
+            "AND (event_json LIKE '%start_task%' OR event_json LIKE '%take_longer%' OR event_json LIKE '%delay_task%') ORDER BY created_at"):
         d = json.loads(ej).get("data") or {}
-        if d.get("name") not in ("start_task", "delay_task"):
+        if d.get("name") not in ("start_task", "take_longer", "delay_task"):
             continue
         r = d.get("result") or {}
         task = (r.get("details") or {}).get("task") or {}

@@ -115,11 +115,11 @@ const assistantBase = {
   },
 } as const;
 
-const CLOCK = `[${formatSimTime(NOW)}] Current simulation time\n\n`;
+const CLOCK = `[${formatSimTime(NOW)}] Right now\n\n`;
 
 const withoutSituation = (messages: readonly unknown[]): unknown[] =>
   messages.filter(
-    (message) => !JSON.stringify(message).includes("] Current simulation time"),
+    (message) => !JSON.stringify(message).includes("] Right now"),
   );
 
 /** One line of a chat as Messaging gives it back. */
@@ -236,9 +236,9 @@ describe("Context assembly", () => {
         line("Here", "alice"),
       ],
     });
-    expect(contentOf(result.messages, "The conversation so far")).toBe(
+    expect(contentOf(result.messages, "Recent conversations")).toBe(
       [
-        "The conversation so far",
+        "Recent conversations",
         "",
         "### chat:direct:bob",
         "# Thu 2026-10-22",
@@ -267,7 +267,7 @@ describe("Context assembly", () => {
         line("I am.", "carol", NOW - 1_000, club),
       ],
     });
-    const tail = contentOf(result.messages, "The conversation so far");
+    const tail = contentOf(result.messages, "Recent conversations");
     expect(tail.indexOf("### chat:direct:bob")).toBeLessThan(
       tail.indexOf("### chat:group:club"),
     );
@@ -283,17 +283,15 @@ describe("Context assembly", () => {
       ),
     );
     const tailTokens = (result: { messages: readonly unknown[] }) =>
-      estimateTokens(
-        user(contentOf(result.messages, "The conversation so far")),
-      );
+      estimateTokens(user(contentOf(result.messages, "Recent conversations")));
     // Its own room, whatever the card.
     const plain = await assemble({ tail: lines });
     expect(tailTokens(plain)).toBeLessThanOrEqual(DIALOGUE.tailTokens + 20);
     expect(tailTokens(plain)).toBeGreaterThan(DIALOGUE.tailTokens - 100);
-    expect(contentOf(plain.messages, "The conversation")).toContain(
+    expect(contentOf(plain.messages, "Recent conversations")).toContain(
       "line 399 ",
     );
-    expect(contentOf(plain.messages, "The conversation")).not.toContain(
+    expect(contentOf(plain.messages, "Recent conversations")).not.toContain(
       "line 0 ",
     );
     const card = `# Alice\n${"Alice is kind. ".repeat(400)}`;
@@ -305,7 +303,7 @@ describe("Context assembly", () => {
     expect(tailTokens(prompted)).toBeLessThan(tailTokens(plain));
     // Contiguous: from some line to the newest, none skipped.
     const shown = [
-      ...contentOf(prompted.messages, "The conversation").matchAll(
+      ...contentOf(prompted.messages, "Recent conversations").matchAll(
         /line (\d+) /g,
       ),
     ].map((match) => Number(match[1]));
@@ -321,7 +319,7 @@ describe("Context assembly", () => {
       prompt: "An essay. ".repeat(10_000),
     });
     expect(JSON.stringify(result.messages)).not.toContain(
-      "The conversation so far",
+      "Recent conversations",
     );
   });
 
@@ -349,11 +347,11 @@ describe("Context assembly", () => {
           sessionKey: "agent:alice:chat:direct:carol",
           others: ["carol"],
           last: { ...asked, text: asked.text },
-          awaiting: { sender: "carol", senderName: "CAROL", timestamp: NOW },
+          unread: 1,
         }),
       ],
     });
-    const inbox = contentOf(result.messages, "Your other chats");
+    const inbox = contentOf(result.messages, "Unread messages");
     expect(inbox).not.toContain("chat:direct:bob");
     expect(inbox).toContain("chat:direct:carol");
     // Lines still unread there keep the row: the excerpt doesn't say so.
@@ -367,12 +365,12 @@ describe("Context assembly", () => {
         }),
       ],
     });
-    expect(contentOf(unread.messages, "Your other chats")).toContain(
+    expect(contentOf(unread.messages, "Unread messages")).toContain(
       "chat:direct:bob",
     );
   });
 
-  it("glances at the other chats: newest first, a preview of each, the tail's chats left out", async () => {
+  it("lists unread messages like notifications: newest first, a preview of each; a chat they read is gone, answered or not", async () => {
     const result = await assemble({
       tailChats: ["agent:alice:chat:direct:bob"],
       inbox: [
@@ -389,6 +387,7 @@ describe("Context assembly", () => {
             timestamp: NOW - 60_000,
             text: `Practice moved to Friday ${"and so on ".repeat(60)}`,
           },
+          unread: 1,
         }),
         row({
           sessionKey: "agent:alice:chat:direct:carol",
@@ -412,22 +411,16 @@ describe("Context assembly", () => {
             timestamp: NOW - 180_000,
             text: "Come by later?",
           },
-          awaiting: {
-            sender: "user:sensei",
-            senderName: "Sensei",
-            timestamp: NOW - 180_000,
-          },
         }),
       ],
     });
-    const inbox = contentOf(result.messages, "Your other chats").split("\n");
-    expect(inbox[0]).toBe("Your other chats");
+    const inbox = contentOf(result.messages, "Unread messages").split("\n");
+    expect(inbox[0]).toBe("Unread messages");
     expect(inbox.slice(2)).toEqual([
       expect.stringMatching(
-        /^- chat:group:club "Music Club" \(bob, `guest:discord-21iy4g9bqg`\): you, just now: Practice moved to Friday (and so on )+.*…$/,
+        /^- chat:group:club "Music Club" \(bob, `guest:discord-21iy4g9bqg`\): you, just now: Practice moved to Friday (and so on )+.*… \(1 unread\)$/,
       ),
       "- chat:direct:carol (carol): carol, 2 min ago: Are you coming? (3 unread)",
-      "- chat:direct:user:sensei (user:sensei): user:sensei, 3 min ago: Come by later? (unreplied)",
     ]);
     expect(
       estimateTokens(user(inbox[2].split(": ").slice(3).join(": "))),
@@ -439,13 +432,14 @@ describe("Context assembly", () => {
     const result = await assemble({
       inbox: Array.from({ length: 12 }, (_, index) =>
         row({
+          unread: 1,
           sessionKey: `agent:alice:chat:direct:p${index}`,
           others: [`p${index}`],
         }),
       ),
     });
     expect(
-      contentOf(result.messages, "Your other chats")
+      contentOf(result.messages, "Unread messages")
         .split("\n")
         .filter((text) => text.startsWith("- ")),
     ).toHaveLength(DIALOGUE.inboxRows);
@@ -461,7 +455,11 @@ describe("Context assembly", () => {
       authoredMemory: "My plans.",
       activities: { "agent:alice:tasks": [event("A record.", NOW - 60_000)] },
       inbox: [
-        row({ sessionKey: "agent:alice:chat:direct:carol", others: ["carol"] }),
+        row({
+          sessionKey: "agent:alice:chat:direct:carol",
+          others: ["carol"],
+          unread: 1,
+        }),
       ],
       tail: [line("Hello", "bob", NOW - 1_000)],
       onYourMind: "Bob `bob` (friend): Reliable.",
@@ -473,9 +471,9 @@ describe("Context assembly", () => {
         [
           ["memories", "Your lasting memories"],
           ["activities", "What you did lately"],
-          ["inbox", "Your other chats"],
-          ["tail", "The conversation so far"],
-          ["situation", "Current simulation time"],
+          ["inbox", "Unread messages"],
+          ["tail", "Recent conversations"],
+          ["situation", "Right now"],
           ["mind", "### On your mind"],
           ["voice", "think and act as Alice"],
         ].find(([, marker]) => text.includes(marker))?.[0] ?? text
@@ -516,7 +514,7 @@ describe("Context assembly", () => {
       characterPage: "# Alice",
       voice: { name: "Alice", who: "Alice is calm and dry." },
     };
-    const reminder = "only through tool calls";
+    const reminder = "only through your tools";
     const recall = "`recall` it before you";
     const plain = await assemble(page);
     const [acts, recalls] = contentOf(plain.messages, "think and act as Alice")
@@ -747,14 +745,14 @@ describe("Context assembly", () => {
       const records = renderLedgerRecords({
         sessionsContext: {
           "agent:alice:tasks": [
-            row('Started reading.\n- Now: "Chapter one"', NOW - 9 * 3_600_000),
+            row('Started reading.\n- Then: "Chapter one"', NOW - 9 * 3_600_000),
             row(
-              'Finished reading. Started eating.\n- Now: "Lunch"',
+              'Finished reading. Started eating.\n- Then: "Lunch"',
               NOW - 7 * 3_600_000,
             ),
             row("Bob comes in.", NOW - 6 * 3_600_000),
             row(
-              'Finished eating. Started working.\n- Now: "Letters"',
+              'Finished eating. Started working.\n- Then: "Letters"',
               NOW - 3_600_000,
             ),
           ],
@@ -770,14 +768,14 @@ describe("Context assembly", () => {
       expect(records.text).not.toContain("Chapter one");
       expect(records.text).not.toContain('"Lunch"');
       expect(records.text).toContain("Bob comes in.");
-      expect(records.text).toContain('- Now: "Letters"');
+      expect(records.text).toContain('- Then: "Letters"');
       // The activity they are in shows whole, however long ago it began.
       const long = renderLedgerRecords({
         sessionsContext: {
           "agent:alice:tasks": [
-            row('Started reading.\n- Now: "Chapter one"', NOW - 9 * 3_600_000),
+            row('Started reading.\n- Then: "Chapter one"', NOW - 9 * 3_600_000),
             row(
-              'Finished reading. Started sleeping.\n- Now: "Bed"',
+              'Finished reading. Started sleeping.\n- Then: "Bed"',
               NOW - 7 * 3_600_000,
             ),
           ],
@@ -790,7 +788,7 @@ describe("Context assembly", () => {
         wordsFrom: NOW - 2 * 3_600_000,
       });
       expect(long.text).not.toContain("Chapter one");
-      expect(long.text).toContain('- Now: "Bed"');
+      expect(long.text).toContain('- Then: "Bed"');
     });
 
     it("shows everything since the cutoff when it fits, whatever was kept", () => {
@@ -852,7 +850,7 @@ describe("Context assembly", () => {
   it("makes tasklessness explicit and supplies simulation time", async () => {
     const result = await assemble();
     expect(result.messages).toEqual([
-      user(`${CLOCK}### Current activity\nNo activity has been chosen yet.`),
+      user(`${CLOCK}### What you're doing\nNothing in particular.`),
     ]);
     // The clock stays out of the system prompt so its prefix can be cached.
     expect(result.systemPromptAddition).not.toContain(formatSimTime(NOW));
@@ -864,10 +862,10 @@ describe("Context assembly", () => {
     expect(result.messages).toEqual([
       user(
         [
-          `[${formatSimTime(NOW)}] Current simulation time`,
+          `[${formatSimTime(NOW)}] Right now`,
           "",
-          "### Current activity",
-          "No activity has been chosen yet.",
+          "### What you're doing",
+          "Nothing in particular.",
           "",
           "### How you feel",
           "energy: fine · satiety: low",
@@ -889,8 +887,8 @@ describe("Context assembly", () => {
       activeTask: task,
       company: "bob (in person), carol (by text)",
     });
-    expect(contentOf(result.messages, "Current activity")).toContain(
-      `until about ${formatClock(NOW + 30 * 60_000, NOW)}\nTalked with since then: bob (in person), carol (by text).`,
+    expect(contentOf(result.messages, "What you're doing")).toContain(
+      `until about ${formatClock(NOW + 30 * 60_000, NOW)}.\nYou've been talking with bob (in person), carol (by text).`,
     );
     const noted = await assemble({
       activeTask: task,
@@ -901,11 +899,11 @@ describe("Context assembly", () => {
       ],
     });
     // A time only where a quarter of an hour has passed.
-    expect(contentOf(noted.messages, "Current activity")).toContain(
+    expect(contentOf(noted.messages, "What you're doing")).toContain(
       `What you noted:\n\n- ${formatClock(NOW - 29 * 60_000, NOW)} Bob brought the mail crate.\n- Sorted it by school.\n- ${formatClock(NOW - 5 * 60_000, NOW)} Lost the soda bet to Bob.`,
     );
     const alone = await assemble({ activeTask: task });
-    expect(contentOf(alone.messages, "Current activity")).not.toMatch(
+    expect(contentOf(alone.messages, "What you're doing")).not.toMatch(
       /Talked with|What you noted/,
     );
   });
@@ -918,10 +916,10 @@ describe("Context assembly", () => {
     expect(result.messages).toEqual([
       user(
         [
-          `[${formatSimTime(NOW)}] Current simulation time`,
+          `[${formatSimTime(NOW)}] Right now`,
           "",
-          "### Current activity",
-          "No activity has been chosen yet.",
+          "### What you're doing",
+          "Nothing in particular.",
           "",
           "### Where you are",
           "Club Room `club` (School). Smells of vanilla.",
@@ -982,7 +980,11 @@ describe("Context assembly", () => {
     const scene = {
       onYourMind: "Bob `bob` (friend): Reliable.",
       inbox: [
-        row({ sessionKey: "agent:alice:chat:direct:carol", others: ["carol"] }),
+        row({
+          sessionKey: "agent:alice:chat:direct:carol",
+          others: ["carol"],
+          unread: 1,
+        }),
       ],
       tail: [line("Hello", "bob", NOW - 1_000)],
     };
@@ -992,7 +994,7 @@ describe("Context assembly", () => {
     expect(fitted.estimatedTokens).toBeLessThanOrEqual(tight);
     expect(fitted.sections.inbox).toBe(0);
     expect(JSON.stringify(fitted.messages)).toContain("On your mind");
-    expect(JSON.stringify(fitted.messages)).not.toContain("Your other chats");
+    expect(JSON.stringify(fitted.messages)).not.toContain("Unread messages");
     await expect(
       assemble({ ...scene, tokenBudget: tight - 1 }),
     ).rejects.toThrow("cannot fit current activity");
@@ -1074,9 +1076,7 @@ describe("Context assembly", () => {
     const now = user("the delivery now");
     const { messages } = await assemble({ messages: [now, call, result] });
     expect(messages.at(-1)).toEqual(result);
-    expect(JSON.stringify(messages.at(-4))).toContain(
-      "Current simulation time",
-    );
+    expect(JSON.stringify(messages.at(-4))).toContain("Right now");
   });
 
   it("shows the console's own run when it is taken up again, not earlier ones", async () => {
@@ -1142,10 +1142,10 @@ describe("Context assembly", () => {
   });
 
   it.each([
-    [null, "No activity has been chosen yet."],
-    [NOW + 60_000, "Status: under way"],
-    [NOW, "Status: time to decide what's next"],
-    [NOW - 60_000, "Status: time to decide what's next"],
+    [null, "Nothing in particular."],
+    [NOW + 60_000, "until about"],
+    [NOW, "Time's up."],
+    [NOW - 60_000, "Time's up."],
   ])(
     "shows the activity's state at deadline %s, and nothing private",
     async (endAt, status) => {
@@ -1177,7 +1177,7 @@ describe("Context assembly", () => {
     });
     expect(result.messages.at(-1)).toEqual(
       user(
-        "### On your mind\n\nBob `bob` (friend): Reliable.\n\nThat's what comes to mind. Use `recall` tool to remember something specific.\n\n### People you know\n\nBob `bob` (friend)",
+        "### On your mind\n\nBob `bob` (friend): Reliable.\n\nThat's what comes to mind. To remember something else, use `recall`.\n\n### People you know\n\nBob `bob` (friend)",
       ),
     );
     expect(JSON.stringify((await assemble({})).messages)).not.toContain(
@@ -1203,13 +1203,13 @@ describe("Context assembly", () => {
       episodes: [{ lines: [older, promised] }, { lines: [earlier] }],
       tail: [elsewhere, newer],
     });
-    const tail = contentOf(result.messages, "The conversation so far");
+    const tail = contentOf(result.messages, "Recent conversations");
     expect(tail).toContain("Still on for Saturday?");
     expect(tail).toContain("Club meets at four.");
     expect(tail).not.toContain("Bring the kite Saturday?");
     const mind = contentOf(result.messages, "On your mind");
     expect(mind).toMatch(
-      /^### On your mind\n\nBob `bob` \(friend\): Reliable\.\n\nWhat you remembered from your chats:\n\n### chat:direct:bob\n/,
+      /^### On your mind\n\nBob `bob` \(friend\): Reliable\.\n\nWhat you remember from your chats:\n\n### chat:direct:bob\n/,
     );
     // Best first, but told in the order they happened.
     expect(mind.indexOf("[bob 10:00] Kites are on sale.")).toBeGreaterThan(0);

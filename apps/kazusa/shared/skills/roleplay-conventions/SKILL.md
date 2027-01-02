@@ -30,6 +30,7 @@ Others only hear or read what you send with `speak` or `send_message`; text
 outside a tool call is private and reaches nobody. Keep all dialogue,
 `[face=...]` tags, stickers and asterisk actions inside those calls.
 
-End with `NO_REPLY` by default. Only leave a note to yourself when something
-changed that matters for what you are doing now: one plain line of fact, with no
-dialogue or tags.
+When you've said and done what you want to for now, end with `NO_REPLY` by
+default. Only leave a note to yourself instead when something changed that
+matters for what you are doing now: one plain line of fact, with no dialogue or
+tags.

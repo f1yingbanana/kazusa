@@ -997,14 +997,14 @@ export function registerMemory(
         nameOf,
         focus: { now: request.now },
         whole: stories.whole,
-        // How much more of each they know, and that `recall` brings it back.
-        more: (entity, words) =>
+        // That they know more of each, and that `recall` brings it back.
+        more: (entity) =>
           text.maybe(
             // A story's sentence reads as all of it, so it says it isn't.
             entity.personal?.kind === "story"
               ? "kazusa-deliveries#mind-story-more"
               : "kazusa-deliveries#mind-entry-more",
-            { words, name: entityName(entity) },
+            { name: entityName(entity) },
             { agentId: request.agentId },
           ),
       });
@@ -1260,10 +1260,10 @@ export function registerMemory(
             entity,
             nameOf,
             query,
-            (words) =>
+            () =>
               text.maybe(
                 "kazusa-deliveries#mind-entry-more",
-                { words, name: entityName(entity) },
+                { name: entityName(entity) },
                 { agentId },
               ),
             entity === sought,

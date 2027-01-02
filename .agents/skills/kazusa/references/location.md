@@ -86,28 +86,29 @@ deferred (§5).
   place from Where you are (id or name), or your own words for a spot where you
   are. Somewhere else, you walk over first. With `traveling`, the trip is the
   activity…".
-- **Ledger rows and tool results** gain one sentence: "At Sweets Club Room.",
-  "Traveling from … to … (usually 13 min on foot, 7 by bike); arriving …", "You
-  walk over from … first …; you'll check in when you get there.", "You can't get
-  into Kazusa's Room; you end up outside, in Trinity Dormitory."
-- **Where you are** (after Current activity, about 100 tokens):
-  - the place, its areas and its `summary`; on a first visit, "New to you; you
-    take it all in: <description>";
-  - **Around you**: visible places with usual times;
+- **Tool results** say the trip first: "You're only just leaving Trinity Square
+  for Cafe Mille-Feuille: 10 min on foot, 6 by bike." An activity over there is
+  said as what comes after ("Once you get there: …"), and while they are on the
+  way, how many minutes are left, never a time of arrival. Told "you've started
+  eating" or "you get there 10:11", people sat down at the table at once.
+- **Where you are** (after What you're doing, about 100 tokens):
+  - the place, its areas and its `summary`; on a first visit, "It's your first
+    time here. <description>";
+  - **Nearby**: visible places with usual times;
   - **Places you know**: home, then places named in this turn's input or
     `MEMORY.md`, then the places they have cards for that they go to most
-    (memory's familiarity), capped by `location.listLimit`, never what Around
-    you or On your mind already shows;
-  - **With you**: people they have noticed here and their own huddle's members,
+    (memory's familiarity), capped by `location.listLimit`, never what Nearby or
+    On your mind already shows;
+  - **You see**: people they have noticed here and their own huddle's members,
     with the kind of activity and huddle address, and in their own huddle what
     exactly it is;
-  - or, on the way: "On your way from … to …; near … now. Arriving …".
+  - or, on the way: "You're on your way from … to …, … min away; near … now."
 - **Sightings** arrive as interruptions under "Seen around you": "You see Airi
   `airi-kurimura` and Natsu `natsu-yutori`, talking (chat:huddle:…) here.",
   "Kazusa `kazusa-kyouyama` comes in.", "On your way through Rose Courtyard, you
   notice …", "Kazusa `kazusa-kyouyama` leaves, heading toward School."
 - **Arrivals** are said instead of the check-in: "You've arrived at …, with
-  about 45 min planned here." The activity itself shows under Current activity,
+  about 45 min planned here." The activity itself shows under What you're doing,
   so it isn't repeated, and nothing was meant to be wrapped up.
 - **Skills.** `kazusa-tools` describes the `where` field; the result of
   `start_task` says how long the way takes and when they arrive. The tools
@@ -155,15 +156,15 @@ in the world's own repository.
   a spot in their current place (kept as `spot`).
 - **Commit** (Taskman extension `prepare` → `commit(task)`): a travel category
   (`location.travelCategories`) is a trip scaled to the task's duration; any
-  other activity elsewhere walks over at the usual pace and asks for a check-in
-  at arrival (`checkInAt`), which ends the lease then, so **every arrival is a
-  lease's end and needs only that lease's one wake**. An activity too short for
-  the usual walk there is refused, naming the walk, before anything is judged:
-  the character chose the duration, so they hear it doesn't fit. Starting
-  something mid-trip stops at the near place; `delay_task` moves a trip's
-  arrival. Whether they get in is the character's to play out on arrival; a
-  place's rules for that (hours, locks) go in its `summary`, the part a known
-  place shows.
+  other activity elsewhere walks over at the usual pace, and the walk counts
+  against its minutes. An activity too short for the usual walk there is
+  refused, naming the walk, before anything is judged: the character chose the
+  duration, so they hear it doesn't fit. `where` left empty, or out, is where
+  they are. The schema still requires it, since an optional field is never
+  filled; `prepareArguments` fills the gap. Starting something mid-trip stops at
+  the near place; `take_longer` moves a trip's arrival. Whether they get in is
+  the character's to play out on arrival; a place's rules for that (hours,
+  locks) go in its `summary`, the part a known place shows.
 - **Arrival**: the wake at the lease's end calls `onDeadline` → `settle`, which
   settles the record, raises arrival sightings, and returns the arrival line for
   the check-in.
@@ -358,6 +359,6 @@ then `stopped` with rubric reasons), the doorstep placement after a refusal, and
 the `location.entry` ledger row.
 
 **Kept on purpose**: trip legs (needed for "near" and crossings), the `noticed`
-set (needed for With you and departures), unjudged departures (you were already
-aware of them), `Around you` and `Places you know` as two lists (seeing vs.
+set (needed for You see and departures), unjudged departures (you were already
+aware of them), `Nearby` and `Places you know` as two lists (seeing vs.
 remembering), and spots as plain text until recording exists.

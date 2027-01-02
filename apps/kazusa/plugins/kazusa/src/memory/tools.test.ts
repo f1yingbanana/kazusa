@@ -278,12 +278,12 @@ describe("recall", () => {
       query: "what did I promise Hope about the night ledger?",
     });
     expect(text).toContain("You remember: My night ledger");
-    expect(text.indexOf("What was said, from your chats:")).toBeLessThan(
+    expect(text.indexOf("What you remember from your chats:")).toBeLessThan(
       text.indexOf("You remember: My night ledger"),
     );
     expect(text).toContain(
       [
-        "What was said, from your chats:",
+        "What you remember from your chats:",
         "### chat:group:dock",
         "# Fri 2026-11-20",
         "[hope-marrow 09:00] Who keeps the night ledger now?",
@@ -613,7 +613,7 @@ describe("remember", () => {
       note: "Up again.",
       new: true,
     });
-    expect(first).toContain("Nothing kept under Oil Prices! yet.");
+    expect(first).toContain("you have no notes on Oil Prices!");
     expect(first).toMatch(/\(`[a-z_-]+`\)/);
     expect(existsSync(file)).toBe(false);
     await call("remember", "mara-vell", {

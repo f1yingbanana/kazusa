@@ -55,8 +55,8 @@ Live world, 2026-11-05 (sim time 2026-11-02 15:39, paused at lunch):
 | 1   | Notice who's around without engaging        | Sightings and the `notice` judgment                                                                                                 | Built        |
 | 2   | Walk up to a group and join                 | `speak` with `to`                                                                                                                   | Built        |
 | 3   | Wait for a pause before speaking            | Floor (`NEXT`, `WAIT`)                                                                                                              | Built        |
-| 4   | Be greeted and filled in on joining         | The joiner's first line; **With you**                                                                                               | Built        |
-| 5   | Invite someone on their own                 | `speak` naming them; **With you** shows who isn't talking                                                                           | Built        |
+| 4   | Be greeted and filled in on joining         | The joiner's first line; **You see**                                                                                                | Built        |
+| 5   | Invite someone on their own                 | `speak` naming them; **You see** shows who isn't talking                                                                            | Built        |
 | 6   | Call someone over across the room           | `speak` (they come to you)                                                                                                          | Built        |
 | 7   | Take turns; cut in when it matters          | Floor                                                                                                                               | Built        |
 | 8   | Talk to one person while others listen      | Lines name them; attention weighs being addressed                                                                                   | Built        |
@@ -100,12 +100,11 @@ are hearing a line of a conversation they have stopped taking part in.
   - their brain is idle: a busy one may be answering that very conversation, or
     waiting for its turn to speak there,
   - the incoming lines include their own conversation in person, a pair
-    included.
-  No timer gates it: the state says how long they have said nothing there
-  (`quietMinutes`, from their last line or their (re)joining, whichever is
-  later, or else the first line they heard) and how long they have been in it
-  (`minutesIn`), and the rubric judges when talk has run its course.
-  `contextEngine.decisionQuietMinutes` is deprecated and ignored.
+    included. No timer gates it: the state says how long they have said nothing
+    there (`quietMinutes`, from their last line or their (re)joining, whichever
+    is later, or else the first line they heard) and how long they have been in
+    it (`minutesIn`), and the rubric judges when talk has run its course.
+    `contextEngine.decisionQuietMinutes` is deprecated and ignored.
 - **Tuned out**: in a group they leave silently. No line goes to the others,
   because drifting off is not announced and a line would wake everyone. One of a
   pair turns away in the open (`kazusa-deliveries#tuned-out-aside`), and the
@@ -126,7 +125,7 @@ are hearing a line of a conversation they have stopped taking part in.
 
 - The `attention.decided` timeline event carries `tunedOut`, the conversation's
   address, so the observer sees "stopped following" next to the decision.
-- The others see the change in **With you** on their next turn: the person is
+- The others see the change in **You see** on their next turn: the person is
   still here but no longer "talking with you".
 
 ### 4.3 Prompt

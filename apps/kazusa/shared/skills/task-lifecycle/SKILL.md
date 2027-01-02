@@ -6,7 +6,6 @@ description:
 user-invocable: false
 ---
 
-Time to decide what to do next: start one thing with `start_task`, or, if you're
-in the middle of something, keep going with `delay_task`. Check your plans:
-`[HARD_BLOCK]` can't move, `[SOFT_GOAL]` can, and a plan for another day can
-wait. Pick the one that fits now; you'll choose again when it ends.
+What now? Start something new with `start_task`, or stay on what you're doing
+with `take_longer`. Keep your plans in mind: a `[HARD_BLOCK]` can't move, a
+`[SOFT_GOAL]` can, and a plan for another day can wait.

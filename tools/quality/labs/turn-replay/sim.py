@@ -13,7 +13,7 @@ import json, os, re, time
 GAP_MS = 120_000
 BUBBLE_MS = 30_000
 SLEEP_MIN = 180
-ACTIVITY = {"start_task", "delay_task"}
+ACTIVITY = {"start_task", "take_longer", "delay_task"}
 SPEECH = {"speak", "send_message"}
 
 
@@ -80,14 +80,15 @@ def _situation(row):
     for m in row.get("historyMessages") or []:
         c = m.get("content")
         text = c if isinstance(c, str) else "\n".join(p.get("text", "") for p in c or [] if isinstance(p, dict))
-        if "### Where you are" in text or "### Current activity" in text:
+        if re.search(r"### (?:Where you are|Current activity|What you're doing)", text):
             return text
     return ""
 
 
 def new_state(row, rule="gap", repo=None, walk_keeps=False):
     sit = _situation(row)
-    act = re.search(r'### Current activity\n(?:Status: [^\n]*\n)?Activity: "([^"]+)"', sit)
+    act = (re.search(r"### What you're doing\n\".*\" \(([^)]+)\), since", sit)
+           or re.search(r'### Current activity\n(?:Status: [^\n]*\n)?Activity: "([^"]+)"', sit))
     where = re.search(r"### Where you are\n([^`\n]+) `([^`]+)`", sit)
     known = {pid: (name.strip(" ;:"), int(mins))
              for name, pid, mins in re.findall(r"([^;:`]+) `([^`]+)` (\d+) min", sit)}
@@ -95,7 +96,7 @@ def new_state(row, rule="gap", repo=None, walk_keeps=False):
         "row": row, "rule": rule, "repo": repo, "now": row["simTime"], "walk_keeps": walk_keeps,
         "task": act.group(1) if act else None,
         "place": (where.group(2), where.group(1).strip()) if where else None,
-        "known": known, "chosen_at": None, "chosen_call": 0, "walking_until": None,
+        "known": known, "chosen": act.group(1) if act else "", "chosen_at": None, "chosen_call": 0, "walking_until": None,
         "asleep": False, "night": False, "choices": 0, "over": False, "log": [],
     }
 
@@ -104,16 +105,22 @@ def text(state, name, section, **values):
     return fill(skill(state["repo"], name, section), {"now": hhmm(state["now"]), **values})
 
 
+def _chosen(s):
+    minutes = max(1, round((s["now"] - s["chosen_at"]) / 60_000))
+    return text(s, "kazusa-results", "second-activity", description=s["chosen"], minutes=minutes,
+                until=hhmm(s["until"], s["now"]))
+
+
 def _activity(name, args, state):
     s = state
     if not isinstance(args, dict):
         return "Validation failed: arguments are not an object."
     if s["rule"] == "turn" and s["choices"] > 0:
-        return text(s, "kazusa-results", "second-activity", until=hhmm(s["until"], s["now"]))
+        return _chosen(s)
     if s["rule"] == "gap" and s["chosen_at"] is not None and s["now"] - s["chosen_at"] < GAP_MS:
-        return text(s, "kazusa-results", "second-activity", until=hhmm(s["until"], s["now"]))
+        return _chosen(s)
     now = s["now"]
-    if name == "delay_task":
+    if name in ("take_longer", "delay_task"):
         left = args.get("minutesLeft")
         if not isinstance(left, (int, float)):
             return text(s, "kazusa-results", "task-no-estimate")
@@ -147,15 +154,15 @@ def _activity(name, args, state):
         s["walking_until"] = until
     else:
         notes = f" At {here_name}."
-    s.update(chosen_at=now, until=until)
+    s.update(chosen=args["description"], chosen_at=now, until=until)
     s["choices"] += 1
     started = text(s, "kazusa-results", "task-started", type=args["type"], description=args["description"],
                    notes=notes, until=hhmm(until, now), minutes=duration)
     # Pieces side by side, as Kazusa puts them; older wording (`main-skills`)
-    # has no `task-until` and holds them in its placeholders.
-    apart = skill(s["repo"], "kazusa-results", "task-until") is not None
+    # holds them in its placeholders.
+    apart = "{notes}" not in (skill(s["repo"], "kazusa-results", "task-started") or "")
     if apart:
-        started += f"{notes} {text(s, 'kazusa-results', 'task-until', until=hhmm(until, now))}"
+        started += notes
     prior, summary = s["task"], (args.get("summary") or "").strip()
     s["task"] = args["type"]
     if prior:
@@ -190,7 +197,7 @@ def _result(name, args, s):
         to = args.get("to") if isinstance(args, dict) else None
         # On the way they may talk to themselves; nobody else hears them.
         if name == "speak" and to and s.get("walking_until") and s["now"] < s["walking_until"]:
-            return text(s, "kazusa-results", "aloud-on-the-way")
+            return text(s, "kazusa-results", "aloud-not-here", who=", ".join(map(str, to)) if isinstance(to, list) else to)
         s["now"] += n * BUBBLE_MS
         return '{"status":"delivered"}'
     if name == "remember":

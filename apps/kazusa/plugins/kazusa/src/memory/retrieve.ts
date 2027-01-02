@@ -830,9 +830,6 @@ export function retrieve(
     .slice(0, 10);
   lists.set("salience", [
     ...new Set([
-      ...(request.unanswered ?? [])
-        .map(pageIdOf)
-        .filter((id) => pageOf(id) && eligible(id)),
       ...[...personal.values()]
         .filter(
           (page) =>
@@ -996,7 +993,6 @@ export function brainRequest(turn: {
   readonly prompt: string;
   readonly task?: string;
   readonly here?: readonly string[];
-  readonly awaiting?: readonly string[];
   readonly now: number;
 }): RetrievalRequest {
   // Only the lines they perceived: a check-in and the closing reminder are
@@ -1011,7 +1007,6 @@ export function brainRequest(turn: {
     background: turn.task ?? "",
     seeds: [...sendersOf(turn.prompt), ...(turn.here ?? [])],
     contact: turn.here ?? [],
-    unanswered: turn.awaiting ?? [],
     now: turn.now,
   };
 }

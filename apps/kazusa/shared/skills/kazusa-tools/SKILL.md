@@ -14,8 +14,8 @@ turn offered a voice message.
 
 ## start_task
 
-Choose what you do next, starting now. Anything counts as a "task", including
-"doing nothing". You stay on it until it ends or something new comes up.
+Decide what you do next, even if it's nothing much. Decide once, then let it
+play out: you'll choose again when it's over or something comes up.
 
 ## start_task.type
 
@@ -23,96 +23,89 @@ What kind
 
 ## start_task.description
 
-What you're doing, as a logbook would put it: plain words, what and where. E.g.
-"Reading in the library", "Sorting the club's mail", "Walking to the station".
+What you're doing and where, in plain words. E.g. "Reading in the library",
+"Sorting the club's mail", "Walking to the station".
 
 ## start_task.duration
 
-How long it'll take from now, in minutes: at least {minDuration} (otherwise make
-your plan broader)
+How many minutes you think it'll take from now, the way there included, at least
+{minDuration}: fold anything quicker into something bigger.
 
 ## start_task.summary
 
-How the previous thing you were doing went, as a plain record of what happened:
-what got done, what didn't, what changed. Look up your notes, and name only
-people you really dealt with. E.g. "Finished the first two chapters.", "The shop
-was closed; came back with nothing.", "Got through the drills. Knee still sore."
+What came of what you were doing until now: what got done, what didn't, who you
+were with. Only what really happened. E.g. "Finished the first two chapters.",
+"The shop was closed; came back with nothing.", "Got through the drills. Knee
+still sore."
 
 ## start_task.monologue
 
-One or two sentences of what you thought about the previous task. E.g. "That
-took longer than it should have.", "Maybe I was too hard on her.", "Not bad,
-actually."
+What you think of what you were doing until now, in a sentence or two. E.g.
+"That took longer than it should have.", "Maybe I was too hard on her.", "Not
+bad, actually."
 
 ## start_task.where
 
-When type is "{data}", this is where you are heading to. Otherwise this is where
-you will do your task at. Going somewhere is a task too: when you decide to
-leave or head somewhere, start it now, in the same turn you say so. Saying
-you're going doesn't take you there.
+Where you'll do it, by the place's id. If that's somewhere else, you set off
+right away, so say your goodbyes first. This is what gets you there; saying
+you're going doesn't. With type "{data}", the trip is all you're doing.
 
 ## start_task.afterwards
 
-Which of your desires will shift once you do this, written as
-`current→afterwards`. Only include the ones that actually move, e.g. going to
-bed: `{ "energy": "low→full" }`, or a late dinner with a friend:
-`{ "satiety": "low→full", "social": "fine→full" }`. Desires: {data}
+How you'll feel once it's done, only what changes. E.g. after a night's sleep,
+`energy`: `full`; after a late dinner with a friend, `satiety`: `full` and
+`social`: `full`. Feelings: {data}
 
 ## start_task.changes
 
-Anything about you that changes the moment you start this task, like slipping
-into comfy clothes for bed: `{ "outfit": "pajamas" }`, or throwing on a raincoat
-before heading out: `{ "outfit": "raincoat" }`; `{}` when nothing changes.
-Options: {data}
+What changes about you as you start, e.g. `outfit` becomes `pajamas` when you go
+to bed; `{}` when nothing does. Options: {data}
 
 ## change_state
 
-Switch up what you're wearing or any other state right in the middle of what
-you're doing (like spilling iced matcha all over your school uniform so changing
-into gym clothes).
+Change what you're wearing, or something else about you, in the middle of what
+you're doing, e.g. into gym clothes after spilling tea all over your uniform.
 
 ## change_state.name
 
-Which state you're changing. Same names and options as `start_task`'s `changes`.
+What you're changing. Same names and options as `start_task`'s `changes`.
 
 ## change_state.value
 
-What you're changing it to, in the format that state expects.
+What you're changing it to
 
-## delay_task
+## take_longer
 
-Not done yet? Stick with what you're doing a bit longer and give your new best
-guess.
+Stay on what you're doing for a while longer: you meant to be done by now, but
+you aren't, or someone's keeping you waiting.
 
-## delay_task.minutesLeft
+## take_longer.minutesLeft
 
-How much longer?
+How many more minutes, from now
 
-## delay_task.reason
+## take_longer.reason
 
-Why it's taking longer, as a plain record. Look up your notes, and name only
-people you really dealt with. E.g. "Missed the 8:10 bus", "Found more errors in
-the ledger", "Overslept".
+What's keeping you. Only what really happened. E.g. "Missed the 8:10 bus",
+"Found more errors in the ledger", "Overslept".
 
-## delay_task.monologue
+## take_longer.monologue
 
-One or two sentences of what was running through your head right now. E.g. "I
-hope she's alright.", "How do I explain this to the president?", "Five more
-minutes."
+What's going through your head, in a sentence or two. E.g. "I hope she's
+alright.", "How do I explain this to the president?", "Five more minutes."
 
-## delay_task.afterwards
+## take_longer.afterwards
 
-Same deal as `start_task`: only the desires that shift from staying at this
-longer, written as `current→afterwards`.
+As in `start_task`: how you'll feel once the extra time is over, only what
+changes.
 
 ## send_message
 
-Text someone on your phone. Typing takes a moment: you have to still be in the
-chat while it sends, so leave a chat only after your last text to it.
+Send a message to someone, wherever they are.
 
 ## send_message.sessionKey
 
-Which chat it goes to, e.g. `chat:direct:bob` or `chat:group:k3x9p2m0qa`
+Which chat: `chat:direct:bob` for one person, `chat:group:k3x9p2m0qa` for a
+group.
 
 ## send_message.text
 
@@ -130,9 +123,8 @@ one line.
 
 ## speak
 
-Say something out loud or perform an action to the people you're with. Saying it
-takes a moment, and only people still with you hear it: say goodbye before you
-set off, not on the way.
+Say something out loud, or do something people can see. Only the people you see
+around you notice.
 
 ## speak.text
 
@@ -144,66 +136,65 @@ like `[face=smug] Told you I'd win.` Your moods: {faces}
 
 ## speak.to
 
-Character IDs of the people here you're talking to. Everyone in your
-conversation hears you either way. Naming someone who's chatting elsewhere walks
-you over to join them; someone on their own joins you. Optional! Leave it out to
-keep talking with whoever you're already talking with. Talking with nobody,
-you're only thinking aloud: name someone to talk to them.
+Who you're talking to, by id. Name someone you see to start talking with them,
+or to go over and join in when they're talking with others. Everyone in your
+conversation hears you either way. Leave it out to keep talking with the people
+you're already talking with; if that's nobody, you're talking to yourself.
 
 ## create_group
 
-Create a group chat
+Start a group chat
 
 ## create_group.members
 
-The other characters' IDs
+The other people's ids
 
 ## create_group.title
 
-Optional name for the group, e.g. "Emergency Ramen Council", "Band Practice
-(Real)", "Weekend Chaos"
+A name for the group, if you want one, e.g. "Emergency Ramen Council", "Band
+Practice (Real)", "Weekend Chaos"
 
 ## list_chats
 
-Look up your DMs and group chats, or open one to read what you haven't read
-there
+Look through your chats, or open one to read what you haven't read yet
 
 ## list_chats.query
 
-Optional search filter
+A word to look for, if you want
 
 ## list_chats.sessionKey
 
-A chat to open, like one in your chat list, to read its unread lines. New lines
-meant for you come to you without it.
+The chat to open. New texts for you show up on their own.
 
 ## manage_chat
 
-Rename a group chat, add or kick members, join an open group, or leave a group
-chat or a conversation in person. Leave after your goodbye has gone out.
+Rename a group chat, add people or kick them, join an open one, or leave. You
+can also step out of a conversation in person.
 
 ## manage_chat.sessionKey
 
-The address of the group chat or conversation
+Which one: `chat:group:k3x9p2m0qa` for a group chat, `chat:huddle:x7k2` for a
+conversation in person.
 
 ## manage_friend
 
-Your friends list. You can only message friends, or add them to a group chat.
-`add` sends a friend request, or accepts theirs. `delete` removes a friend,
-declines their request or cancels yours. They aren't notified.
+Your friends list. You need to be friends to text someone directly or add them
+to a group chat. `add` sends a friend request, or accepts theirs. `delete`
+removes a friend, turns down their request or takes back yours; they aren't
+told.
 
 ## manage_friend.who
 
-Their character ID
+Their id
 
 ## manage_friend.message
 
-Optional. A short message to send with `add`.
+A few words to send with your request, if you want
 
 ## recall
 
-Dig through your memories and chat history to recall a name, place, promise, or
-a detail that you think you might know.
+Dig through your memories and old chats for a name, a place, a promise, or a
+detail you think you might know.
 
 ## recall.query
 
@@ -212,25 +203,24 @@ flavor", "Promise to Ren", "That weird arcade guy".
 
 ## remember
 
-Jot down one lasting note you'll actually care about past today: a real
-`[HARD_BLOCK]` or `[SOFT_GOAL]` plan or promise, meeting someone new, or a
-surprise that shifts how you see someone. Skip everyday small talk and minor
-props.
+Write down one thing you'll still care about after today: a plan or promise,
+meeting someone new, or a surprise that changes how you see someone. Skip small
+talk and small details.
 
 ## remember.about
 
-Who or what this note is about (name or ID), or `me` for your own plans and
-promises.
+Who or what it's about (name or id), or `me` for your own plans and promises.
 
 ## remember.note
 
-What you want to remember, in one plain sentence of fact (today's date gets
-tacked on automatically). E.g. "[HARD_BLOCK] Meeting Kenji at the station at
-18:00.", "Sara used to play drums in a band."
+What you want to remember, in one plain sentence. Today's date is added for you.
+Start a plan with `[HARD_BLOCK]` if it can't move, `[SOFT_GOAL]` if it can. E.g.
+"[HARD_BLOCK] Meeting Kenji at the station at 18:00.", "Sara used to play drums
+in a band."
 
 ## remember.source
 
-How you know this: `seen it`, `told by <id>`, `overheard <id>`, `read it`, or
+How you know: `seen it`, `told by <id>`, `overheard <id>`, `read it`, or
 `my guess`.
 
 ## remember.certainty
@@ -239,9 +229,9 @@ How sure you are: `sure`, `think so`, `suspect`, or `doubt it`.
 
 ## remember.on
 
-With `about: "me"`: the date a plan happens as `YYYY-MM-DD`.
+For a plan (`about: "me"`): the day it happens, as `YYYY-MM-DD`.
 
 ## remember.new
 
-Only set `true` after checking the closest memory entries shown to you and
-confirming none of them already match.
+Leave it out at first. Set it to `true` only when you've been asked which of
+your notes you meant and it's none of them.

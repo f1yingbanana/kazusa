@@ -432,10 +432,9 @@ export const entityName = (entity: Entity): string =>
  * everything they know of it, or with `focus` what bears on the moment
  * (`inFocus`) and the passage the moment is most about (`PASSAGE_FLOOR`,
  * `MAX_PASSAGES`), and nothing of one where that is only its name. With `more`,
- * an entry that shows less than they know says how much more and how to get it,
- * as a file read says how many lines are left: a page read as one line looked
- * whole, and its rules in the rest never came to mind or to `recall`
- * (2026-12-02).
+ * an entry that shows less than they know says so and how to get the rest, as a
+ * file read says how many lines are left: a page read as one line looked whole,
+ * and its rules in the rest never came to mind or to `recall` (2026-12-02).
  */
 export function renderOnYourMind(
   entities: readonly Entity[],
@@ -443,7 +442,7 @@ export function renderOnYourMind(
     readonly focus?: Focus;
     /** Stories they still have in full (`wholeStories`). */
     readonly whole?: ReadonlySet<string>;
-    readonly more?: (entity: Entity, words: number) => string | undefined;
+    readonly more?: (entity: Entity) => string | undefined;
   },
 ): { readonly text: string; readonly ids: readonly string[] } {
   const parts: string[] = [];
@@ -507,7 +506,7 @@ export function renderOnYourMind(
     if (shown && options.more) {
       // What `recall` shows of it: everything they know.
       const held = heldWords(renderEntity(entity, options.nameOf), text);
-      const more = held >= MORE_WORDS_MIN ? options.more(entity, held) : "";
+      const more = held >= MORE_WORDS_MIN ? options.more(entity) : "";
       if (more) {
         const [first, ...rest] = text.split("\n");
         text = [`${first} ${more}`, ...rest].join("\n");
@@ -563,14 +562,14 @@ export const RECALL_ENTRY_WORDS = 120;
 
 /**
  * An entry as `recall` shows it: `whole` when they named it, else its first
- * `RECALL_ENTRY_WORDS` words, with `more` saying how much is left and how to
- * get it. Five whole pages led every recall, ahead of what was said.
+ * `RECALL_ENTRY_WORDS` words, with `more` saying how to get the rest. Five
+ * whole pages led every recall, ahead of what was said.
  */
 export function recallEntry(
   entity: Entity,
   nameOf: RenderOptions["nameOf"],
   query: string,
-  more: (words: number) => string | undefined,
+  more: () => string | undefined,
   /** The story they were after: all of it, whatever they called it. */
   isSought = false,
 ): string {
@@ -595,7 +594,7 @@ export function recallEntry(
   const shown = kept.join("\n");
   const held = heldWords(whole, shown);
   if (held < MORE_WORDS_MIN) return whole;
-  const marker = more(held);
+  const marker = more();
   if (!marker) return shown;
   const [first, ...rest] = shown.split("\n");
   return [`${first} ${marker}`, ...rest].join("\n");

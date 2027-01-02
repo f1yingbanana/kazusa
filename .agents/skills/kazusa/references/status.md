@@ -168,7 +168,7 @@ reads a process-wide copy of each character's outfit entry, filled at
   `kazusa-results#state-changed` to the ledger row and `states` to its journal
   payload, both with the value as written: a change is worked out again inside
   the record's queue, so `-3` after another `-3` reports 14, not the 17 it stood
-  to be when the call was checked. Not on `delay_task`.
+  to be when the call was checked. Not on `take_longer`.
 - **`change_state`** (`{ name, value }`, worded by `kazusa-tools#change_state`):
   the same states, in the middle of an activity. Absent for a character with
   none. Says what is wrong with a value it can't hold, or that nothing changed.
