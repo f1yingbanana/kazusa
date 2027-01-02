@@ -3,11 +3,11 @@
 Brain-turn metrics from each agent's transcript (read-only), for the real-time
 span in which a sim window's chat lines were written.
 
-- tool mix per assistant message (send_message, start_task, delay_task, ...);
+- tool mix per assistant message (send_message, start_task, take_longer, ...);
 - how turns end: NO_REPLY vs a note to self (v5) vs other text;
 - assistant frame: thinking that calls the turn "the user" / "user's";
   thinking that talks about "in character" / roleplay / the assistant;
-- delay_task share of task calls, bubbles per send_message;
+- take_longer share of task calls (delay_task before 2027), bubbles per send_message;
 - the end-of-turn notes and the task tool's free-text fields, for reading.
 
 Usage: tx_metrics.py --world <world> --db <messages.sqlite> --sim-from ISO --sim-to ISO --out f.json
@@ -22,7 +22,7 @@ from runs import ro  # noqa: E402
 
 USER_FRAME = re.compile(r"\bthe user'?s?\b|\buser'?s (?:message|turn|request)\b", re.I)
 META = re.compile(r"\b(?:in character|in-character|roleplay|role-play|the assistant|as an ai|my persona|stay in character)\b", re.I)
-TASK_TOOLS = ("start_task", "delay_task")
+TASK_TOOLS = ("start_task", "take_longer", "delay_task")
 WSTOP = set("the a an and to of in on at for with my me i it is was be by from as that this then her his she he they them you your our we just still not but or so up out into over".split())
 
 
@@ -159,7 +159,7 @@ def main():
         "assistant_msgs": msgs,
         "tools": dict(tools.most_common()),
         "tools_per_msg": round(sum(tools.values()) / max(msgs, 1), 2),
-        "delay_share_of_task_calls": round(tools["delay_task"] / max(1, tools["delay_task"] + tools["start_task"]) * 100, 1),
+        "delay_share_of_task_calls": round((tools["take_longer"] + tools["delay_task"]) / max(1, sum(tools[name] for name in TASK_TOOLS)) * 100, 1),
         "bubbles_per_send": round(sum(bubbles) / max(len(bubbles), 1), 2),
         "endings": dict(endings),
         "thinking_msgs": think_n,

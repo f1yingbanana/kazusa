@@ -7,7 +7,7 @@ description:
   modifying, debugging, or testing anything in Kazusa—including the unified
   `@kazusa/plugin` (`src/clock`, `src/taskman`, `src/desires`,
   `src/context-engine`, `src/perception`), stimulus admission and routing,
-  `agent:ID:brain` steer routing, `start_task`/`delay_task` leases, `clock_*`
+  `agent:ID:brain` steer routing, `start_task`/`take_longer` leases, `clock_*`
   tools and Gateway RPCs, the 3-Tier `assemble()` retrieval pipeline, World Wiki
   (`shared/wiki/`) vs. Personal Wiki (`workspaces/ID/wiki/`) schemas, desire
   states and task effects, or OpenClaw session and cron integrations, even if

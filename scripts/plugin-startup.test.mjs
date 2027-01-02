@@ -46,7 +46,7 @@ function repo(world) {
           },
         },
         tools: {
-          alsoAllow: ["start_task", "delay_task", "change_state", "talk"],
+          alsoAllow: ["start_task", "take_longer", "change_state", "talk"],
         },
       },
     }),
@@ -344,14 +344,14 @@ describe("skipUnusedStartupWork", () => {
 describe("allowNewCharacterTools", () => {
   it("adds a tool a later Kazusa brought, in its place, once", () => {
     const { root, read } = repo({
-      tools: { profile: "minimal", alsoAllow: ["start_task", "delay_task"] },
+      tools: { profile: "minimal", alsoAllow: ["start_task", "take_longer"] },
     });
     expect(allowNewCharacterTools(root)).toEqual([
       "Characters can now use new tools: change_state, talk.",
     ]);
     expect(read().tools).toEqual({
       profile: "minimal",
-      alsoAllow: ["start_task", "delay_task", "change_state", "talk"],
+      alsoAllow: ["start_task", "take_longer", "change_state", "talk"],
     });
     expect(allowNewCharacterTools(root)).toEqual([]);
   });
@@ -360,12 +360,12 @@ describe("allowNewCharacterTools", () => {
     const { root, read } = repo({
       tools: {
         deny: ["talk"],
-        alsoAllow: ["delay_task", "my_tool", "start_task"],
+        alsoAllow: ["take_longer", "my_tool", "start_task"],
       },
     });
     allowNewCharacterTools(root);
     expect(read().tools.alsoAllow).toEqual([
-      "delay_task",
+      "take_longer",
       "change_state",
       "my_tool",
       "start_task",

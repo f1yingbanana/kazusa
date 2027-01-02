@@ -100,7 +100,7 @@ describe("Taskman", () => {
       endAt: "2026-10-21T08:15:00.000Z",
     });
     expect(messages).toEqual([
-      'Started eating.\n- Now: "Eating scones and tea"',
+      'Started eating.\n- Then: "Eating scones and tea"',
     ]);
     expect(timestamps).toEqual([Date.parse(result.task.startedAt)]);
   });
@@ -139,7 +139,7 @@ describe("Taskman", () => {
     expect(asked).toEqual([[Date.parse(first.task.startedAt), now]]);
     expect(noted).toEqual([first.task.id]);
     expect(messages.at(-1)).toBe(
-      'Finished having fun. With mira (in person). Started working.\n- How it went: "Got through the last chapter."\n- Now: "Writing a letter"',
+      'Finished having fun. With mira (in person). Started working.\n- How it went: "Got through the last chapter."\n- Then: "Writing a letter"',
     );
     expect(next).toMatchObject({
       payload: {
@@ -176,7 +176,7 @@ describe("Taskman", () => {
     });
     expect(messages).toHaveLength(2);
     expect(messages.at(-1)).toBe(
-      'Finished having fun. Started working.\n- How it went: "Finished the final chapter."\n- Now: "Writing a letter"',
+      'Finished having fun. Started working.\n- How it went: "Finished the final chapter."\n- Then: "Writing a letter"',
     );
     expect(replacement).toMatchObject({
       payload: {
@@ -213,7 +213,7 @@ describe("Taskman", () => {
     });
     expect(messages.at(-1)).toBe("");
     expect(delayed.message).toBe(
-      "It's 08:00; you carry on until about 09:15. The last exercise needs more work.",
+      "It's 08:00. You keep at it until about 09:15. The last exercise needs more work.",
     );
     expect(delayed.message).not.toContain("I can hear the melody");
   });
@@ -234,7 +234,9 @@ describe("Taskman", () => {
       endAt: "2026-10-21T08:20:00.000Z",
       duration: 140,
     });
-    expect(delayed.message).toBe("It's 08:00; you carry on until about 08:20.");
+    expect(delayed.message).toBe(
+      "It's 08:00. You keep at it until about 08:20.",
+    );
   });
 
   it("never brings an activity's end forward", async () => {
@@ -245,7 +247,9 @@ describe("Taskman", () => {
     );
     const delayed = await executeDelayTask({ minutesLeft: 10 }, context);
     expect(delayed.task?.endAt).toBe("2026-10-21T09:00:00.000Z");
-    expect(delayed.message).toBe("It's 08:00; you carry on until about 09:00.");
+    expect(delayed.message).toBe(
+      "It's 08:00. You keep at it until about 09:00.",
+    );
   });
 
   it("refuses an extension with no estimate, writing nothing", async () => {
@@ -261,7 +265,7 @@ describe("Taskman", () => {
     );
     expect(delayed).toMatchObject({
       success: false,
-      message: expect.stringContaining("minutesLeft"),
+      message: expect.stringContaining("How many more minutes"),
     });
     expect(await context.store.lookup("alice")).toEqual(before);
     expect(messages).toHaveLength(1);
@@ -305,7 +309,7 @@ describe("Task ledger entries", () => {
       context,
     );
     expect(result.message).toContain("until about 08:30");
-    expect(messages).toEqual(['Started having fun.\n- Now: "Reading"']);
+    expect(messages).toEqual(['Started having fun.\n- Then: "Reading"']);
   });
 
   it("log a finish with no summary and the next activity", async () => {
@@ -319,7 +323,7 @@ describe("Task ledger entries", () => {
       context,
     );
     expect(messages.at(-1)).toBe(
-      'Finished having fun. Started eating.\n- Now: "Lunch"',
+      'Finished having fun. Started eating.\n- Then: "Lunch"',
     );
   });
 

@@ -55,12 +55,6 @@ const WEIGHTS = z.object({
    * someone from outside the world names them.
    */
   outsiderOwn: z.number().default(6),
-  /**
-   * For this many sim minutes after they let a chat go, a send there from
-   * another turn is held back `holds` times, with a reminder; then it goes.
-   */
-  closed: z.number().min(0).default(90),
-  holds: z.number().int().min(0).default(1),
 });
 
 /** Minutes of silence after their own text before each look at the phone. */

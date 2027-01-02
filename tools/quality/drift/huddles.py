@@ -89,7 +89,7 @@ def main():
                     tools["failed: not a member"] += 1
                 if "on your way" in t.lower() and "hear" in t:
                     tools["refused: on the way"] += 1
-                if "isn't here" in t:
+                if "isn't here" in t or "You don't see" in t:
                     tools["refused: isn't here"] += 1
     print(f"sim {a.lo} – {a.hi}: {len(rows)} lines in {len(speakers)} huddles; one speaker only: {len(solo)}")
     print("moves:", dict(acts) or "none")

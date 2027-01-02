@@ -361,6 +361,15 @@ export function registerTaskman(
     // still is: in parallel, a speak written before a trip ran after it had
     // begun, and 10.6% of those were refused as said on the way (v6 run).
     executionMode: "sequential",
+    // No place said is where they are. It stays required, so that going
+    // somewhere is thought of: left optional, a field is never filled.
+    prepareArguments: (args: unknown) =>
+      args &&
+      typeof args === "object" &&
+      !("where" in args) &&
+      "where" in parametersOf("startTaskParameters", toolContext?.agentId)
+        ? { ...args, where: "" }
+        : args,
     async execute(_id, params: TaskToolArguments<StartTaskParams>) {
       await clock.init();
       if (
@@ -403,7 +412,7 @@ export function registerTaskman(
     ...describeTool(
       text,
       {
-        name: "delay_task",
+        name: "take_longer",
         parameters: {
           type: "object",
           properties: {
@@ -420,7 +429,7 @@ export function registerTaskman(
       { agentId: toolContext?.agentId },
     ),
     catalogMode: "direct-only",
-    label: "Delay Task",
+    label: "Take Longer",
     // What was said in the same reply is said first, where the character
     // still is: in parallel, a speak written before a trip ran after it had
     // begun, and 10.6% of those were refused as said on the way (v6 run).

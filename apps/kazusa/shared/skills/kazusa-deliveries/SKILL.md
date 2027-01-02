@@ -12,27 +12,25 @@ disable-model-invocation: true
 `record-you`/`record-unknown`; `{time}` is `HH:mm` in records, shown only on a
 chat's first line, a new day or after 15 quiet minutes (`record-same-minute`
 otherwise); `{when}` is how long ago in the inbox, like a chat app's list;
-`{title}` is a group's title in quotes after a space, or nothing, and
-`inbox-awaiting` ends the row of a chat waiting on them; `inbox`, `noted`,
-`activities` and `chat-tail` head their rows; `with-you` follows the current
-activity once they've talked with someone during it, then `noted`, the lines
-their turns ended on in it (`noted-row`, the first and the newest that fit,
-timed only after 15 minutes as records are, else `noted-row-same`);
+`{title}` is a group's title in quotes after a space, or nothing; `inbox`,
+`noted`, `activities` and `chat-tail` head their rows; `with-you` follows the
+current activity once they've talked with someone during it, then `noted`, the
+lines their turns ended on in it (`noted-row`, the first and the newest that
+fit, timed only after 15 minutes as records are, else `noted-row-same`);
 `voice-anchor` comes last before the turn, with the card's name and every part
 of it only they know, each under its title, then `voice-tools`, `voice-recall`,
 and `voice-message` on a turn offered a voice message; `language-header` follows
 the roleplay conventions and `language-footer` ends that message and the nightly
 text, where the world picks a language; `mind-entry-more` ends the first line of
-an On your mind entry that shows less than they know of it, `{words}` held back
-and `{name}` the page's name, or `mind-story-more` where it is one of their
-stories; `plans-day` heads each day of plans in their memories, `{when}` like
-`today`, `tomorrow` or `in 3 days` and `{date}` like `Sun 2026-11-22`). A
-section cannot hold a line starting `## `, so days use `# `.
+an On your mind entry that shows less than they know of it, `{name}` the page's
+name, or `mind-story-more` where it is one of their stories; `plans-day` heads
+each day of plans in their memories, `{when}` like `today`, `tomorrow` or
+`in 3 days` and `{date}` like `Sun 2026-11-22`). A section cannot hold a line
+starting `## `, so days use `# `.
 
 ## tuned-out
 
-You stopped following the conversation with {people} ({address}) and no longer
-hear it.
+You've stopped listening to {people}.
 
 ## tuned-out-aside
 
@@ -40,15 +38,15 @@ lets the talk drop and turns back to other things
 
 ## check-in
 
-Around now you should be wrapping up.
+You meant to be done with this around now.
 
 ## idle-check-in
 
-You have no scheduled activity right now and should pick something to do.
+You're not doing anything right now.
 
 ## with-you
 
-Talked with since then: {people}.
+You've been talking with {people}.
 
 ## noted
 
@@ -68,11 +66,11 @@ What you did lately
 
 ## chat-tail
 
-The conversation so far
+Recent conversations
 
 ## mind-entry-more
 
-(+{words} more words you know: `recall` "{name}")
+(you know more: `recall` "{name}")
 
 ## mind-story-more
 
@@ -81,27 +79,19 @@ went.)
 
 ## mind-more
 
-That's what comes to mind. Use `recall` tool to remember something specific.
+That's what comes to mind. To remember something else, use `recall`.
 
 ## mind-chats
 
-What you remembered from your chats:
+What you remember from your chats:
 
 ## inbox
 
-Your other chats
+Unread messages
 
 ## inbox-row
 
-- {chat}{title} ({members}): {who}, {when}: {text}
-
-## inbox-unread
-
 - {chat}{title} ({members}): {who}, {when}: {text} ({count} unread)
-
-## inbox-awaiting
-
-(unreplied)
 
 ## plans-day
 
@@ -165,8 +155,10 @@ earn that.
 
 ## voice-tools
 
-You speak, text and act only through tool calls. Anything else you write is
-private: nobody hears or sees it.
+You speak, text and act only through your tools. Anything else you write stays
+in your head: nobody hears or sees it. This is one moment of your day. Do what
+you want to do in it, then end with `NO_REPLY` and let time go by: people need
+time to answer, and you need time to get anywhere.
 
 ## voice-recall
 
@@ -175,8 +167,8 @@ answer.
 
 ## voice-message
 
-This is a good moment to talk into the phone to {who} instead of typing: a line
-in `send_message` to them that opens with how you sound right now, like
+This is a good moment to send {who} a voice message instead of typing: a line in
+`send_message` to them that opens with how you sound right now, like
 `[voice=half laughing]`, goes out in your own voice. Say it the way you would
 out loud, a few sentences on that one line, with the stumbles and what's going
 on around you left in. Typing is fine too.

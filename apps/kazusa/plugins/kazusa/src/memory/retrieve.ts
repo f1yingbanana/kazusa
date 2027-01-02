@@ -18,8 +18,6 @@ export interface RetrievalRequest {
   readonly background?: string;
   /** Ids in front of them: people here, senders, the current place. */
   readonly seeds?: readonly string[];
-  /** People they owe a reply: on their mind, but not who they face now. */
-  readonly unanswered?: readonly string[];
   /**
    * What is physically in front of them. Contact shows a stranger's lead and an
    * unknown place, whatever their depth.
@@ -830,9 +828,6 @@ export function retrieve(
     .slice(0, 10);
   lists.set("salience", [
     ...new Set([
-      ...(request.unanswered ?? [])
-        .map(pageIdOf)
-        .filter((id) => pageOf(id) && eligible(id)),
       ...[...personal.values()]
         .filter(
           (page) =>
@@ -996,7 +991,6 @@ export function brainRequest(turn: {
   readonly prompt: string;
   readonly task?: string;
   readonly here?: readonly string[];
-  readonly awaiting?: readonly string[];
   readonly now: number;
 }): RetrievalRequest {
   // Only the lines they perceived: a check-in and the closing reminder are
@@ -1011,7 +1005,6 @@ export function brainRequest(turn: {
     background: turn.task ?? "",
     seeds: [...sendersOf(turn.prompt), ...(turn.here ?? [])],
     contact: turn.here ?? [],
-    unanswered: turn.awaiting ?? [],
     now: turn.now,
   };
 }

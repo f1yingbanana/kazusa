@@ -678,46 +678,15 @@ describe("Scoring private texts", () => {
     expect(h.deliveries[0].ids).toEqual(["carol-lol", "bob-hey"]);
   });
 
-  it("keeps what they let go as read, and holds one send back there", async () => {
-    let need = "TALK";
-    const h = phone(() => ({
-      ...talk,
-      pull: need === "ASK" ? "FRIEND" : "NONE",
-      need,
-    }));
+  it("keeps what they let go as read", async () => {
+    const h = phone(() => ({ ...talk, need: "TALK", pull: "NONE" }));
     const read: string[] = [];
     h.router.onRead(({ keys }) => {
       read.push(...keys);
     });
-    const held = (chat = "bob", spokeAt: number | null = null) =>
-      h.router.holdBack("alice", `chat:direct:${chat}`, spokeAt);
     await h.router.receive("alice", from("bob", "haha"));
     expect(h.deliveries).toEqual([]);
     expect(read).toHaveLength(1);
-    expect(await held("carol")).toBe(false);
-    // Reminded once; sent again, it goes.
-    expect(await held()).toBe(true);
-    expect(await held()).toBe(false);
-
-    // Long after, nothing is held.
-    await h.router.receive("alice", from("bob", "heh", NOW + 1));
-    h.setTime(NOW + 60_000);
-    await h.router.drain("alice");
-    expect(read).toHaveLength(2);
-    h.setTime(NOW + 92 * 60_000);
-    expect(await held()).toBe(false);
-
-    // A real question is never held back, nor by what follows it.
-    need = "ASK";
-    await h.router.receive("alice", from("bob", "free later?", NOW + 2));
-    h.setTime(NOW + 93 * 60_000);
-    await h.router.drain("alice");
-    need = "TALK";
-    await h.router.ended("alice", "external", false);
-    await h.router.receive("alice", from("bob", "lol", NOW + 3));
-    expect(await held()).toBe(false);
-    // Once they have written since, it can be again.
-    expect(await held("bob", NOW + 4)).toBe(true);
   });
 
   it("scores a group's lines too", async () => {
@@ -727,57 +696,9 @@ describe("Scoring private texts", () => {
       sessionKey: "agent:alice:chat:group:club",
     });
     expect(h.judged.map((item) => item.choice)).toEqual(["REST"]);
-    expect(await h.router.holdBack("alice", "chat:group:club", null)).toBe(
-      true,
-    );
   });
 
-  it("never holds a send back from a visitor, and keeps their question owed", async () => {
-    let need = "NOTHING";
-    const h = phone(() => ({ ...talk, need }));
-    const say = (text: string, at: number) =>
-      h.router.receive("alice", {
-        ...from("guest:discord-1", text, at),
-        sessionKey: "agent:alice:chat:group:club",
-      });
-    const held = () => h.router.holdBack("alice", "chat:group:club", null);
-    await say("lol", NOW);
-    expect(h.judged.map((item) => item.choice)).toEqual(["REST"]);
-    expect(await held()).toBe(false);
-
-    // A character's line closes the chat; a real question of theirs opens it.
-    await h.router.receive("alice", {
-      ...from("bob", "lol", NOW + 1),
-      sessionKey: "agent:alice:chat:group:club",
-    });
-    need = "ASK";
-    await say("alice, open today?", NOW + 2);
-    h.setTime(NOW + 5 * 60_000);
-    await h.router.drain("alice");
-    expect(h.snapshot().owed).toMatchObject({ "chat:group:club": NOW + 2 });
-    expect(await held()).toBe(false);
-  });
-
-  it("owes the newest question, though an older one comes after it", async () => {
-    const h = phone(() => ({ ...talk, need: "ASK" }));
-    let now = NOW;
-    for (const [text, sent] of [
-      ["free later?", NOW + 2],
-      ["you there?", NOW + 1],
-    ] as const) {
-      await h.router.receive("alice", from("bob", text, sent));
-      for (let i = 0; i < 2; i += 1) {
-        h.setTime((now += 5 * 60_000));
-        await h.router.drain("alice");
-      }
-      await h.router.started("alice", text);
-      await h.router.ended("alice", text, false);
-    }
-    expect(h.deliveries).toHaveLength(2);
-    expect(h.snapshot().owed).toEqual({ "chat:direct:bob": NOW + 2 });
-  });
-
-  it("owes a question as of its last bubble", async () => {
+  it("scores a text's bubbles together once the turn is over", async () => {
     const h = phone(() => ({ ...talk, need: "ASK" }));
     await h.router.started("alice", "run");
     await h.router.receive("alice", from("bob", "hey", NOW + 1));
@@ -785,7 +706,6 @@ describe("Scoring private texts", () => {
     h.setTime(NOW + 5 * 60_000);
     await h.router.ended("alice", "run", false);
     expect(h.batches).toEqual([["hey\nfree later?"]]);
-    expect(h.snapshot().owed).toEqual({ "chat:direct:bob": NOW + 3 });
   });
 
   it("asks nothing mid-turn, and scores what came once the turn is over", async () => {
@@ -3017,7 +2937,7 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
         /^\[\w{3} \d{4}-\d{2}-\d{2} \d{2}:\d{2}\]\n- \[/,
       );
       expect(h.deliveries[0].message).toContain(
-        "Around now you should be wrapping up.",
+        "You meant to be done with this around now.",
       );
       expect(h.snapshot().pending).toHaveLength(0);
     });
@@ -3717,7 +3637,7 @@ describe("Human reply timing and task boundaries", () => {
     const { message, guidance } = h.deliveries[0];
     // Nothing about the activity, which they keep unless they choose.
     expect(guidance).toBeUndefined();
-    expect(message).not.toContain("delay_task");
+    expect(message).not.toContain("take_longer");
   });
 
   it("gives a steer only the guidance its turn lacks, and says what the turn was handed", async () => {
@@ -3774,7 +3694,7 @@ describe("Human reply timing and task boundaries", () => {
     ]);
     expect(h.deliveries[0].message).toContain("(chat:huddle:hall): ");
     expect(h.deliveries[0].message).toContain(
-      "Around now you should be wrapping up.",
+      "You meant to be done with this around now.",
     );
   });
 
@@ -3784,7 +3704,7 @@ describe("Human reply timing and task boundaries", () => {
     h.evaluateDecision.mockResolvedValue(answer("DEFER"));
     await h.router.receive("alice", stimulus("text"));
     h.setTime(NOW + HOUR);
-    h.tasks.set("alice", study("study", NOW + 2 * HOUR)); // delay_task
+    h.tasks.set("alice", study("study", NOW + 2 * HOUR)); // take_longer
     await h.router.drain("alice");
     expect(h.deliver).not.toHaveBeenCalled();
     h.tasks.set("alice", study("snack", NOW + 2 * HOUR)); // start_task

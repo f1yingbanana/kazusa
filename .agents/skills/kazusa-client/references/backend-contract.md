@@ -169,7 +169,7 @@ an ordinary call: mock `next/cache`.
 Records are the plugin's closed form (`anchorAt`, `levels`, `effects?`,
 `drain`), never precomputed levels: a level is a pure function of the record and
 sim time, so the client recomputes it from `useSimNow()` and nothing polls. A
-record changes only on `start_task`/`delay_task` and `desires.configure`, each
+record changes only on `start_task`/`take_longer` and `desires.configure`, each
 pushed as SSE `desires`.
 
 The timeline's `kinds` are `TIMELINE_KINDS`: the journal's kinds, with
@@ -481,7 +481,7 @@ characters; it never parses their prose.
 | Kind                                                     | Producer (same code path that writes the ledger)                                                 | Payload                                                                                                                                              |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `task.started`                                           | Taskman `start_task`, or what a player says (no `duration` or `endAt`)                           | `{ taskId, type, description, duration, endAt, summary?, monologue?, replacedTaskId? }`                                                              |
-| `task.delayed`                                           | Taskman `delay_task`                                                                             | `{ taskId, endAt, reason?, monologue? }`                                                                                                             |
+| `task.delayed`                                           | Taskman `take_longer`                                                                            | `{ taskId, endAt, reason?, monologue? }`                                                                                                             |
 | `message.sent`                                           | Messaging canonical acceptance                                                                   | `{ messageId, sequence, senderId, preview }`, with `actors` = sender + audience                                                                      |
 | `chat.created` / `chat.renamed` / `chat.members_changed` | Messaging chat management                                                                        | `{ title?, added?, removed? }`                                                                                                                       |
 | `clock.changed`                                          | Clock `set_speed` / `advance`                                                                    | `{ speed?, advancedMinutes? }`                                                                                                                       |

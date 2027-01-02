@@ -3,7 +3,7 @@ refusals as main and as this branch word them. Text only: the replay sends
 recorded prompts, so a change to how context is built is emulated here."""
 import re
 
-WITH_YOU = re.compile(r"^With you: (.*)$", re.M)
+WITH_YOU = re.compile(r"^(?:With you|You see): (.*)$", re.M)
 ENTRY = re.compile(r"(?:^|; )([^;`]*?) ?`([a-z0-9][a-z0-9_:-]*)`(?: \(([^)]*)\))?")
 
 # Who had just gone when the two recorded presence errors happened (REPORT 2.6):

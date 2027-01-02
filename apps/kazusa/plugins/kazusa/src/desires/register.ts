@@ -3,6 +3,7 @@ import { currentConfig } from "../current-config.ts";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { z } from "zod";
 import type { Clock } from "../clock/clock.ts";
+import { pluginSkillText } from "../skill-text.ts";
 import type { TaskExtension } from "../taskman/types.ts";
 import { DESIRES_CONFIG, type DesiresConfig } from "./config.ts";
 import {
@@ -16,9 +17,6 @@ import {
   resumeAfter,
   startEffects,
   stateOf,
-  isUnchanged,
-  targetOf,
-  transitions,
   type DesireRecord,
   type DesireStore,
 } from "./desires.ts";
@@ -46,15 +44,29 @@ export interface DesiresService {
   readonly settle: (agentId: string, at: number) => Promise<void>;
 }
 
+/**
+ * `{"\"satiety\"": "\"full\""}`, as Gemma writes it, without the quotes inside:
+ * refused 800 times in v8, and a quarter of those again.
+ */
+function unquoted(value: unknown): unknown {
+  if (typeof value !== "object" || value === null) return value;
+  const bare = (text: string) => text.replaceAll(/["'`\s]/gu, "");
+  return Object.fromEntries(
+    Object.entries(value).map(([name, change]) => [
+      bare(name),
+      typeof change === "string" ? bare(change) : change,
+    ]),
+  );
+}
+
 /** Validators bound to one world's catalog and states. */
 function createSchemas(config: DesiresConfig) {
   const names = config.catalog.map(({ name }) => name);
   const states = config.states.map(({ name }) => name);
   const desire = z.enum(names);
   const state = z.enum(states);
-  const transition = z.enum(transitions(config));
   return {
-    effects: z.partialRecord(desire, transition),
+    effects: z.preprocess(unquoted, z.partialRecord(desire, state)),
     get: z.object({ agentId: z.string().min(1) }),
     configure: z.object({
       agentId: z.string().min(1),
@@ -82,6 +94,7 @@ export function registerDesires(
   const { clock } = deps;
   const config = DESIRES_CONFIG.parse(api.pluginConfig?.desires ?? {});
   const schemas = createSchemas(config);
+  const text = pluginSkillText(api);
   const store = api.runtime.state.openKeyedStore<DesireRecord>({
     namespace: "desires",
     retention: "retained",
@@ -108,18 +121,16 @@ export function registerDesires(
       const effects = schemas.effects.safeParse(params.afterwards);
       if (!effects.success) {
         throw new Error(
-          `invalid afterwards: ${z.prettifyError(effects.error)}`,
+          text(
+            "kazusa-results#afterwards-unclear",
+            {
+              desires: config.catalog.map(({ name }) => name).join(", "),
+              levels: config.states.map(({ name }) => name).join(", "),
+            },
+            { agentId },
+          ),
         );
       }
-      // Only the afterwards state counts; the stated current state is the
-      // model's own reasoning aid and may be stale.
-      const targets = Object.fromEntries(
-        Object.entries(effects.data).flatMap(([name, value]) =>
-          value === undefined || isUnchanged(value)
-            ? []
-            : [[name, targetOf(value)]],
-        ),
-      );
       const anchored = anchorAt(config, await store.lookup(agentId), at);
       return {
         // Against the lease as written, which may end earlier than asked.
@@ -130,7 +141,7 @@ export function registerDesires(
               config,
               anchored,
               { id: task.id, until: Date.parse(task.endAt) },
-              targets,
+              effects.data,
             ),
           ),
       };

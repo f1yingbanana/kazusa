@@ -18,6 +18,7 @@ interface CommittedExtensions {
   readonly task: ActiveTask;
   /** Extension sentences, each prefixed with a space, or empty. */
   readonly notes: string;
+  readonly ahead: boolean;
   readonly payload: Readonly<Record<string, unknown>>;
 }
 
@@ -42,6 +43,7 @@ async function commitExtensions(
     reports.push((await extension.commit(task)) ?? extension);
   return {
     task,
+    ahead: reports.some(({ ahead }) => ahead),
     notes: reports
       .map(({ note }) => note?.trim())
       .filter((note): note is string => !!note)
@@ -94,21 +96,25 @@ export async function executeStartTask(
   if ("refusal" in extensions) {
     return {
       success: false,
-      message: `Task not started: ${extensions.refusal}`,
+      message: extensions.refusal,
     };
   }
   const lease = extensions.task;
   await ctx.store.register(ctx.agentId, lease);
   const priorSummary = params.summary?.trim();
-  const started = `${ctx.text("task-started", {
+  const doing = {
     type: lease.type,
     description: lease.description,
     minutes: Math.round(lease.duration),
     now: formatClock(timestamp, timestamp),
-  })}${extensions.notes} ${ctx.text("task-until", {
     // Say it's an end time: models read "Until about 05:09" as the current time.
     until: formatClock(Date.parse(lease.endAt), timestamp),
-  })}`;
+  };
+  // "You've started eating" and then a walk: they sat down at the table at once.
+  // The walk comes last: ending on the meal, they read the menu on the way.
+  const started = extensions.ahead
+    ? `${ctx.text("task-now", doing)} ${ctx.text("task-there", doing)}${extensions.notes}`
+    : `${ctx.text("task-started", doing)}${extensions.notes}`;
   const finished = !priorTask
     ? undefined
     : priorSummary
@@ -169,7 +175,7 @@ export async function executeDelayTask(
   const timestamp = ctx.clock.time();
   const current = await ctx.store.lookup(ctx.agentId);
   if (!current) {
-    return { success: false, message: "No active task in progress to delay." };
+    return { success: false, message: ctx.text("task-none", {}) };
   }
 
   if (!Number.isFinite(params.minutesLeft)) {
@@ -198,7 +204,7 @@ export async function executeDelayTask(
   if ("refusal" in extensions) {
     return {
       success: false,
-      message: `Task not delayed: ${extensions.refusal}`,
+      message: extensions.refusal,
     };
   }
   const lease = extensions.task;
@@ -210,14 +216,16 @@ export async function executeDelayTask(
     until: formatClock(Date.parse(lease.endAt), timestamp),
     now: formatClock(timestamp, timestamp),
   };
-  const message = `${
+  // Where they are comes first: told "you carry on" and then of the road,
+  // people walked in ten minutes early.
+  const message = `${ctx.text("task-now", delayed)}${extensions.notes} ${
     reason
       ? ctx.text("task-delayed-reason", {
           ...delayed,
           reason: /[.!?]$/.test(reason) ? reason : `${reason}.`,
         })
       : ctx.text("task-delayed", delayed)
-  }${extensions.notes}`;
+  }`;
   const payload = {
     taskId: lease.id,
     endAt: Date.parse(lease.endAt),

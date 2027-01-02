@@ -34,19 +34,20 @@ Write one record to each participant's private view of the conversation:
   speaker's own huddle here or, in none, in a new one with only them in it:
   talking to themselves, until someone turns to them. On the way it is said on
   the trip (Location's `wayOf`: place `way:<task id>`, "On the way to …"), where
-  nobody else stands; `to` anyone there is still refused (`aloud-on-the-way`).
+  nobody else stands; `to` anyone there is still refused (`aloud-not-here`).
   Their next conversation anywhere ends a one-person one without a line (live,
   106 of 180 refused `speak` calls on the way were people talking to
   themselves); so does being called into someone's conversation. Huddles never
   merge; a `mergedInto` left on an old one still sends replies on to where it
   went. Speaking into a huddle's address at its place walks over to it and takes
-  the speaker out of their other one (Sensei's `aloud` sends; characters have no
-  address to speak into). `leavePlace` (called by Location on every move)
-  removes the mover with a `*leaves, heading toward …*` line to those still in
-  it; moving to another huddle posts `*moves to another conversation*`. A huddle
-  with fewer than two left dissolves. Same frozen-audience rule; `manage_chat`
-  only `leave`s a huddle: `*steps back from the conversation*`, still at the
-  place. See [location](location.md) §4.6.
+  the speaker out of their other one (Sensei's `aloud` sends; a character's
+  `send_message` there speaks only in a talk they are in). `leavePlace` (called
+  by Location on every move) removes the mover with a
+  `*leaves, heading toward …*` line to those still in it; moving to another
+  huddle posts `*moves to another conversation*`. A huddle with fewer than two
+  left dissolves. Same frozen-audience rule; `manage_chat` only `leave`s a
+  huddle: `*steps back from the conversation*`, still at the place. See
+  [location](location.md) §4.6.
 
 Authorship is the `senderIdentity`, never the role. The same rule applies to
 direct and group chats:
@@ -146,25 +147,28 @@ in the installed SDK is distinct from conformance to the latest rolling docs.
 
 ## Conversation tools and routing metadata
 
-`send_message` takes a required `sessionKey` and `text`: it only ever writes
-into a chat, and refuses a huddle's address (`kazusa-results#text-only`). The
-caller supplies its own full key or the `chat:...` shorthand; the registry
-resolves the current members. Starting a chat is its own tool:
-`create_group({ members, title? })` for a text group (one other member is the
-canonical direct pair, and its title is ignored), which returns the address.
-What is said in person is `speak({ text, to? })`, with no address: one person
-talks in one conversation at a time. Talking and texting are separate tools
-because, sharing one, characters standing together ran in-person scenes in their
-group texts. A direct chat needs neither: `chat:direct:<id>` works on first
-contact. The address is required: an optional one was left out on 41% of
-follow-up sends. `text` is one plain string, a bubble per line: 1 to
-`messaging.maxBubbles` lines with words in them, each within the per-line limit
-in `SAID` (`conversations.ts`); blank lines are skipped, and more lines than the
-cap are refused (`kazusa-results#speech-lines`). (A list of strings broke in a
-new way each time it was repaired; see `SAID`.) Backticks or quotes around an ID
-in `to` or a `sessionKey` are stripped. **What a character reads is exactly what
-it writes**, and one function is the inverse of the other (`readAs`/`heardAs`
-and `written` in `conversations.ts`):
+`send_message` takes a required `sessionKey` and `text`: it writes into a chat.
+Given a huddle's address (`chatAfterTalk`), it says it there, as `speak` does,
+while they are still in that conversation; once they aren't, it texts whoever
+was still in it as they left (`leftWith`), in their direct chat or an unnamed,
+closed group of exactly them, started if there is none. The caller supplies its
+own full key or the `chat:...` shorthand; the registry resolves the current
+members. Starting a chat is its own tool: `create_group({ members, title? })`
+for a text group (one other member is the canonical direct pair, and its title
+is ignored), which returns the address. What is said in person is
+`speak({ text, to? })`, with no address: one person talks in one conversation at
+a time. Talking and texting are separate tools because, sharing one, characters
+standing together ran in-person scenes in their group texts. A direct chat needs
+neither: `chat:direct:<id>` works on first contact. The address is required: an
+optional one was left out on 41% of follow-up sends. `text` is one plain string,
+a bubble per line: 1 to `messaging.maxBubbles` lines with words in them, each
+within the per-line limit in `SAID` (`conversations.ts`); blank lines are
+skipped, and more lines than the cap are refused
+(`kazusa-results#speech-lines`). (A list of strings broke in a new way each time
+it was repaired; see `SAID`.) Backticks or quotes around an ID in `to` or a
+`sessionKey` are stripped. **What a character reads is exactly what it writes**,
+and one function is the inverse of the other (`readAs`/`heardAs` and `written`
+in `conversations.ts`):
 
 | Written and read      | Is                                                    |
 | :-------------------- | :---------------------------------------------------- |
@@ -790,15 +794,15 @@ audiences, ledger copies and notifications are unchanged per bubble.
   `Messaging.interrupt(agentId, { message, atPause })`, which aborts the outbox
   and keeps the message on the speech under way. Unsent bubbles are dropped and
   never reach any ledger; a text being typed is never sent. The result reports
-  `{ status: "interrupted", said, unsaid, meanwhile }`, and the tool's reply is
-  the usual JSON followed by `meanwhile` as its own text, read as a delivery is.
-  Perception marks it read when the next model call starts and adopts it when
-  one completes; a run that ends first (a limit, a failure) leaves it waiting
-  for the next turn. Handing the steer to the host instead, after the abort,
-  lost a race: the abort returned the tool, the next model call started, and the
-  steer landed only after the next send (live, 1-11 minutes of typing blind).
-  With `atPause`, a line being said aloud is finished first (`yielding`), then
-  the send stops.
+  `{ status: "interrupted", said, unsaid, meanwhile }`, and the tool's reply
+  says where they were cut off (`speech-cut-at`), then `meanwhile` as its own
+  text, read as a delivery is. Perception marks it read when the next model call
+  starts and adopts it when one completes; a run that ends first (a limit, a
+  failure) leaves it waiting for the next turn. Handing the steer to the host
+  instead, after the abort, lost a race: the abort returned the tool, the next
+  model call started, and the steer landed only after the next send (live, 1-11
+  minutes of typing blind). With `atPause`, a line being said aloud is finished
+  first (`yielding`), then the send stops.
 - **Everyone gone.** A conversation in person can end while someone is still
   talking in it: the other turns away, or leaves. `speak` then answers as an
   interrupted send does, with who went as its own text

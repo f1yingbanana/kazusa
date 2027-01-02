@@ -9,13 +9,13 @@ Usage: score_chain.py OUT.jsonl [OUT2.jsonl ...]
 """
 import collections, json, sys
 
-ACT = {"start_task", "delay_task"}
+ACT = {"start_task", "take_longer", "delay_task"}
 
 
 def ok(call):
     t = call["result"] or ""
     return call["name"] in ACT and not (
-        t.startswith(("Validation failed", "Task not", "Activity unchanged")) or "did not run" in t
+        t.startswith(("Validation failed", "Task not", "Activity unchanged", "You just chose to do", "How many more minutes")) or "did not run" in t
         or "moments ago" in t or "already chosen" in t.lower())
 
 
@@ -23,8 +23,8 @@ def score(r):
     calls = r["calls"]
     first = next((i for i, c in enumerate(calls) if ok(c)), None)
     after = [c for c in calls[first + 1:] if c["name"] in ACT] if first is not None else []
-    walked = next((i for i, c in enumerate(calls) if ok(c) and "walk over" in (c["result"] or "")), None)
-    on_way = sum(1 for c in calls if c["name"] == "speak" and any(w in (c["result"] or "").lower() for w in ("on your way", "you've set off")))
+    walked = next((i for i, c in enumerate(calls) if ok(c) and any(w in (c["result"] or "") for w in ("walk over", "Once you get there"))), None)
+    on_way = sum(1 for c in calls if c["name"] == "speak" and any(w in (c["result"] or "").lower() for w in ("on your way", "you've set off", "you don't see")))
     spoke_after = sum(1 for c in calls[(first or 0) + 1:] if c["name"] in ("speak", "send_message")) if first is not None else 0
     return {
         "chose": first is not None,

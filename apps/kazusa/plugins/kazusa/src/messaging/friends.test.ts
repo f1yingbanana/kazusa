@@ -262,7 +262,7 @@ describe("texting friends", () => {
     );
     await expect(text("yoshimi", "natsu")).rejects.toThrow(/hasn't accepted/);
     await expect(text("natsu", "yoshimi")).rejects.toThrow(
-      /You haven't accepted/,
+      /still waiting for you to a/,
     );
     await messaging.manageFriend("natsu", {
       action: "add",

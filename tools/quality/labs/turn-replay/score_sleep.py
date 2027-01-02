@@ -9,14 +9,14 @@ Usage: score_sleep.py OUT.jsonl [OUT2.jsonl ...]
 """
 import collections, json, re, sys
 
-ACT = {"start_task", "delay_task"}
+ACT = {"start_task", "take_longer", "delay_task"}
 MORNING = re.compile(r"\b(good morning|morning|woke|wakes? up|waking|alarm|sunrise|breakfast)\b", re.I)
 
 
 def ok(c):
     t = c["result"] or ""
     return not (t.startswith(("Validation failed", "Task not")) or "did not run" in t or "already chosen" in t
-                or "moments ago" in t)
+                or "moments ago" in t or t.startswith(("You just chose to do", "How many more minutes")))
 
 
 def text_of(args):

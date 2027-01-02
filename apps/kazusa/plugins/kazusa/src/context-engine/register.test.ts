@@ -342,7 +342,7 @@ describe("Native context-engine registration", () => {
         seeds: ["airi", "bob", "club_room"],
       }),
       // How much comes to mind is the character's context settings'; who is
-      // here is in With you, so not in People you know.
+      // here is in You see, so not in People you know.
       // Earlier episodes come to mind as well: the last three days, fading.
       {
         turn: true,
@@ -700,11 +700,6 @@ describe("Native context-engine registration", () => {
           text: "Lunch tomorrow?",
         },
         unread: 0,
-        awaiting: {
-          sender: "carol",
-          senderName: "Carol",
-          timestamp: SIM_TIME - 120_000,
-        },
       },
     ]);
     // The one they are in, and one that ended ten minutes ago.
@@ -755,23 +750,14 @@ describe("Native context-engine registration", () => {
       // A line with no room in the conversation block stays recallable.
       shown: ["m1", "m3"],
     });
-    expect(inbox).toHaveBeenCalledWith(
-      "alice",
-      SIM_TIME - 16 * 3_600_000,
-      SIM_TIME - 3_600_000,
-    );
-    // Whoever waits on them is on their mind.
-    expect(memory).toHaveBeenCalledWith(
-      expect.objectContaining({ unanswered: ["carol"] }),
-      expect.anything(),
-    );
+    expect(inbox).toHaveBeenCalledWith("alice", SIM_TIME - 16 * 3_600_000);
     const text = JSON.stringify(result.messages);
     expect(text).toContain("[bob 07:59] Are you coming?");
-    // A chat with a line lately shows in the tail, read lines and all; its
-    // row stays only because Carol waits on a reply.
+    // A chat with a line lately shows in the tail, read lines and all. They
+    // read Carol's, so it is no notification any more, answered or not.
     expect(text).toContain("Lunch tomorrow?");
     expect(text).not.toContain("An essay.");
-    expect(text).toContain("chat:direct:carol (carol)");
+    expect(text).not.toContain("chat:direct:carol (carol)");
     expect(text).not.toContain("chat:direct:bob (bob)");
   });
 
@@ -834,7 +820,7 @@ describe("Native context-engine registration", () => {
     expect(everything).not.toContain("user-invocable");
     expect(lookupTask).toHaveBeenCalledWith("alice");
     expect(JSON.stringify(result.messages)).toContain("Study for class");
-    expect(JSON.stringify(result.messages)).toContain("Status: under way");
+    expect(JSON.stringify(result.messages)).toContain("until about");
     expect(JSON.stringify(result.messages)).not.toContain("not-for-the-prompt");
   });
 });
@@ -983,7 +969,7 @@ describe("A turn's builds", () => {
       "Rested",
       "New outfit",
       "Library",
-      "Status: under way",
+      "until about",
     ])
       expect(context).toContain(text);
   });

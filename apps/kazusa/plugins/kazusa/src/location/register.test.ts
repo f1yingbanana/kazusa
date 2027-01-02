@@ -320,7 +320,14 @@ describe("location registration", () => {
       "afterwards",
       "where",
     ]);
-    expect(required("delay_task")).toEqual(["minutesLeft", "afterwards"]);
+    expect(required("take_longer")).toEqual(["minutesLeft", "afterwards"]);
+    // Left out anyway, it is where they are, not a refusal.
+    const start = tools.find((tool) => tool.name === "start_task") as
+      { prepareArguments?: (args: unknown) => unknown } | undefined;
+    expect(start?.prepareArguments?.({ type: "eating" })).toEqual({
+      type: "eating",
+      where: "",
+    });
   });
 
   it("starts everyone at home, records the trip and settles the arrival", async () => {
@@ -341,7 +348,7 @@ describe("location registration", () => {
     );
     expect(result.success).toBe(true);
     expect(result.message).toContain(
-      "It's 16:00, and you've started traveling: \"Walking to the club\". Traveling from Kazusa's Room to Club Room (usually 14 min on foot, 8 by bike); arriving Tue 2026-10-27 16:14. It lasts until",
+      "It's 16:00, and you've just started: \"Walking to the club\" (traveling), until about 16:14. You're only just leaving Kazusa's Room for Club Room: 14 min on foot, 8 by bike.",
     );
     expect(ledger.at(-1)?.metadata).toMatchObject({
       kind: "task.started",
@@ -374,7 +381,7 @@ describe("location registration", () => {
     // On arrival the club is new to her: the whole description, no card yet.
     expect(existsSync(card("kazusa", "club"))).toBe(false);
     expect(await location.whereabouts("kazusa", minutes(14), "")).toContain(
-      "New to you; you take it all in:",
+      "It's your first time here.",
     );
   });
 
@@ -385,14 +392,14 @@ describe("location registration", () => {
         type: "eating",
         description: "Cake at the club",
         duration: 30,
-        afterwards: { satiety: "low→full" },
+        afterwards: { satiety: "full" },
         where: "club",
       },
       context(),
     );
     expect(result.success).toBe(true);
     expect(result.message).toContain(
-      "You walk over from Kazusa's Room first (usually 14 min on foot, 8 by bike), arriving Tue 2026-10-27 16:14. It lasts until about 16:30.",
+      "It's 16:00. Once you get there: \"Cake at the club\" (eating), until about 16:30. You're only just leaving Kazusa's Room for Club Room: 14 min on foot, 8 by bike.",
     );
     // The activity goes on past the arrival; what she came for travels with
     // the trip.
@@ -453,10 +460,28 @@ describe("location registration", () => {
       context(),
     );
     expect(result.success).toBe(true);
-    expect(result.message).toContain("to Library");
+    expect(result.message).toContain("for Library");
     expect(uses).toEqual([
       { agentId: "kazusa", ids: ["library"], at: expect.any(Number) },
     ]);
+  });
+
+  it("takes no place as where they are, but asks where a trip goes", async () => {
+    const { context, location } = setup();
+    await location.place("kazusa", "library");
+    const start = (type: "studying" | "traveling") =>
+      executeStartTask(
+        { type, description: "On it", duration: 30, afterwards: {}, where: "" },
+        context(),
+      );
+    expect((await start("studying")).message).toContain("You're at Library.");
+    expect(await start("traveling")).toMatchObject({
+      success: false,
+      message: "Where do you want to go? Put the place in `where`.",
+    });
+    expect(await location.record("kazusa")).toMatchObject({
+      placeId: "library",
+    });
   });
 
   it("asks which place when their words could be several", async () => {
@@ -478,7 +503,7 @@ describe("location registration", () => {
     );
     expect(result.success).toBe(false);
     expect(result.message).toContain(
-      'More than one place you know could be "the usual room": Library `library`',
+      'Which "the usual room" do you mean: Library `library`',
     );
   });
 
@@ -498,7 +523,9 @@ describe("location registration", () => {
       context(),
     );
     expect(result.success).toBe(true);
-    expect(result.message).toContain("At my desk, in Kazusa's Room");
+    expect(result.message).toContain(
+      "You're in Kazusa's Room, at \"my desk\".",
+    );
   });
 
   it("writes nothing anywhere when another extension refuses", async () => {
@@ -537,7 +564,7 @@ describe("location registration", () => {
       ctx,
     );
     expect(delayed.message).toContain(
-      "Still on the way; arriving at Club Room Tue 2026-10-27 16:20.",
+      "You're on the way to Club Room, 15 min away.",
     );
     expect(delayed.payload).toMatchObject({ arriveAt: minutes(20) });
     expect((await location.record("kazusa"))?.trip?.arriveAt).toBe(minutes(20));
@@ -581,8 +608,8 @@ describe("location registration", () => {
     ).toBe(
       [
         "Kazusa's Room `room_kazusa` (Dorm). Tidy and dim.",
-        "With you: no one you've noticed.",
-        "Around you: Dorm `dorm` 1 min",
+        "You don't see anyone here.",
+        "Nearby: Dorm `dorm` 1 min",
         "Places you know: Library `library` 12 min on foot, 6 by bike",
       ].join("\n"),
     );
@@ -961,7 +988,7 @@ describe("location registration", () => {
       }),
     ).toBeUndefined();
     expect(await location.whereabouts("kazusa", minutes(14), "")).toContain(
-      "With you: `kurimura-airi` (talking); `yutori-natsu` (talking)",
+      "You see: `kurimura-airi` (talking); `yutori-natsu` (talking)",
     );
     // Recognition is handed the place too; company is people only.
     expect(await location.company("kazusa", minutes(14))).toEqual([
@@ -1062,7 +1089,7 @@ describe("location registration", () => {
     await tasks.register("kurimura-airi", reading("Baking chemistry"));
     const seen = () => location.whereabouts("kazusa", T0, "");
     expect(await seen()).toContain(
-      "With you: `kurimura-airi` (studying: Baking chemistry; talking with you); `yutori-natsu` (studying)",
+      "You see: `kurimura-airi` (studying: Baking chemistry; talking with you); `yutori-natsu` (studying)",
     );
     // In a conversation of her own, what exactly she studies stays there.
     huddles.push({ address: "chat:huddle:h2", members: ["yutori-natsu"] });

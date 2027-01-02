@@ -184,7 +184,7 @@ async function run(character, probe, arm, catalog) {
         );
         said = '{"status":"delivered"}';
         acted = true;
-      } else if (name === "start_task" || name === "delay_task") {
+      } else if (["start_task", "take_longer", "delay_task"].includes(name)) {
         out.tasks.push({
           name,
           type: input.type,

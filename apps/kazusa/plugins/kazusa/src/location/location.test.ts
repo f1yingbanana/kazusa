@@ -78,7 +78,7 @@ describe("location", () => {
       { placeId: "dorm", at: minutes(26) },
     ]);
     expect(move.note).toBe(
-      "Traveling from Club to Dorm (usually 13 min); arriving Tue 2026-10-27 16:26.",
+      "You're only just leaving Club for Dorm, 26 min away (usually 13 min).",
     );
     expect(move.payload).toEqual({
       where: "dorm",
@@ -115,9 +115,7 @@ describe("location", () => {
     });
     // The activity goes on past the arrival: nothing checks in at the door.
     expect(move).not.toHaveProperty("checkInAt");
-    expect(move.note).toBe(
-      "You walk over from Club first (usually 13 min), arriving Tue 2026-10-27 16:13.",
-    );
+    expect(move.note).toBe("You're only just leaving Club for Dorm: 13 min.");
   });
 
   it("refuses an activity elsewhere too short for the walk there", async () => {
@@ -155,7 +153,7 @@ describe("location", () => {
         }),
       ).toEqual({
         record: atClub,
-        note: "At Club.",
+        note: "You're at Club.",
         payload: { where: "club" },
       });
     }
@@ -170,7 +168,7 @@ describe("location", () => {
       }),
     ).toEqual({
       record: atClub,
-      note: "At the bench under the willow, in Club: somewhere only you have noticed so far.",
+      note: 'You\'re in Club, at "the bench under the willow".',
       payload: { where: "club", spot: "the bench under the willow" },
     });
   });
@@ -180,7 +178,7 @@ describe("location", () => {
       await start({ where: "Trinity Beach", task: task(30), travel: true }),
     ).toEqual({
       record: atClub,
-      note: "You don't know the way to \"Trinity Beach\": it isn't anywhere you know how to get to. You're still at Club.",
+      note: "You don't know how to get to \"Trinity Beach\". You're still at Club.",
       payload: { where: "club", unknown: "Trinity Beach" },
     });
   });
@@ -235,9 +233,7 @@ describe("location", () => {
       minutes(8),
       minutes(48),
     ]);
-    expect(delayed.note).toBe(
-      "Still on the way; arriving at Dorm Tue 2026-10-27 16:48.",
-    );
+    expect(delayed.note).toBe("You're on the way to Dorm, 44 min away.");
     expect(
       planDelay({ map, record, at: minutes(4), task: task(48, { id: "x" }) }),
     ).toEqual({});
@@ -252,8 +248,8 @@ describe("location", () => {
     expect(renderWhereabouts(map, atClub, T0, knowledge, 8)).toBe(
       [
         "Club `club` (Annex › School). The club.",
-        "With you: no one you've noticed.",
-        "Around you: Annex `annex` 1 min",
+        "You don't see anyone here.",
+        "Nearby: Annex `annex` 1 min",
         "Places you know: Dorm `dorm` 13 min; Room `room` 14 min",
       ].join("\n"),
     );
@@ -270,7 +266,7 @@ describe("location", () => {
         8,
       ),
     ).toBe(
-      "Cafe `cafe`. The cafe.\nNew to you; you take it all in: Warm light and old jazz.\nWith you: no one you've noticed.",
+      "Cafe `cafe`. The cafe.\nIt's your first time here. Warm light and old jazz.\nYou don't see anyone here.",
     );
     // What someone is doing: exactly, up close; only its kind, across the room.
     expect(
@@ -293,11 +289,11 @@ describe("location", () => {
         "h1",
       ),
     ).toContain(
-      "With you: Airi `airi` (eating: strawberry cake; talking with you); Natsu `natsu` (sleeping)",
+      "You see: Airi `airi` (eating: strawberry cake; talking with you); Natsu `natsu` (sleeping)",
     );
     const trip = (await start()).record!;
     expect(renderWhereabouts(map, trip, minutes(5), knowledge, 8)).toBe(
-      "On your way from Club to Dorm `dorm`; near School `school` now. Arriving Tue 2026-10-27 16:26.",
+      "You're on your way from Club to Dorm `dorm`, 21 min away; near School `school` now.",
     );
     expect(renderWhereabouts(map, undefined, T0, knowledge, 8)).toContain(
       "You haven't settled anywhere yet",

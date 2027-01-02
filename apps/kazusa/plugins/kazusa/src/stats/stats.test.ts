@@ -265,7 +265,7 @@ describe("a character's own changes", () => {
     const { description } = (
       tool.parameters.properties as { changes: { description: string } }
     ).changes;
-    expect(description).toContain("`{}` when nothing changes");
+    expect(description).toContain("`{}` when nothing does");
     expect(description).toContain(
       "gear: What you are wearing. One of: uniform (School uniform), gym (Gym clothes).",
     );

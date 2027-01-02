@@ -64,7 +64,7 @@ describe("taskman journal events", () => {
     });
 
     // What a reply says before changing activity is said first.
-    for (const name of ["start_task", "delay_task"])
+    for (const name of ["start_task", "take_longer"])
       expect(
         (tools.get(name) as { executionMode?: string } | undefined)
           ?.executionMode,
@@ -75,7 +75,7 @@ describe("taskman journal events", () => {
       description: "Reading",
       duration: 60,
     });
-    await tools.get("delay_task")?.execute("call-2", {
+    await tools.get("take_longer")?.execute("call-2", {
       minutesLeft: 65,
     });
 
@@ -252,7 +252,7 @@ describe("taskman wakes", () => {
         text,
       ]);
     expect(rows).toEqual([
-      ["task.started", 'Started eating.\n- Now: "Strawberry cake"'],
+      ["task.started", 'Started eating.\n- Then: "Strawberry cake"'],
       ["task.started", "Finished eating. Started working."],
       ["task.stopped", "Finished working."],
     ]);

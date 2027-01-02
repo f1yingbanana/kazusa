@@ -591,7 +591,7 @@ taskless**. Therefore, task deadlines possess an **attention floor of
 1. **When Brain is Idle**:
    - The deadline stimulus unconditionally wakes the character (`WAKE`) so they
      can reflect, transition activities, or extend the lease via `start_task` or
-     `delay_task`. Jev's `wake_decision` is bypassed (`hasDeadline === true`).
+     `take_longer`. Jev's `wake_decision` is bypassed (`hasDeadline === true`).
 2. **When Brain is Busy (Interruption in Progress)**:
    - Jev evaluates the incoming sensory bundle against the ongoing thought and
      active task:
@@ -707,7 +707,7 @@ interleave naturally in Kazusa:
 ### 8.6 Overdue and Taskless Check-ins
 
 A consumed one-shot deadline leaves an overdue activity when a turn ends without
-`start_task`/`delay_task`: the run failed, hit its limit, or the model chose
+`start_task`/`take_longer`: the run failed, hit its limit, or the model chose
 nothing. A new character can have no activity and no first alarm. Both get the
 same check-in, not a fabricated resting lease: the character is still at what
 they were doing, over time, until they decide otherwise.
@@ -774,7 +774,7 @@ discrete categorical attention decisions directly:
 | Multiple stimuli in `QUEUE_NEXT`        | When brain run completes, all queued items drained in a **single consolidated wake turn**.        |
 | Urgent B arrives while routine A queued | Collective evaluation promotes both A and B to steer the active turn together.                    |
 | Task deadline arrives while busy        | Coalesced flag set; delivered together with queued chats on next brain turn.                      |
-| Task extended during active turn        | If `delay_task` was called, stale deadline check is dropped when turn finishes.                   |
+| Task extended during active turn        | If `take_longer` was called, stale deadline check is dropped when turn finishes.                  |
 | Decision model unavailable / error      | `QUEUE_NEXT` (group chat `DEFER`): delivered now if idle, after the turn if busy; never dropped.  |
 | Process restart                         | Retained stimuli in `"inbox"` store recovered; re-evaluates against live clock and task.          |
 | Restart mid-turn                        | Custody reconciled with the brain transcript; a tombstoned `:brain` is cleared and retried once.  |
@@ -795,7 +795,7 @@ discrete categorical attention decisions directly:
 - **ContextEngine owns**: Assembling admitted context and stream tails for
   `:brain`. Assembly is strictly read-only and idempotent.
 - **Brain (`agent:<id>:brain`) owns**: Qualitative consciousness, tool execution
-  (`start_task`, `delay_task`, `send_message`), and narrative reasoning.
+  (`start_task`, `take_longer`, `send_message`), and narrative reasoning.
 
 ### 11.1 Development Human Player Ingress (`before_dispatch`)
 
@@ -847,20 +847,14 @@ waiting for a break, when they are busy, in a chat they wrote in during the last
 30 minutes. The first line after a quiet spell, a real need, a player and
 whoever `COMPELS` them still wait for the break.
 
-A text let go is marked read, so they keep what it said. For `weights.closed`
-sim minutes, or until something new arrives there, `send_message` from another
-of their turns into that chat is held back `weights.holds` times with a
-reminder, and logged; sent again, it goes. Never while a person, or a real
-question, is newer than their own last line there, and never for the desk they
-hold.
+A text let go is marked read, so they keep what it said, and nothing asks them
+to answer it: reading clears the notification, as on a phone.
 
 Someone outside the world (`isOutsider`) is no `player`: a visitor chat has
 hundreds of their lines an hour. A group line of theirs that names a character
 counts `pull` as at least `FRIEND`; the room's noise and their other chats don't
 tire them, only their own lines there past `weights.outsiderOwn`. Unnamed, it is
-weighed like any other. No visitor's line closes a chat, and what a character
-was let through to answer there is not held back. A crude line is the rubric's
-to rate `NOTHING`.
+weighed like any other. A crude line is the rubric's to rate `NOTHING`.
 
 ### 12.0.1 Scored talk in person (`talk-score.ts`)
 
@@ -959,7 +953,7 @@ Approved-but-not-yet-delivered stimuli stay in `state.pending` with
 
 An item is **ready** when it has no `until`, its `notBefore` has passed, or its
 bound task is over (the lease is gone, replaced, or past `endAt`). The boundary
-binds to the task **id**, not `endAt`: `delay_task` keeps the wait ("study ran
+binds to the task **id**, not `endAt`: `take_longer` keeps the wait ("study ran
 over"), `start_task` ends it ("gave up and checked my phone").
 
 When the brain is idle and **any** approved item is ready, Perception reserves

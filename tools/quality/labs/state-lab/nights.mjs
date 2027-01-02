@@ -226,7 +226,7 @@ async function night({ character, day, offset, record, page, variant }) {
           function: {
             name: "start_task",
             arguments: JSON.stringify({
-              afterwards: { energy: "low→full" },
+              afterwards: { energy: "full" },
               changes: {},
               description: "Lights out. Sleep until morning.",
               duration: 420,

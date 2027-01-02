@@ -29,7 +29,7 @@ import os
 import re
 import sqlite3
 
-WITH_YOU = re.compile(r"^With you: (.*)$", re.M)
+WITH_YOU = re.compile(r"^(?:With you|You see): (.*)$", re.M)
 ENTRY = re.compile(r"`([a-z0-9][a-z0-9_:-]*)`(?: \(([^)]*)\))?")
 
 
@@ -80,7 +80,7 @@ def runs_of(world, cast, start, end):
             data = event.get("data") or {}
             if kind == "context.compiled":
                 run["here"] = with_you(data.get("messages") or [])
-                stamp = re.search(r"\[(\w{3} \d{4}-\d{2}-\d{2} \d{2}:\d{2})\] Current simulation time",
+                stamp = re.search(r"\[(\w{3} \d{4}-\d{2}-\d{2} \d{2}:\d{2})\] (?:Current simulation time|Right now)",
                                   "\n".join(text_of(m.get("content")) for m in data.get("messages") or []))
                 run["sim"] = stamp.group(1) if stamp else None
             elif kind == "tool.call":
@@ -191,7 +191,7 @@ def main():
                     n["send_nobody_around"] += 1
             elif name == "speak":
                 n["speak"] += 1
-                if "isn't here" in result or "just left, so they can't hear" in result:
+                if any(w in result for w in ("isn't here", "just left, so they can't hear", "You don't see", "is already gone")):
                     n["speak_absent"] += 1
                     examples["speak_absent"].append((run["agent"], run["sim"], result[:120]))
                 if "on your way" in result.lower():

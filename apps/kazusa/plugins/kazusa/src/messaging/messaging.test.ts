@@ -848,7 +848,7 @@ describe("conversation routing and management", () => {
     ).rejects.toThrow("own chat");
     await expect(
       h.send({ requestId: "unknown", sessionKey: "chat:group:missing" }),
-    ).rejects.toThrow("you aren't in it");
+    ).rejects.toThrow("You can't find that chat");
     const outsiderKey = group.sessionKey.replace("agent:alice:", "agent:dave:");
     await expect(
       h.messaging.manageChat("dave", {
@@ -856,7 +856,7 @@ describe("conversation routing and management", () => {
         sessionKey: outsiderKey,
         members: ["dave"],
       }),
-    ).rejects.toThrow("you aren't in it");
+    ).rejects.toThrow("You can't find that chat");
     await h.messaging.manageChat("alice", {
       action: "remove_members",
       sessionKey: group.sessionKey,
@@ -870,7 +870,7 @@ describe("conversation routing and management", () => {
         },
         "carol",
       ),
-    ).rejects.toThrow("you aren't in it");
+    ).rejects.toThrow("You can't find that chat");
     const direct = await h.send({ requestId: "direct" });
     await expect(
       h.messaging.manageChat("bob", {
@@ -891,7 +891,7 @@ describe("conversation routing and management", () => {
     const address = `chat:group:${id.slice("group:".length)}`;
     await expect(
       h.messaging.manageChat("dave", { action: "join", sessionKey: address }),
-    ).rejects.toThrow("isn't open to join");
+    ).rejects.toThrow("You can't just join that chat");
     await expect(
       h.messaging.setJoinable("direct:missing", true),
     ).rejects.toThrow("No such group");
@@ -899,13 +899,13 @@ describe("conversation routing and management", () => {
     // Sending into it from outside: a closed group is just unavailable.
     await expect(
       h.send({ requestId: "closed", sessionKey: address }, "dave"),
-    ).rejects.toThrow("you aren't in it");
+    ).rejects.toThrow("You can't find that chat");
 
     await h.messaging.setJoinable(id, true);
     // An open one says how to join: list_chats can't find it for them.
     await expect(
       h.send({ requestId: "open", sessionKey: address }, "dave"),
-    ).rejects.toThrow("join it with `manage_chat` (action `join`) first");
+    ).rejects.toThrow("do that first with `manage_chat` (`join`)");
     const joined = await h.messaging.manageChat("dave", {
       action: "join",
       sessionKey: address,
@@ -951,7 +951,7 @@ describe("conversation routing and management", () => {
     await h.messaging.setJoinable(id, false);
     await expect(
       h.messaging.manageChat("erin", { action: "join", sessionKey: address }),
-    ).rejects.toThrow("isn't open to join");
+    ).rejects.toThrow("You can't just join that chat");
     expect((await h.messaging.listChats("dave"))[0]).not.toHaveProperty(
       "joinable",
     );
@@ -1566,7 +1566,7 @@ describe("composition presence", () => {
         result.sessionKey.replace("agent:alice:", "agent:carol:"),
         "typing",
       ),
-    ).rejects.toThrow("you aren't in it");
+    ).rejects.toThrow("You can't find that chat");
     h.messaging.clearTyping("alice", "group:elsewhere");
     expect(await h.messaging.getTyping("bob")).toHaveLength(1);
     await h.send({ requestId: "reply", sessionKey: result.sessionKey });
@@ -2187,7 +2187,7 @@ describe("paced speech", () => {
   });
 });
 
-describe("chats awaiting a reply", () => {
+describe("their chats lately", () => {
   const bobsChat = "agent:bob:chat:direct:alice";
   const alicesChat = "agent:alice:chat:direct:bob";
   const read = (
@@ -2202,10 +2202,10 @@ describe("chats awaiting a reply", () => {
       [sessionKey],
     );
 
-  it("lists chats where someone spoke after the reader and they read it", async () => {
+  it("lists chats with their last line and what is unread, which reading clears", async () => {
     const h = setup();
     const first = await h.send();
-    expect(await h.messaging.inbox("bob", NOW, NOW)).toEqual([
+    expect(await h.messaging.inbox("bob", NOW)).toEqual([
       {
         sessionKey: bobsChat,
         kind: "direct",
@@ -2223,49 +2223,20 @@ describe("chats awaiting a reply", () => {
       },
     ]);
     await read(h, "bob", bobsChat, first.messageId);
-    expect(await h.messaging.inbox("bob", NOW, NOW)).toMatchObject([
+    expect(await h.messaging.inbox("bob", NOW)).toMatchObject([
       {
         last: { text: "Hello" },
         unread: 0,
-        awaiting: { sender: "alice", senderName: "ALICE", timestamp: NOW },
       },
     ]);
-    // Their own line is theirs to read, and nothing waits on them.
-    expect(await h.messaging.inbox("alice", NOW, NOW)).toMatchObject([
+    // Their own line is never unread.
+    expect(await h.messaging.inbox("alice", NOW)).toMatchObject([
       { last: { sender: "alice", text: "Hello" }, unread: 0 },
     ]);
-    expect(
-      (await h.messaging.inbox("alice", NOW, NOW))[0]?.awaiting,
-    ).toBeUndefined();
-    expect(await h.messaging.inbox("bob", NOW + 1, NOW + 1)).toEqual([]);
-    const reply = await h.send(
-      { requestId: "reply", sessionKey: "chat:direct:alice", text: "Hi!" },
-      "bob",
-    );
-    expect((await h.messaging.inbox("bob", NOW, NOW))[0]?.awaiting).toBe(
-      undefined,
-    );
-    await read(h, "alice", alicesChat, reply.messageId);
-    expect((await h.messaging.inbox("alice", NOW, NOW))[0]?.awaiting).toEqual({
-      sender: "bob",
-      senderName: "BOB",
-      timestamp: NOW,
-    });
+    expect(await h.messaging.inbox("bob", NOW + 1)).toEqual([]);
   });
 
-  it("keeps a chat whose last line is their own for a shorter while", async () => {
-    const h = setup();
-    await h.send();
-    h.setNow(NOW + 2 * 3_600_000);
-    expect(
-      await h.messaging.inbox("alice", NOW - 3_600_000, NOW + 3_600_000),
-    ).toEqual([]);
-    expect(
-      await h.messaging.inbox("bob", NOW - 3_600_000, NOW + 3_600_000),
-    ).toHaveLength(1);
-  });
-
-  it("previews the newest line, and names the newest message they read as awaiting", async () => {
+  it("previews the newest line", async () => {
     const h = setup();
     const first = await h.send();
     h.setNow(NOW + 60_000);
@@ -2275,15 +2246,14 @@ describe("chats awaiting a reply", () => {
       text: "Still there?",
     });
     await read(h, "bob", bobsChat, first.messageId);
-    expect(await h.messaging.inbox("bob", NOW, NOW)).toMatchObject([
+    expect(await h.messaging.inbox("bob", NOW)).toMatchObject([
       {
         sessionKey: bobsChat,
         last: { timestamp: NOW + 60_000 },
         unread: 1,
-        awaiting: { timestamp: NOW },
       },
     ]);
-    expect((await h.messaging.inbox("bob", NOW, NOW))[0]?.last.text).toBe(
+    expect((await h.messaging.inbox("bob", NOW))[0]?.last.text).toBe(
       "Still there?",
     );
   });
@@ -2430,7 +2400,7 @@ describe("chats awaiting a reply", () => {
       ],
     });
     expect(opened?.keys).toHaveLength(2);
-    expect((await h.messaging.inbox("bob", NOW, NOW))[0]?.unread).toBe(0);
+    expect((await h.messaging.inbox("bob", NOW))[0]?.unread).toBe(0);
     // Nothing new: the last lines, none of them counted as new.
     expect(
       await h.messaging.readChat("bob", "chat:direct:alice"),
@@ -2457,7 +2427,7 @@ describe("chats awaiting a reply", () => {
     expect(opened?.lines.map((line) => line.text)).toEqual(
       Array.from({ length: 10 }, (_, index) => `Line ${index + 3}`),
     );
-    expect((await h.messaging.inbox("bob", NOW, NOW))[0]?.unread).toBe(0);
+    expect((await h.messaging.inbox("bob", NOW))[0]?.unread).toBe(0);
   });
 
   it("opens only a chat the reader is in, and keeps no speech to read", async () => {
@@ -2604,9 +2574,6 @@ describe("chats awaiting a reply", () => {
     expect(
       await h.messaging.chatFacts("alice", ["agent:alice:chat:direct:bob"]),
     ).toMatchObject([{ lastSpokeAt: NOW, unanswered: 0 }]);
-    expect(
-      (await h.messaging.inbox("alice", NOW, NOW))[0]?.awaiting,
-    ).toBeUndefined();
     finish();
     await slow;
   });
@@ -3035,11 +3002,14 @@ describe("huddles", () => {
     expect(h.chats.get(started.chatId)?.members).toEqual(["alice", "bob"]);
     await expect(
       aloud(h, "alice", { members: ["carol"], aloud: true }, "far"),
-    ).rejects.toThrow("carol isn't here with you, so they can't hear you.");
+    ).rejects.toThrow("You don't see carol around you.");
     h.places.delete("alice");
     await expect(
       aloud(h, "alice", { members: ["bob"], aloud: true }, "walking"),
-    ).rejects.toThrow("You've set off, so nobody is close enough to hear you");
+    ).rejects.toThrow("You don't see bob around you.");
+    // Not anywhere, they can still talk to themselves.
+    const alone = await aloud(h, "alice", { aloud: true }, "nowhere");
+    expect(h.chats.get(alone.chatId)?.members).toEqual(["alice"]);
   });
 
   it("tells a line to someone just gone that it came too late", async () => {
@@ -3056,14 +3026,23 @@ describe("huddles", () => {
         justLeft: async () => [{ id: "bob", at: NOW, toward: "Main Gate" }],
       },
     );
+    // The way characters speak: checked before the first line is composed.
+    await expect(
+      h.messaging.speak("alice", "Alice", {
+        aloud: true,
+        members: ["bob"],
+        messages: ["Wait!"],
+        requestId: "wait",
+      }),
+    ).rejects.toThrow("bob is already gone, off toward Main Gate");
     await expect(
       aloud(h, "alice", { members: ["bob"], aloud: true }, "bye"),
     ).rejects.toThrow(
-      "bob has already left, heading toward Main Gate, so they can't hear you. Text them with `send_message`, or go after them.",
+      "bob is already gone, off toward Main Gate. You could message them, or run after them with `start_task`.",
     );
     await expect(
       aloud(h, "alice", { members: ["carol"], aloud: true }, "far"),
-    ).rejects.toThrow("carol isn't here with you, so they can't hear you.");
+    ).rejects.toThrow("You don't see carol around you.");
   });
 
   it("turns to people one move at a time: joins, never splits or merges", async () => {
@@ -3179,7 +3158,7 @@ describe("huddles", () => {
         sessionKey: deAddress,
         title: "Ours",
       }),
-    ).rejects.toThrow("can only be left");
+    ).rejects.toThrow("You can only step out of it");
 
     // The first named, in the order named, says where you talk.
     const ca = await aloud(
@@ -3232,7 +3211,7 @@ describe("huddles", () => {
         { sessionKey: `chat:huddle:${ab.chatId.slice("huddle:".length)}` },
         "late",
       ),
-    ).rejects.toThrow("That conversation is over");
+    ).rejects.toThrow("This conversation is over");
   });
 
   it("still waits for someone who left the conversation before the text", async () => {
@@ -3310,7 +3289,7 @@ describe("huddles", () => {
       text: "One more.",
     });
     expect(again.chatId).toBe(said.chatId);
-    // Nobody is close enough to hear them on the way.
+    // Not there yet: nobody at the far end hears them.
     await expect(
       h.messaging.send("alice", "ALICE", {
         requestId: "hi-bob",
@@ -3318,7 +3297,7 @@ describe("huddles", () => {
         members: ["bob"],
         text: "Bob!",
       }),
-    ).rejects.toThrow("You've set off");
+    ).rejects.toThrow("You don't see bob around you. You could message them.");
     // Arrived: talking here ends what they said to themselves on the way,
     // without a line nobody would hear.
     ways.delete("alice");
@@ -3350,7 +3329,8 @@ describe("huddles", () => {
     );
     h.places.set("dave", "street");
     await expect(turnTo(h.messaging, "alice", ["dave"])).rejects.toThrow();
-    await expect(turnTo(h.messaging, "alice", ["alice"])).rejects.toThrow();
+    // Naming only themselves is talking on where they are.
+    await turnTo(h.messaging, "alice", ["alice"]);
   });
 
   it("talks to some of a big group where it stands, pulling nobody aside", async () => {
@@ -3410,7 +3390,10 @@ describe("huddles", () => {
       undefined,
       undefined,
       new AbortController().signal,
-      { justLeft },
+      {
+        justLeft,
+        wayOf: async (id) => ({ placeId: `way:${id}`, title: "On the way" }),
+      },
     );
     h.places.set("alice", "club").set("bob", "club");
     // So slow that only setNow moves time along.
@@ -3445,7 +3428,7 @@ describe("huddles", () => {
       status: "interrupted",
       said: ["*waves*"],
       unsaid: ["No more skipping meals!"],
-      ended: expect.stringContaining("turned away before you finished"),
+      ended: expect.stringContaining("stopped listening before you finished"),
     });
 
     // During the only line: nothing was heard, and it still says why.
@@ -3456,7 +3439,7 @@ describe("huddles", () => {
       status: "interrupted",
       said: [],
       unsaid: ["Bob?"],
-      ended: expect.stringContaining("turned away before you finished"),
+      ended: expect.stringContaining("stopped listening before you finished"),
     });
 
     // Left the place: told where they went, not that they turned away.
@@ -3471,10 +3454,10 @@ describe("huddles", () => {
     expect(await third.said).toMatchObject({
       status: "interrupted",
       said: ["*waves*"],
-      ended: expect.stringContaining("heading toward Main Gate"),
+      ended: expect.stringContaining("off toward Main Gate"),
     });
 
-    // Both on their way by then: neither is anywhere, so nobody turned away.
+    // Each on their own way by then: nobody turned away.
     h.places.set("bob", "club");
     const fourth = await say("fourth", [wave, "Me too!"]);
     justLeft.mockResolvedValue([]);
@@ -3485,7 +3468,7 @@ describe("huddles", () => {
     expect(await fourth.said).toMatchObject({
       status: "interrupted",
       said: ["*waves*"],
-      ended: expect.stringContaining("isn't here with you"),
+      ended: expect.stringContaining("You don't see bob around you"),
     });
   });
 
@@ -3584,7 +3567,7 @@ describe("huddles", () => {
         text: "Still here?",
         requestId: "late",
       }),
-    ).rejects.toThrow("That conversation is over");
+    ).rejects.toThrow("This conversation is over");
   });
 });
 

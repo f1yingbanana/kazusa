@@ -48,15 +48,12 @@ desires: {
 
 ### 1.2 Task effects (`afterwards`)
 
-`start_task` and `delay_task` both require
-`afterwards: { <name>: "<current>→<afterwards>" }`: only the desires the
-activity changes (`{}` when none). The `start_task` schema is generated from the
-catalog: one description naming each desire with its description, plus one
-example (`a night's sleep: { "energy": "low→full" }`); `propertyNames` limits
-keys to the catalog and the value enum holds every transition between different
-states (12 for four states). `delay_task` carries a short schema that points at
-`start_task`. No skill text explains it. Only the afterwards state is used; the
-stated current state is the model's reasoning aid and may be stale.
+`start_task` and `take_longer` both require `afterwards: { <name>: "<level>" }`,
+the level it ends at: only the desires the activity changes (`{}` when none).
+The `start_task` schema is generated from the catalog: one description with two
+examples, each desire with its description, and the levels. `take_longer`
+carries a short one that points at `start_task`. The extension validates the
+names and levels and says the valid ones when it can't (`afterwards-unclear`).
 
 At the transition time $t_0$ with level $L_0$ and planned end $t_{\text{end}}$,
 each listed desire moves toward its target state's `level` $L^*$ at
@@ -65,10 +62,8 @@ $$r = \frac{L^* - L_0}{t_{\text{end}} - t_0}\ \text{points/hour}$$
 
 and holds once it reaches $L^*$. Unlisted desires drain normally.
 
-- **An afterwards state equal to the current one means no change**, and the
-  schema accepts an unchanged value (`fine→fine`) and drops it: rejecting it
-  only made the model retry `start_task` (live, 2026-10-28). It is also a guard
-  for stale `from` states: a restated `fine` would otherwise prop desires up
+- **An afterwards state equal to the current one means no change**, and is
+  dropped, never refused. A restated `fine` would otherwise prop desires up
   forever, and a restated `low` would raise a level at the bottom of `low`.
 - **Magnitude** comes from the chosen state, **speed** from the duration: a
   30-minute nap to `fine` and an 8-hour sleep to `full` both need no calibration
@@ -77,9 +72,9 @@ and holds once it reaches $L^*$. Unlisted desires drain normally.
   halfway. There is no separate settlement ratio.
 - **Effects stop at the planned end.** After it, or with no task, every desire
   drains at its rate. A stalled or overdue character keeps getting hungry.
-- **`delay_task` restates effects** from the current level to the new end, so an
-  activity that changes in nature mid-way ("waiting for Sensei" becoming "eating
-  with Sensei") still counts.
+- **`take_longer` restates effects** from the current level to the new end, so
+  an activity that changes in nature mid-way ("waiting for Sensei" becoming
+  "eating with Sensei") still counts.
 
 #### Why these choices (live runs, GLM-5.2, 2026-10-28)
 
@@ -92,7 +87,11 @@ and holds once it reaches $L^*$. Unlisted desires drain normally.
 - With bare state values and one property per desire, the model filled every
   property with its current state and copied that pattern from its own brain
   history, so a later sleep came out as `energy: low` (no change). Transition
-  values fixed it: fresh calls were `{ "energy": "fine→full" }` alone.
+  values (`fine→full`) fixed it, and the field was then renamed `afterwards`.
+- Transitions were dropped on 2027-01-02: the code only ever used the end, and
+  on Gemma 4 they no longer kept unchanged desires out (36% of 52,671 pairs in
+  v8 named no change). Not yet tried live: watch for present levels in
+  `afterwards`.
 
 ### 1.3 Closed form (zero ticks)
 
@@ -106,10 +105,10 @@ $d$ at time $t \ge t_a$, let the effect end at $u = \min(t, \max(t_a,
 - Unaffected: $L = L_a - \lambda_d \cdot (t - t_a)$
 
 then clamp to $[0, 100]$, where `toward` moves without overshooting and
-$\lambda_d$ is the character's drain. Every `start_task`/`delay_task` re-anchors
-at its sim time before the lease is written, so a failed lease write leaves the
-old effects continuing from a correct anchor. A clock pause or `clock_advance`
-needs no work: the level is a pure function of sim time.
+$\lambda_d$ is the character's drain. Every `start_task`/`take_longer`
+re-anchors at its sim time before the lease is written, so a failed lease write
+leaves the old effects continuing from a correct anchor. A clock pause or
+`clock_advance` needs no work: the level is a pure function of sim time.
 
 ### 1.4 Rendering
 
@@ -163,7 +162,7 @@ or reward clamp: an interrupted task has simply accrued less.
     planned end time, elapsed minutes, and remaining duration).
   - The framework does not force rigid machine-level pause/resume locks. The
     agent autonomously evaluates its priorities to decide whether to:
-    1. **Delay/Extend** the task lease via `delay_task` (e.g. extending study
+    1. **Delay/Extend** the task lease via `take_longer` (e.g. extending study
        time after chatting with a friend).
     2. **Transition** via `start_task`, recording the current task's outcome in
        `summary` and naming the next task (e.g. stopping study to hang out).

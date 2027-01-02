@@ -8,8 +8,9 @@ user-invocable: false
 disable-model-invocation: true
 ---
 
-Plain factual notices filled by code. `{placeholders}` are interpolated at
-runtime (`{until}` is a clock time, with the day only when it isn't today).
+What crosses someone's mind when something happens or can't: what they see or
+remember, never how the game works. `{placeholders}` are filled by code
+(`{until}` is a clock time, with the day only when it isn't today).
 
 The `ledger-*` sections are what the activity log keeps of each change, which a
 character reads back under Recent activities: what they did and who with on the
@@ -18,13 +19,12 @@ show (`DIALOGUE.activityWordsHours`). The first line is `ledger-finished`,
 `ledger-with` and `ledger-started`, as far as each applies; `ledger-went` and
 `ledger-now` are the lines after. An extension is logged with no text. The
 `task-*` sections are the tool's result, read once: what they finished, what
-they started, location and travel details, then `task-until`. The `chat-read`
-sections head the chat's lines, and `recall-yours` and `recall-everyone` one
-entry each.
+they started, then location and travel details. The `chat-read` sections head
+the chat's lines, and `recall-yours` and `recall-everyone` one entry each.
 
 ## lookup-limit
 
-That is all you can find right now.
+You've racked your brain enough for now. Go with what you have.
 
 ## recall-yours
 
@@ -36,7 +36,7 @@ Everyone knows:
 
 ## recall-chats
 
-What was said, from your chats:
+What you remember from your chats:
 
 ## recall-nothing
 
@@ -44,13 +44,12 @@ Nothing comes to mind.
 
 ## second-activity
 
-This did not run: you've already chosen what you're doing, and at {now} it has
-only just begun. When it ends, or something new comes up, you'll choose again.
+You just chose to do "{description}" {minutes} min ago.
 
 ## out-of-time
 
-This call did not run: you're nearly out of time to act now. You can still
-speak, and choose what you do next if you haven't yet.
+This moment is almost over. Say what you still want to say, and if you haven't
+decided what to do next, decide now.
 
 ## context-full
 
@@ -60,51 +59,30 @@ your turn. A fresh run takes it from there.
 
 ## hard-limit
 
-This reaction turn is over, so this call did not run.
-
-## aloud-on-the-way
-
-You've set off, so nobody is close enough to hear you until you get there.
+This moment is over. End with `NO_REPLY`.
 
 ## aloud-not-here
 
-{who} isn't here with you, so they can't hear you. Text them with
-`send_message`, or go where they are.
+You don't see {who} around you. You could message them.
 
 ## aloud-gone
 
-{who} has already left, so they can't hear you. Text them with `send_message`,
-or go after them.
+{who} is already gone. You could message them, or run after them with
+`start_task`.
 
 ## aloud-gone-toward
 
-{who} has already left, heading toward {place}, so they can't hear you. Text
-them with `send_message`, or go after them.
-
-## aloud-not-there
-
-You aren't there, so nobody in it can hear you.
+{who} is already gone, off toward {place}. You could message them, or run after
+them with `start_task`.
 
 ## aloud-unheard
 
-{who} didn't hear you: they're in another conversation over there.
-
-## aloud-self
-
-You named yourself, so this did not run. Name the people you are talking to, or
-leave `to` out.
-
-## conversation-over
-
-That conversation is over. `speak` to start a new one here.
+{who} didn't hear you over their own conversation. To join in, walk over and
+talk only to them.
 
 ## turned-away
 
-{who} turned away before you finished, so they didn't hear the rest.
-
-## text-only
-
-That's a conversation in person, so this did not run. Say it with `speak`.
+{who} stopped listening before you finished.
 
 ## console-elsewhere
 
@@ -113,18 +91,12 @@ this did not run.
 
 ## persons-chat
 
-That chat isn't one you write in, so nothing was sent. Answer people where they
-wrote to you.
-
-## left-chat
-
-Not sent yet: you already read the latest messages in that chat and chose not to
-reply. If you have news, an answer or a question for them, send this again and
-it will go through. If it's only chatter, leave it.
+You can't text in that chat. Answer people where they wrote to you.
 
 ## chats-none
 
-No chats found. To text a few people at once, make a group with `create_group`.
+There's no chat like that. To message a few people at once, start a group with
+`create_group`.
 
 ## chat-read
 
@@ -136,7 +108,7 @@ No chats found. To text a few people at once, make a group with `create_group`.
 
 ## chat-read-nothing-new
 
-Nothing new in {chat} since you last read it. The last lines there:
+Nothing new in {chat} since you last looked. The last texts there:
 
 ## chat-read-row
 
@@ -148,64 +120,74 @@ You
 
 ## chat-read-empty
 
-Nothing has been said in {chat} yet.
+Nobody has written anything in {chat} yet.
 
 ## chat-read-aloud
 
-{chat} is a conversation in person: what was said there is not kept to read.
-
-## chat-read-none
-
-You are not in that chat. `list_chats` without an address lists the ones you are
-in.
+{chat} was people talking out loud, so there's nothing to read.
 
 ## speak-empty
 
-There was nothing to say in that, so nothing was said.
+You didn't actually say or do anything.
+
+## speech-said
+
+Said.
+
+## speech-sent
+
+Sent.
+
+## speech-cut
+
+You got through {said} of your {of} lines before you were cut off.
+
+## speech-cut-at
+
+You were cut off at "{heard}"
 
 ## speak-sticker
 
-Stickers are for texting, so nothing was said.
+Stickers are for texting. Say it, or show it with an _action_.
 
 ## speech-lines
 
-That's more than {maxBubbles} lines at once, so none of it went out. Say the
-part that matters now; the rest can follow once they've answered.
+That's more than {maxBubbles} lines at once, so you hold back. Say the part that
+matters, and let them answer.
 
 ## conversation-leave-only
 
-An in-person conversation can only be left, so this did not run.
+That's people talking in person, not a group chat. You can only step out of it.
 
 ## guest-unreachable
 
-{who} writes in from outside and can only be reached inside the chats they
-message into.
+You only know {who} from the chats they write in. Answer them there.
 
 ## friend-needed
 
-You and {who} aren't friends, so this did not go through. Send a friend request
-with `manage_friend` (`{id}`).
+You and {who} aren't friends on here yet. Send a request first with
+`manage_friend` (`add`, `{id}`).
 
 ## friend-waiting
 
-{who} hasn't accepted your friend request yet, so this did not go through.
+{who} hasn't accepted your friend request yet.
 
 ## friend-unanswered
 
-You haven't accepted {who}'s friend request, so this did not go through. Accept
-it with `manage_friend` (action `add`, `{id}`) to send them a message.
+{who} is still waiting for you to accept their friend request. Do that first
+with `manage_friend` (`add`, `{id}`).
 
 ## friend-gone
 
-You're not on {who}'s friends list any more, so this did not go through.
+You're not on {who}'s friends list any more.
 
 ## friend-asked
 
-Your friend request to {who} is sent.
+You've sent {who} a friend request.
 
 ## friend-accepted
 
-You and {who} are now friends. Message them at `chat:direct:{id}`.
+You and {who} are friends now. Their chat is `chat:direct:{id}`.
 
 ## friend-already-friends
 
@@ -213,19 +195,19 @@ You and {who} are already friends.
 
 ## friend-already-asked
 
-{who} still hasn't answered your last request.
+{who} hasn't answered your friend request yet.
 
 ## friend-deleted
 
-You deleted {who} from your friends list.
+{who} is off your friends list.
 
 ## friend-declined
 
-You declined {who}'s friend request.
+You turned down {who}'s friend request.
 
 ## friend-withdrawn
 
-You cancelled your friend request to {who}.
+You took back your friend request to {who}.
 
 ## friend-not-friends
 
@@ -233,26 +215,25 @@ You cancelled your friend request to {who}.
 
 ## chat-not-joinable
 
-That chat isn't open to join, so this did not run.
+You can't just join that chat. Someone in it has to add you.
 
 ## chat-leave
 
-Leave this group? You can't come back unless someone adds you. Call again to
-confirm.
+Leave this group? You can't come back unless someone adds you. If you're sure,
+do it again.
 
 ## chat-leave-open
 
-Leave this group? Call again to confirm.
+Leave this group? If you're sure, do it again.
 
 ## chat-join-first
 
-You aren't in that group, so this did not run. It's open to anyone: join it with
-`manage_chat` (action `join`) first.
+You aren't in that group yet. Anyone can join: do that first with `manage_chat`
+(`join`).
 
 ## chat-unavailable
 
-That chat is gone or you aren't in it, so this did not run. `list_chats` shows
-the chats you are in.
+You can't find that chat. `list_chats` shows the ones you're in.
 
 ## outside-repository
 
@@ -264,11 +245,16 @@ the chats you are in.
 
 ## task-started
 
-It's {now}, and you've started {type}: "{description}".
+It's {now}, and you've just started: "{description}" ({type}), until about
+{until}.
 
-## task-until
+## task-now
 
-It lasts until about {until}.
+It's {now}.
+
+## task-there
+
+Once you get there: "{description}" ({type}), until about {until}.
 
 ## state-changed
 
@@ -280,16 +266,15 @@ Your {name} is already {value}.
 
 ## state-not-yours
 
-{name} cannot be changed directly by you.
+You can't just change your {name}.
 
 ## page-unknown
 
-Nothing kept under {name} yet. Closest matches:
+Not written down yet: you have no notes on {name}. Did you mean one of these?
 
 {pages}
 
-If it's one of those, call again with the id in backticks. Otherwise call again
-with `new`: true.
+If so, use the id in backticks. If it's none of them, set `new` to `true`.
 
 ## task-finished
 
@@ -305,11 +290,11 @@ Finished {type}: "{summary}".
 
 ## task-delayed
 
-It's {now}; you carry on until about {until}.
+You keep at it until about {until}.
 
 ## task-delayed-reason
 
-It's {now}; you carry on until about {until}. {reason}
+You keep at it until about {until}. {reason}
 
 ## ledger-started
 
@@ -325,16 +310,25 @@ Finished {type}.
 
 ## ledger-now
 
-- Now: "{description}"
+- Then: "{description}"
 
 ## ledger-with
 
 With {people}.
 
+## task-none
+
+You're not doing anything right now. Start something with `start_task`.
+
 ## task-no-estimate
 
-Activity unchanged. Pass `minutesLeft` with your estimate from now.
+How many more minutes do you need? Your best guess will do.
+
+## afterwards-unclear
+
+How will you feel after this? Only what changes, like `energy`: `full`.
+Feelings: {desires}. Levels, lowest first: {levels}.
 
 ## where-which
 
-More than one place you know could be "{where}": {places}. Say which one.
+Which "{where}" do you mean: {places}?

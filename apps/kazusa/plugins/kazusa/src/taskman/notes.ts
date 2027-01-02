@@ -62,7 +62,7 @@ const textOf = (content: unknown): string =>
  * What they meant to say or do never happened, and it isn't a note.
  */
 const TYPED_CALL =
-  /\[(?:face|sticker)\s*=|`(?:speak|send_message)`|\b(?:speak|send_message|start_task|delay_task)[({]|"(?:speak|send_message|start_task|delay_task)"\s*:|<\|?[\w"]*\|>/u;
+  /\[(?:face|sticker)\s*=|`(?:speak|send_message)`|\b(?:speak|send_message|start_task|take_longer)[({]|"(?:speak|send_message|start_task|take_longer)"\s*:|<\|?[\w"]*\|>/u;
 
 /** The text of a run's last assistant message, without `NO_REPLY`. */
 function closingText(messages: readonly unknown[]): string | undefined {

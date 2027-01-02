@@ -1,5 +1,6 @@
 import { createConsole } from "../console.ts";
 import { beginTurn } from "../turn.ts";
+import { openTaskStore } from "../taskman/store.ts";
 import { forgetRegistration, hostShare, inBackground } from "../background.ts";
 import { createHash, randomUUID } from "node:crypto";
 import {
@@ -137,7 +138,11 @@ export function registerPerception(
   },
 ): Perception {
   const lifetime = new AbortController();
-  const endBrainRun = registerBrainRunLimits(api, deps.clock);
+  const endBrainRun = registerBrainRunLimits(
+    api,
+    deps.clock,
+    openTaskStore(api),
+  );
   // Perception keeps the decisions worth showing for the timeline; this only
   // broadcasts them to live observers.
   const onDecision = (

@@ -29,7 +29,7 @@ export interface ActiveTask {
 /** The keyed-store operations Taskman uses. */
 export type TaskStore = StateStore<ActiveTask>;
 
-/** A lease about to be written by `start_task` or `delay_task`. */
+/** A lease about to be written by `start_task` or `take_longer`. */
 export interface TaskTransition {
   readonly kind: "started" | "delayed";
   readonly agentId: string;
@@ -44,6 +44,8 @@ export interface TaskTransition {
 export interface TaskCommitReport {
   /** One sentence added to the ledger row and the tool result. */
   readonly note?: string;
+  /** Their trip comes first: the activity begins when they get there. */
+  readonly ahead?: boolean;
   /** Structured fields merged into the ledger row's journal payload. */
   readonly payload?: Readonly<Record<string, unknown>>;
 }
@@ -73,7 +75,7 @@ export interface TaskExtension {
   readonly startTaskParametersFor?: (
     agentId: string | undefined,
   ) => Readonly<Record<string, unknown>>;
-  /** The same properties for `delay_task`, which may refer to `start_task`. */
+  /** The same properties for `take_longer`, which may refer to `start_task`. */
   readonly delayTaskParameters: Readonly<Record<string, unknown>>;
   /** Required properties; each tool requires only the ones it takes. */
   readonly required: readonly string[];

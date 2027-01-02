@@ -441,27 +441,6 @@ describe("brainRequest", () => {
         .seeds,
     ).toEqual(["natsu", "user:sensei", "library"]);
   });
-
-  it("does not let those owed a reply crowd out who is speaking", () => {
-    write(
-      "agents/kazusa/wiki/characters/mine.md",
-      "---\nname: Mine Aomori\n---\nA Sister.\n",
-    );
-    const entities = retrieve(
-      index,
-      brainRequest({
-        agentId: "kazusa",
-        prompt:
-          "Incoming chats:\n- [Natsu `natsu` Fri] (chat:direct:natsu): hi",
-        awaiting: ["mine"],
-        now: NOW,
-      }),
-    );
-    expect(entities[0].id).toBe("natsu");
-    expect(entities.find(({ id }) => id === "mine")?.signals).toEqual([
-      "salience",
-    ]);
-  });
 });
 
 describe("vectors", () => {
@@ -683,12 +662,12 @@ describe("one recall", () => {
       stimulus: "the night ledger counts",
       now: NOW,
     }).filter((found) => found.id === "ledger");
-    const more = (words: number) => `(+${words} more)`;
+    const more = () => "(you know more)";
     expect(recallEntry(entity, nameOf, "the night ledger", more)).not.toContain(
-      "more)",
+      "know more)",
     );
     const capped = recallEntry(entity, nameOf, "counts at night", more);
-    expect(capped).toMatch(/\(\+\d+ more\)/u);
+    expect(capped).toMatch(/\(you know more\)/u);
     expect(capped.split(/\s+/u).length).toBeLessThan(RECALL_ENTRY_WORDS + 20);
   });
 
@@ -927,7 +906,7 @@ describe("one recall", () => {
     expect(text).toBe("");
   });
 
-  it("says how much more of a page they know when it shows only part, and how to recall it", () => {
+  it("says that they know more of a page when it shows only part, and how to recall it", () => {
     write(
       "world/concepts/desk_duty.md",
       "---\nsummary: Students take turns at the desk.\nknown: { everyone: knows }\n---\n# Desk Duty\n\nWhoever is on the rota joins the front chat when their turn begins and leaves it when it ends, saying goodbye to whoever is still there, and hands over to the next person.\n",
@@ -946,15 +925,13 @@ describe("one recall", () => {
       estimate: (t: string) => Math.ceil(t.length / 4),
       nameOf,
       focus: { now: NOW },
-      more: (
-        entity: { readonly world?: { readonly name: string } },
-        words: number,
-      ) => `(+${words} more: recall "${entity.world?.name}")`,
+      more: (entity: { readonly world?: { readonly name: string } }) =>
+        `(more: recall "${entity.world?.name}")`,
     };
     const duty = found.find((entity) => entity.id === "desk_duty")!;
     const shown = renderOnYourMind([duty], options).text;
     expect(shown).toMatch(
-      /^Desk Duty `desk_duty`: Students take turns at the desk\. \(\+\d+ more: recall "Desk Duty"\)$/,
+      /^Desk Duty `desk_duty`: Students take turns at the desk\. \(more: recall "Desk Duty"\)$/,
     );
     expect(shown).not.toContain("joins the front chat");
     // Nothing held back worth a marker: none.
@@ -1013,9 +990,9 @@ describe("one recall", () => {
       estimate: (t) => Math.ceil(t.length / 4),
       nameOf,
       focus: { now: NOW },
-      more: (_entity, words) => `(+${words})`,
+      more: () => "(you know more)",
     }).text;
-    expect(marked).toContain("(+21)");
+    expect(marked).toContain("(you know more)");
   });
 
   it("shows the passage the moment is most about, as it was cut, three a turn at most", () => {

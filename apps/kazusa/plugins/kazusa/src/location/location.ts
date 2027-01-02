@@ -1,4 +1,3 @@
-import { formatSimTime } from "../context-engine/format.ts";
 import { personLabel } from "../person-label.ts";
 import { plainLinks } from "../memory/page.ts";
 import type { ActiveTask, TaskTransition } from "../taskman/types.ts";
@@ -127,6 +126,23 @@ export interface PlannedMove {
 const nameOf = (map: WorldMap, id: string): string =>
   map.places.get(id)?.name ?? id;
 
+/**
+ * Minutes until someone on a trip gets there. Said as minutes, not as a time of
+ * arrival: shown "you get there 10:11" at 10:01, people burst through the door
+ * in the same breath (2026-12-31).
+ */
+export function minutesLeft(trip: Pick<Trip, "arriveAt">, at: number): number {
+  return Math.max(1, Math.ceil((trip.arriveAt - at) / 60_000));
+}
+
+/** Where someone on a trip is, as they read it. */
+export const underWay = (
+  map: WorldMap,
+  trip: Pick<Trip, "to" | "arriveAt">,
+  at: number,
+): string =>
+  `You're on the way to ${nameOf(map, trip.to)}, ${minutesLeft(trip, at)} min away.`;
+
 /** The usual route's legs, scaled from `departAt` to `arriveAt`. */
 function tripTo(
   map: WorldMap,
@@ -167,9 +183,10 @@ function tripTo(
 
 /**
  * Where a new activity happens. Nothing is refused: `where` is a place id or
- * name, or the character's own words for a spot where they are. A trip is the
- * activity; anything else elsewhere starts with a walk over at the usual pace.
- * Getting in is the character's to play out on arrival.
+ * name, or the character's own words for a spot where they are; empty, it is
+ * wherever they are. A trip is the activity; anything else elsewhere starts
+ * with a walk over at the usual pace. Getting in is the character's to play out
+ * on arrival.
  */
 export async function planStart(params: {
   readonly map: WorldMap;
@@ -180,25 +197,36 @@ export async function planStart(params: {
   readonly travel: boolean;
 }): Promise<PlannedMove> {
   const { map, at, task, travel } = params;
-  const target = resolvePlace(map, params.where);
+  const spot = params.where.trim();
+  const target = spot ? resolvePlace(map, spot) : undefined;
   const here = params.record ? standing(params.record, at) : undefined;
+  if (!spot && travel)
+    throw new Error("Where do you want to go? Put the place in `where`.");
+  // No place said: where they are.
+  if (!spot)
+    return here
+      ? {
+          record: here,
+          note: `You're at ${nameOf(map, here.placeId)}.`,
+          payload: { where: here.placeId },
+        }
+      : {};
   if (!target) {
-    const spot = params.where.trim();
     if (!here) {
-      return { note: `At ${spot}.`, payload: { spot } };
+      return { note: `You're at "${spot}".`, payload: { spot } };
     }
     // A trip needs a route. Live, Kazusa "walked to Trinity Beach" and was
     // told "At Trinity Beach, in West Annex", so she thought she was there.
     if (travel) {
       return {
         record: here,
-        note: `You don't know the way to "${spot}": it isn't anywhere you know how to get to. You're still at ${nameOf(map, here.placeId)}.`,
+        note: `You don't know how to get to "${spot}". You're still at ${nameOf(map, here.placeId)}.`,
         payload: { where: here.placeId, unknown: spot },
       };
     }
     return {
       record: here,
-      note: `At ${spot}, in ${nameOf(map, here.placeId)}: somewhere only you have noticed so far.`,
+      note: `You're in ${nameOf(map, here.placeId)}, at "${spot}".`,
       payload: { where: here.placeId, spot },
     };
   }
@@ -210,7 +238,7 @@ export async function planStart(params: {
     !routesFrom(map, here.placeId).has(target.id)
   ) {
     throw new Error(
-      `There's no way you know of from ${nameOf(map, here.placeId)} to ${target.name}.`,
+      `You don't know any way to get from ${nameOf(map, here.placeId)} to ${target.name}.`,
     );
   }
   const endAt = Date.parse(task.endAt);
@@ -230,7 +258,7 @@ export async function planStart(params: {
   payload.where = destination;
 
   if (!here) {
-    notes.push(`At ${nameOf(map, destination)}.`);
+    notes.push(`You're at ${nameOf(map, destination)}.`);
     return {
       record: { placeId: destination, since: at },
       note: notes.join(" "),
@@ -238,7 +266,7 @@ export async function planStart(params: {
     };
   }
   if (destination === here.placeId) {
-    notes.push(`${travel ? "Around" : "At"} ${nameOf(map, destination)}.`);
+    notes.push(`You're at ${nameOf(map, destination)}.`);
     return { record: here, note: notes.join(" "), payload };
   }
 
@@ -265,15 +293,12 @@ export async function planStart(params: {
       }
     : walk;
   const usual = describeTravel(routeBetween(map, here.placeId, destination));
-  if (travel) {
-    notes.push(
-      `Traveling from ${nameOf(map, here.placeId)} to ${nameOf(map, destination)} (usually ${usual}); arriving ${formatSimTime(trip.arriveAt)}.`,
-    );
-  } else {
-    notes.push(
-      `You walk over from ${nameOf(map, here.placeId)} first (usually ${usual}), arriving ${formatSimTime(trip.arriveAt)}.`,
-    );
-  }
+  const [from, to] = [here.placeId, destination].map((id) => nameOf(map, id));
+  notes.push(
+    minutesLeft(trip, at) === Math.round(trip.usualMinutes)
+      ? `You're only just leaving ${from} for ${to}: ${usual}.`
+      : `You're only just leaving ${from} for ${to}, ${minutesLeft(trip, at)} min away (usually ${usual}).`,
+  );
   return {
     record: { ...here, trip },
     note: notes.join(" "),
@@ -320,7 +345,7 @@ export function planDelay(params: {
   return {
     record: { ...record, trip: { ...trip, arriveAt, legs } },
     // "Now arriving at …" read as being there already (Gemma 4, 2026-12-03).
-    note: `Still on the way; arriving at ${nameOf(map, trip.to)} ${formatSimTime(arriveAt)}.`,
+    note: underWay(map, { to: trip.to, arriveAt }, at),
     payload: { arriveAt },
   };
 }
@@ -391,7 +416,7 @@ export function renderWhereabouts(
   const position = positionAt(record, at);
   if (position.kind === "traveling") {
     const { trip } = position;
-    return `On your way from ${nameOf(map, position.from)} to ${nameOf(map, trip.to)} \`${trip.to}\`; near ${nameOf(map, position.near)} \`${position.near}\` now. Arriving ${formatSimTime(trip.arriveAt)}.`;
+    return `You're on your way from ${nameOf(map, position.from)} to ${nameOf(map, trip.to)} \`${trip.to}\`, ${minutesLeft(trip, at)} min away; near ${nameOf(map, position.near)} \`${position.near}\` now.`;
   }
   const place = map.places.get(position.placeId);
   if (!place) return `Somewhere unknown (${position.placeId}).`;
@@ -439,15 +464,15 @@ export function renderWhereabouts(
     place.bodyMarkdown.replace(/^#[^\n]*\n+/u, "").split(/^## /mu)[0] ?? "",
   ).trim();
   if (!knowledge.known.has(place.id) && description) {
-    lines.push(`New to you; you take it all in: ${description}`);
+    lines.push(`It's your first time here. ${description}`);
   }
   // Said even when empty: texts like "I'm right outside" otherwise go
   // uncontradicted, and characters act as if the sender were there.
   if (company.length === 0) {
-    lines.push("With you: no one you've noticed.");
+    lines.push("You don't see anyone here.");
   } else {
     lines.push(
-      `With you: ${company
+      `You see: ${company
         .map(({ id, name, activity, doing, huddle }) => {
           const talking =
             huddle === undefined
@@ -466,9 +491,7 @@ export function renderWhereabouts(
     );
   }
   if (around.length > 0) {
-    lines.push(
-      `Around you: ${renderTravelTimes(map, place.id, around, limit)}`,
-    );
+    lines.push(`Nearby: ${renderTravelTimes(map, place.id, around, limit)}`);
   }
   if (onMind.length > 0) {
     lines.push(`Places you know: ${renderTravelTimes(map, place.id, onMind)}`);

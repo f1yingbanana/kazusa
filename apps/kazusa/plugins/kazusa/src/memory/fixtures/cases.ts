@@ -15,7 +15,6 @@ export interface RetrievalCase {
   readonly prompt?: string;
   readonly task?: string;
   readonly here?: readonly string[];
-  readonly awaiting?: readonly string[];
   readonly semantic?: boolean;
   /** Must come up. */
   readonly expect?: readonly string[];
@@ -144,13 +143,6 @@ export const CASES: readonly RetrievalCase[] = [
       "[Tue 2026-03-10 12:01]\n- [Tobin Vell `tobin-vell` Tue 2026-03-10 12:00] (chat:direct:tobin-vell): hey\n- [Ilse Dray `ilse-dray` Tue 2026-03-10 12:01] (chat:direct:ilse-dray): hello",
     expect: ["tobin-vell", "ilse-dray"],
   }),
-  north(
-    "recognition",
-    "those owed a reply stay behind the speaker",
-    PRIYA,
-    "quick question",
-    { awaiting: ["lena-fischer", "dan-okafor"], first: "alex" },
-  ),
 
   // Names: how people actually refer to one another.
   salt("names", "full name", MARA, "have you spoken with Oswin Hale?", {
