@@ -1587,6 +1587,8 @@
       "deleteFriend": "Eliminar amigo",
       "endPlay": "Hacer que {name} deje de jugar",
       "endPlayError": "No se pudo terminar su partida",
+      "mainCharacter": "Personaje principal",
+      "mainCharacterHint": "Piensa a ritmo normal",
       "makeActive": "Activar",
       "makeInactive": "Desactivar",
       "latestTurnFailed": "El último turno falló"
@@ -2953,6 +2955,12 @@
         "slowTurnMinutes": {
           "label": "Pensar como máximo una vez cada",
           "description": "Mientras tanto, los mensajes de otros personajes secundarios esperan."
+        },
+        "mainCharacters": {
+          "label": "Personajes principales",
+          "description": "Nunca se ralentizan.",
+          "add": "Añadir un personaje",
+          "remove": "Quitar a {name}"
         },
         "minActivityMinutes": {
           "label": "Actividad más corta",

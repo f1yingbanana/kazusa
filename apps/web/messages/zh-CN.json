@@ -1587,6 +1587,8 @@
       "deleteFriend": "删除好友",
       "endPlay": "让 {name} 停止扮演",
       "endPlayError": "无法结束对方的扮演",
+      "mainCharacter": "主角",
+      "mainCharacterHint": "始终以正常速度思考",
       "makeActive": "让其登场",
       "makeInactive": "让其退场",
       "latestTurnFailed": "最近一回合失败"
@@ -2953,6 +2955,12 @@
         "slowTurnMinutes": {
           "label": "最短思考间隔",
           "description": "在此期间，其他配角发来的消息会先等着。"
+        },
+        "mainCharacters": {
+          "label": "主角",
+          "description": "永远不会放慢。",
+          "add": "添加角色",
+          "remove": "移除 {name}"
         },
         "minActivityMinutes": {
           "label": "最短活动时长",

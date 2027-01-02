@@ -16,6 +16,7 @@ import {
   describe,
   expect,
   it,
+  onTestFinished,
   vi,
 } from "vitest";
 import { hasPermission, type MachineResource } from "@kazusa/client";
@@ -71,6 +72,8 @@ const mocks = vi.hoisted(() => ({
   pictures: {},
   saveContext: vi.fn(),
   saveSimulation: vi.fn(),
+  mainCharacters: [] as string[],
+  cast: [] as { id: string; name: string; kind: "agent"; aliases: string[] }[],
   saveCatalog: vi.fn(),
   saveVoiceSettings: vi.fn(),
   selectModel: vi.fn(),
@@ -204,12 +207,17 @@ vi.mock("@/hooks/use-simulation-settings", () => {
   const inherited = {
     slowAfterHours: 6,
     slowTurnMinutes: 90,
+    mainCharacters: [],
     minActivityMinutes: 10,
   };
   return {
     useSimulationSettings: () => ({
       enabled: true,
-      data: { inherited, overrides: {}, effective: inherited },
+      data: {
+        inherited,
+        overrides: {},
+        effective: { ...inherited, mainCharacters: mocks.mainCharacters },
+      },
       error: undefined,
       save: mocks.saveSimulation,
     }),
@@ -470,11 +478,12 @@ vi.mock("@/hooks/use-brain", () => ({
 
 vi.mock("@/hooks/use-characters", () => ({
   useCast: () => [],
+  useCharacterStatus: () => undefined,
   useCharacter: (id?: string) =>
     id ? { id, name: "Hoshino", kind: "character" } : undefined,
   useCharacters: () => ({
-    characters: [],
-    byId: new Map(),
+    characters: mocks.cast,
+    byId: new Map(mocks.cast.map((one) => [one.id, one])),
     isLoading: false,
     error: undefined,
   }),
@@ -1034,6 +1043,33 @@ describe("SimulationSettings", () => {
     expect(mocks.saveSimulation).toHaveBeenCalledWith({
       slowTurnMinutes: 120,
       minActivityMinutes: 15,
+    });
+  });
+
+  it("adds and removes main characters, keeping one who was deleted", async () => {
+    mocks.saveSimulation.mockResolvedValue(true);
+    mocks.mainCharacters = ["gone", "hoshino"];
+    mocks.cast = ["Hoshino", "Shiroko"].map((name) => ({
+      id: name.toLowerCase(),
+      name,
+      kind: "agent",
+      aliases: [],
+    }));
+    onTestFinished(() => {
+      mocks.mainCharacters = [];
+      mocks.cast = [];
+    });
+    render(createElement(SimulationSettings));
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Add a character" }),
+      { target: { value: "shi" } },
+    );
+    fireEvent.click(await screen.findByRole("option", { name: "Shiroko" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Hoshino" }));
+    expect(screen.queryByText("Hoshino")).toBeNull();
+    await agent.act({ steps: [{ ref: "Save changes", action: "press" }] });
+    expect(mocks.saveSimulation).toHaveBeenCalledWith({
+      mainCharacters: ["gone", "shiroko"],
     });
   });
 

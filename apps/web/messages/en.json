@@ -1587,6 +1587,8 @@
       "deleteFriend": "Delete friend",
       "endPlay": "Stop {name} playing",
       "endPlayError": "Couldn't stop them playing",
+      "mainCharacter": "Main character",
+      "mainCharacterHint": "Thinks at full speed",
       "makeActive": "Make active",
       "makeInactive": "Make inactive",
       "latestTurnFailed": "Latest turn failed"
@@ -2953,6 +2955,12 @@
         "slowTurnMinutes": {
           "label": "Think at most once every",
           "description": "In between, messages from other minor characters wait."
+        },
+        "mainCharacters": {
+          "label": "Main characters",
+          "description": "They never slow down.",
+          "add": "Add a character",
+          "remove": "Remove {name}"
         },
         "minActivityMinutes": {
           "label": "Shortest activity",

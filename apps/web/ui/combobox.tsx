@@ -44,7 +44,7 @@ const INPUT =
 
 export const COMBOBOX_LIST = cx(
   POPUP,
-  "max-h-[min(20rem,var(--available-height))] w-(--anchor-width) min-w-60 gap-0.5 overflow-y-auto rounded-[1rem] p-1",
+  "max-h-[min(20rem,var(--available-height))] w-(--anchor-width) min-w-56 gap-0.5 overflow-y-auto rounded-[1rem] p-1",
 );
 
 export const COMBOBOX_ITEM =

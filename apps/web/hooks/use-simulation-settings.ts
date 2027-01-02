@@ -2,6 +2,7 @@
 
 import type {
   SimulationOverrides,
+  SimulationSettings,
   SimulationSettingsResponse,
 } from "@kazusa/client";
 import { useCallback } from "react";
@@ -16,7 +17,10 @@ import {
 } from "@/lib/source/simulation/http";
 import { toast } from "@/ui/toast";
 
-/** How the world's characters are simulated. `save` replaces its choices. */
+/**
+ * How the world's characters are simulated. `save` replaces its choices;
+ * `setMain` changes one character among them.
+ */
 export function useSimulationSettings() {
   const t = useTranslations("hooks.simulation");
   const { resolved } = useSources();
@@ -28,11 +32,19 @@ export function useSimulationSettings() {
     { revalidateOnFocus: false },
   );
 
-  const save = useCallback(
-    async (overrides: SimulationOverrides): Promise<boolean> => {
+  const write = useCallback(
+    async (
+      saved: () => Promise<SimulationSettingsResponse>,
+      optimistic?: (data: SimulationSettingsResponse) => SimulationSettings,
+    ): Promise<boolean> => {
       if (!canManage) return false;
       try {
-        await mutate(saveSimulationSettings(overrides), { revalidate: false });
+        await mutate(saved(), {
+          revalidate: false,
+          ...(optimistic && data
+            ? { optimisticData: { ...data, effective: optimistic(data) } }
+            : {}),
+        });
         return true;
       } catch (error) {
         toast.error(t("saveError"), {
@@ -41,8 +53,35 @@ export function useSimulationSettings() {
         return false;
       }
     },
-    [canManage, mutate, t],
+    [canManage, data, mutate, t],
   );
 
-  return { enabled, data, error, save };
+  const save = useCallback(
+    (overrides: SimulationOverrides) =>
+      write(() => saveSimulationSettings(overrides)),
+    [write],
+  );
+
+  const setMain = useCallback(
+    (id: string, main: boolean) => {
+      const marked = ({ effective }: SimulationSettingsResponse) => {
+        const others = effective.mainCharacters.filter((one) => one !== id);
+        return main ? [...others, id] : others;
+      };
+      return write(
+        async () => {
+          // Read again first: the other settings may have changed elsewhere.
+          const now = await fetchSimulationSettings();
+          return await saveSimulationSettings({
+            ...now.overrides,
+            mainCharacters: marked(now),
+          });
+        },
+        (shown) => ({ ...shown.effective, mainCharacters: marked(shown) }),
+      );
+    },
+    [write],
+  );
+
+  return { enabled, data, error, save, setMain };
 }

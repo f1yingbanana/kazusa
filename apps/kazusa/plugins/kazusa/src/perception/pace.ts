@@ -17,7 +17,7 @@ export interface Pace {
  * Minor characters, whom no player has written to in a while, are simulated
  * less: what reaches them waits, unjudged, for one turn every so often, or for
  * the end of their activity. They go on living, so their friends still hear
- * from them.
+ * from them. The world's main characters never are (`Perception.slowed`).
  *
  * The sim time when what waits wakes a slowed character, past when it is due,
  * or undefined at full pace. Asleep, they sleep on.

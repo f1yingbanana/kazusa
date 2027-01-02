@@ -6,14 +6,18 @@ import {
   type SimulationSettings as Settings,
   type SimulationSettingsResponse,
 } from "@kazusa/client";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslations } from "use-intl";
+import { useCharacters } from "@/hooks/use-characters";
 import { useSimulationSettings } from "@/hooks/use-simulation-settings";
+import { AddPicker } from "@/ui/combobox";
 import { NumberField } from "@/ui/field";
 import { Note } from "@/ui/note";
 import { Callout, SaveBar, SettingsPage, SettingsSection } from "@/ui/settings";
 import { SwitchRow } from "@/ui/switch";
 import { toast } from "@/ui/toast";
+import { useCharacterOptions } from "../characters/character-picker";
+import { PickedPersonChip } from "../characters/person-chip";
 import { Unavailable } from "./unavailable";
 
 const NUMBERS = {
@@ -26,7 +30,10 @@ type NumberName = keyof typeof NUMBERS;
 /** Shown when slowing down is turned on in a world that never does. */
 const SLOW_AFTER_HOURS = 6;
 
-type Draft = { readonly slow: boolean } & Record<NumberName, number | null>;
+type Draft = {
+  readonly slow: boolean;
+  readonly mainCharacters: readonly string[];
+} & Record<NumberName, number | null>;
 
 const draftOf = (settings: Settings): Draft => ({
   ...settings,
@@ -37,6 +44,56 @@ const draftOf = (settings: Settings): Draft => ({
       : settings.slowAfterHours,
 });
 
+/** Who never slows down. */
+function MainCharacters({
+  ids,
+  onChange,
+}: {
+  ids: readonly string[];
+  onChange: (ids: readonly string[]) => void;
+}) {
+  const t = useTranslations("settingsPages.simulation.fields.mainCharacters");
+  const labelId = useId();
+  const { byId } = useCharacters();
+  const { options } = useCharacterOptions({ exclude: ids, agentOnly: true });
+  // Someone deleted since stays marked, unseen.
+  const people = ids.flatMap((id) => byId.get(id) ?? []);
+  return (
+    <div role="group" aria-labelledby={labelId} className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span id={labelId} className="text-sm font-bold">
+            {t("label")}
+          </span>
+          <p className="text-xs leading-normal text-ui-soft">
+            {t("description")}
+          </p>
+        </div>
+        <AddPicker
+          label={t("add")}
+          placeholder={t("add")}
+          options={options}
+          onAdd={(id) => onChange([...ids, id])}
+          className="w-full max-w-none shrink-0 sm:w-56 [&_input]:h-10"
+        />
+      </div>
+      {people.length ? (
+        <ul className="flex flex-wrap gap-1.5">
+          {people.map((person) => (
+            <li key={person.id} className="max-w-full">
+              <PickedPersonChip
+                person={person}
+                removeLabel={t("remove", { name: person.name })}
+                onRemove={() => onChange(ids.filter((id) => id !== person.id))}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 function SimulationForm({
   data,
   onSave,
@@ -46,10 +103,11 @@ function SimulationForm({
 }) {
   const t = useTranslations("settingsPages.simulation");
   const saved = draftOf(data.effective);
-  const [edited, setEdited] = useState<Draft | null>(null);
+  const [edited, setEdited] = useState<Partial<Draft>>({});
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
-  const draft = edited ?? saved;
+  const draft: Draft = { ...saved, ...edited };
+  const edit = (change: Partial<Draft>) => setEdited({ ...edited, ...change });
 
   const problemOf = (name: NumberName): string | undefined => {
     if (!draft.slow && name !== "minActivityMinutes") return undefined;
@@ -71,7 +129,7 @@ function SimulationForm({
   };
 
   const discard = () => {
-    setEdited(null);
+    setEdited({});
     setTried(false);
   };
 
@@ -86,13 +144,16 @@ function SimulationForm({
       slowTurnMinutes: draft.slow
         ? draft.slowTurnMinutes
         : saved.slowTurnMinutes,
+      mainCharacters: draft.mainCharacters,
       minActivityMinutes: draft.minActivityMinutes,
     });
     setSaving(true);
     try {
       const overrides = Object.fromEntries(
         Object.entries(chosen).filter(
-          ([name, value]) => value !== data.inherited[name as keyof Settings],
+          ([name, value]) =>
+            JSON.stringify(value) !==
+            JSON.stringify(data.inherited[name as keyof Settings]),
         ),
       );
       if (!(await onSave(overrides))) return;
@@ -115,7 +176,7 @@ function SimulationForm({
         value={draft[name]}
         error={tried ? problemOf(name) : undefined}
         onValueChange={(value) => {
-          if (value !== draft[name]) setEdited({ ...draft, [name]: value });
+          if (value !== draft[name]) edit({ [name]: value });
         }}
       />
     );
@@ -136,12 +197,16 @@ function SimulationForm({
             label={t("fields.slow.label")}
             hint={t("fields.slow.hint")}
             checked={draft.slow}
-            onCheckedChange={(slow) => setEdited({ ...draft, slow })}
+            onCheckedChange={(slow) => edit({ slow })}
           />
           {draft.slow ? (
             <>
               {number("slowAfterHours")}
               {number("slowTurnMinutes")}
+              <MainCharacters
+                ids={draft.mainCharacters}
+                onChange={(mainCharacters) => edit({ mainCharacters })}
+              />
             </>
           ) : null}
         </div>
