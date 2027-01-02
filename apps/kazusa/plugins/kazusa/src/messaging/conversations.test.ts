@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import {
+  actionBubbles,
   heardAs,
   lines,
   readAs,
@@ -38,7 +39,172 @@ describe("stickerBubbles", () => {
   });
 });
 
+describe("speech between two actions", () => {
+  const said = (line: string) =>
+    tidyBubbles([line], true).map((bubble) => written(bubble));
+
+  it("is said, not read as part of one long action", () => {
+    for (const line of [
+      "*Sighs* What a day. *Shakes head*",
+      "*Leans in close* What a day. *Shakes her head*",
+      "*Nods* *Smiles* Fine. *Walks off*",
+      "*nods* Fine. *walks over to the window and looks out at the rain* *Go.*",
+      "*笑* 你好。 *挥手*",
+      "*叹气*好吧*点头*",
+      "Stop. *grabs your arm* *Never* do *this*",
+    ])
+      expect(said(line)).toEqual([{ text: line }]);
+  });
+
+  it("leaves an action that holds asterisks whole", () => {
+    for (const action of [
+      'renames the chat to "*cool*"',
+      'writes "*你好*" on the board',
+      'looks at the sign reading "Stop. *please* Help."',
+      "nom* *nom",
+      "leans in closer*, peering at the cake",
+    ])
+      expect(said(`*${action}*`)).toEqual([{ text: action, type: "action" }]);
+  });
+});
+
+describe("actionBubbles", () => {
+  it("gives an action between sentences a bubble of its own", () => {
+    for (const [line, bubbles] of [
+      ["*pouts* No fair!", ["*pouts*", "No fair!"]],
+      ["*whispers* ...Sensei?", ["*whispers*", "...Sensei?"]],
+      ["*sighs*... Where is it?", ["*sighs*", "... Where is it?"]],
+      ["Soba? *laughs softly*", ["Soba?", "*laughs softly*"]],
+      ["I like it. *smiles*", ["I like it.", "*smiles*"]],
+      ["Swoosh!! 💨 *ducks*", ["Swoosh!! 💨", "*ducks*"]],
+      ["This is perfect.*nods*", ["This is perfect.", "*nods*"]],
+      ["*waves* Hi! *smiles*", ["*waves*", "Hi!", "*smiles*"]],
+      ["Fine. *checks it* Go on.", ["Fine.", "*checks it*", "Go on."]],
+      ["*seufzt* Na gut.", ["*seufzt*", "Na gut."]],
+      ["*suspira* ¡Vale!", ["*suspira*", "¡Vale!"]],
+      ["*вздыхает* Ладно.", ["*вздыхает*", "Ладно."]],
+    ] as const)
+      expect(actionBubbles(line)).toEqual(bubbles);
+  });
+
+  it("knows a long one in any script, capitals or none", () => {
+    const sighs = "*Sighs and puts the last of the cups away*";
+    expect(actionBubbles(`${sighs} What a day.`)).toEqual([
+      sighs,
+      "What a day.",
+    ]);
+    const looks = "*直起身，环顾房间，目光落在角落的画板上*";
+    expect(actionBubbles(`空的。 ${looks} 好吧。`)).toEqual([
+      "空的。",
+      looks,
+      "好吧。",
+    ]);
+  });
+
+  it("keeps a pause or a note after an action with it", () => {
+    expect(actionBubbles("*yawn*...")).toEqual(["*yawn...*"]);
+    expect(actionBubbles("*hums a little tune* ♩")).toEqual([
+      "*hums a little tune ♩*",
+    ]);
+  });
+
+  it("keeps the face on every part, which a voice takes its mood from", () => {
+    expect(actionBubbles("[face=sad] *looks down* I'm sorry.")).toEqual([
+      "[face=sad] *looks down*",
+      "[face=sad] I'm sorry.",
+    ]);
+  });
+
+  it("takes the quote marks off what is said beside an action", () => {
+    expect(actionBubbles('*leans in* "Told you."')).toEqual([
+      "*leans in*",
+      "Told you.",
+    ]);
+    expect(actionBubbles('"Done." *mutters*')).toEqual(["Done.", "*mutters*"]);
+  });
+
+  it("leaves stressed words as typed", () => {
+    for (const line of [
+      "*You* did this?",
+      "*That*'s the spirit!",
+      "*Never*! I won't.",
+      "*Now* I get it.",
+      "*Every single time* I ask, you dodge.",
+      "*Thank you so much* Sensei!",
+      "I'm *serious*",
+      "It's not boring, it's a *heist.*",
+      "I *really* mean it.",
+      "Oh, that's *gorgeous.* The lugs read at a glance.",
+      "Why not save the most... *intimate*... parts for later?",
+      "You ate... *the whole cake*... by yourself?",
+      "You look so... *absolutely stunning today*",
+      "Fine. *That* would be a scoop.",
+      "Boss. *Boss.*",
+      "No. *That is an order*",
+      "Listen. *I will never ever forgive you for this one…*",
+      "How many? *just* 3.",
+      "I ❤️ *you*",
+      "You're soooo~ *cute*",
+      "It's Mr. *freaking* President!",
+      "That's Mrs. *actual* President to you.",
+      "My name is Mr. 😤 *freaking* Smith.",
+      "Nine p.m. *sharp* Sensei.",
+      "Listen. *i will never ever forgive you for this one*.",
+      "come on! *please*",
+      "**No.** Stop.",
+      '*renames the chat to "*cool*"*',
+      "*Diese* Stadt!",
+      "*Das ist doch* Wahnsinn!",
+      "*Esto* es lo que quería.",
+      "C'est fini ? *pas du tout* !",
+      "*le plus important* : rester en vie",
+      "*진짜* 맛있어!",
+      "*세상에서 제일 맛있는 딸기* 푸딩이야!",
+      "*本当に* 会いたい",
+      "*世界で一番大切な* 人だから。",
+      "*绝对不可以* 这样做！",
+      "不行！*绝对不可以这样做*",
+    ])
+      expect(actionBubbles(line)).toEqual([line]);
+  });
+
+  it("leaves what could be either as typed", () => {
+    for (const line of [
+      "*Sighs* What a day.",
+      "*laughs* can't help it",
+      "*小声* 不过你说得对。",
+      // Split, the stressed end would be read as done.
+      "Stop. *grabs your arm* *No.*",
+      "*sets the bag down*",
+      "*",
+      "",
+    ])
+      expect(actionBubbles(line)).toEqual([line]);
+  });
+});
+
 describe("tidyBubbles", () => {
+  it("splits an action off only what is said aloud, the face on both", () => {
+    const line = "[face=smug] *leans in* Told you.";
+    expect(tidyBubbles([line], true)).toEqual([
+      "[face=smug] *leans in*",
+      "[face=smug] Told you.",
+    ]);
+    expect(tidyBubbles(["[face=smug]", "*leans in* Told you."], true)).toEqual([
+      "[face=smug] *leans in*",
+      "[face=smug] Told you.",
+    ]);
+    expect(tidyBubbles(["*sniffle* It's fine."], false)).toEqual([
+      "*sniffle* It's fine.",
+    ]);
+  });
+
+  it("splits no action off a speech it would make too long to send", () => {
+    const long = (lines: number) => Array<string>(lines).fill("*nods* Yes.");
+    expect(tidyBubbles(long(16), true)).toHaveLength(32);
+    expect(tidyBubbles(long(17), true)).toEqual(long(17));
+  });
+
   it("unwraps quoted bubbles and moves a lone face onto the next", () => {
     expect(
       tidyBubbles(["[face=calm]", "*bursts in*", "F-Fuuka-senpai!!"], true),
