@@ -178,17 +178,28 @@ beside a `type` field, the tag went into the text as well; when a face read as
 live). So there are no fields beside the text, nothing is shown that `written`
 would not take back as the same thing, and a new thing seen of a speaker (an
 outfit, later) is added the same way: one tag, written as read. Only those exact
-forms are read: a bubble that opens and closes with an asterisk, a face tag
-opening a bubble, a bubble that is only a sticker tag (names may use spaces or
-`_` for `-`). A face that is not one of the writer's moods is dropped with its
-tag, and a sticker they don't have is refused. Anything else is speech as typed:
-a bubble that mixes an action or a sticker with words is the model's to get
-right, which the skills demand (an action and a sticker MUST each be an item of
-their own), and code does not split or guess (decided 2026-11-13: no custom
-parsing to rescue a model's mistake). An action is done, not said, in third
-person without the sender's name. The canonical message stores the plain text
-and `type: "action"`, which the client gets. System lines (leaving, moving to
-another conversation, `manage_chat` changes) are actions too. Media is future
+forms are read: a bubble that opens and closes with an asterisk (not one with
+words between two actions, which would then never be said), a face tag opening a
+bubble, a bubble that is only a sticker tag (names may use spaces or `_` for
+`-`). A face that is not one of the writer's moods is dropped with its tag, and
+a sticker they don't have is refused. Anything else is speech as typed. The
+skills ask for an action and a sticker on a line of their own, and models still
+put them beside words, so `tidyBubbles` gives a sticker at a line's start or end
+its own bubble (`stickerBubbles`), and said aloud an action anywhere in it
+(`actionBubbles`). Emphasis is written like an action, and taking it for one
+breaks a sentence and leaves those words unsaid, while an action left in its
+line is only untidy. So a line is split only on proof (`isDone`): the marked
+words start with a small letter where only a new sentence could start, after the
+end of one or opening the line, and a capital or nothing follows. A pause, an
+emoji or `Mr.` before them is no end. Eight words or more need no small letter,
+as nobody in nine worlds stressed a phrase that long, and that is all that
+splits in a script without capitals. So `*Sighs* What a day.` and `*小声* 不过`
+stay as typed. Each part keeps the line's face, which its voice takes its mood
+from. This replaces the rule of 2026-11-13 that code never splits, after 2% of
+v8's spoken lines mixed the two (2027-01-02). An action is done, not said, in
+third person without the sender's name. The canonical message stores the plain
+text and `type: "action"`, which the client gets. System lines (leaving, moving
+to another conversation, `manage_chat` changes) are actions too. Media is future
 work. The human HTTP send keeps a single `text` per request. Absent stored
 titles are `null`, not `undefined`, so retained records satisfy the native JSON
 state contract.
