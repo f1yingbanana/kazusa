@@ -18,6 +18,7 @@ import {
   namesOf,
   parsePerceptionSkill,
   scoresReply,
+  scoresTalk,
   type CharacterFiles,
   type DecisionContextAssembler,
   type PerceptionSkillRubric,
@@ -130,9 +131,9 @@ export function createDecisionContextAssembler(
         "SKILL.md",
       ),
     )?.document;
-    const rubric = parsePerceptionSkill(document, shipped, () =>
+    const rubric = parsePerceptionSkill(document, shipped, (part) =>
       api.logger.warn(
-        `Perception ${agentId}: the rubric's reply part can't be read, so Kazusa's own is used`,
+        `Perception ${agentId}: the rubric's ${part} part can't be read, so Kazusa's own is used`,
       ),
     );
     rubrics.set(document, rubric);
@@ -269,6 +270,7 @@ export function createDecisionContextAssembler(
       names: namesOf(agentId, card?.page),
       ...(phone ? { phone } : {}),
       ...(traffic ? { traffic } : {}),
+      talk: scoresTalk(request),
       rubric,
       sessionsContext: Object.fromEntries(streams),
     });

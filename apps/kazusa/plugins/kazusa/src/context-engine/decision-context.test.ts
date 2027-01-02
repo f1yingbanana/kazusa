@@ -10,6 +10,7 @@ import {
   buildDecisionQuestions,
   parsePerceptionSkill,
   scoresReply,
+  scoresTalk,
   quietConversation,
   quietConversationOf,
   textTokens,
@@ -708,6 +709,118 @@ describe("Bounded decision evidence", () => {
       });
       expect(() => parsePerceptionSkill(world)).toThrow("no usable reply part");
     }
+  });
+
+  it("scores lines said in person, for someone awake who isn't thinking", () => {
+    const sessionKey = "agent:alice:chat:huddle:lunch";
+    const line: Stimulus = { ...message, sessionKey, text: "Anyone hungry?" };
+    const request = {
+      brainStatus: "idle" as const,
+      incomingBundle: [line],
+      pendingQueue: [],
+    };
+    expect(scoresTalk(request)).toBe(true);
+    expect(scoresReply(request)).toBe(false);
+    for (const other of [
+      { brainStatus: "busy_thinking" as const },
+      { incomingBundle: [message] },
+      { incomingBundle: [line, message] },
+      { incomingBundle: [{ ...line, idle: true }] },
+      {
+        activeTask: {
+          id: "t1",
+          type: "sleeping",
+          description: "Asleep",
+          startedAt: new Date(NOW).toISOString(),
+          endAt: new Date(NOW + 60_000).toISOString(),
+        } as never,
+      },
+    ])
+      expect(scoresTalk({ ...request, ...other })).toBe(false);
+
+    /** What was said before, oldest first, by these people. */
+    const after = (...speakers: string[]) =>
+      assembleDecisionBatch({
+        ...request,
+        agentId: "alice",
+        simTime: NOW,
+        sessionsContext: {
+          [sessionKey]: speakers.map((who, at) => ({
+            id: `m${at}`,
+            type: who === "alice" ? "agentMessage" : "userMessage",
+            text: `Line ${at}`,
+            timestamp: new Date(
+              NOW - (speakers.length - at) * 1000,
+            ).toISOString(),
+            sender: { identity: { id: who } },
+          })) as never,
+        },
+        chats: [
+          {
+            sessionKey,
+            kind: "huddle",
+            title: null,
+            memberCount: 3,
+            lastSpokeAt: null,
+            unanswered: 1,
+            waitingSince: NOW,
+          },
+        ],
+        rubric: shippedPerception(),
+        talk: true,
+      });
+    const batch = after("alice", "bob");
+    expect(Object.keys(batch.questions)).toEqual([
+      "need",
+      "to",
+      "news",
+      "own",
+      "pull",
+      "still_following",
+    ]);
+    // Their own lines carry the mark that `own` tells the model to look for.
+    expect(batch.questions.own.instructions).toContain("'(self)'");
+    expect(JSON.stringify(batch.state)).toContain("[(self) ");
+    expect(batch.talk?.counts).toEqual({
+      newcomer: false,
+      inTalk: true,
+      player: false,
+    });
+    expect(after().talk?.counts).toMatchObject({ newcomer: true });
+    // Three turns by others since their own, Bob's lines counting as one.
+    expect(
+      after("alice", "carol", "dave", "erin", "bob", "bob").talk?.counts,
+    ).toMatchObject({ inTalk: false });
+    expect(
+      after("bob", "alice", "carol", "carol", "dave", "bob").talk?.counts,
+    ).toMatchObject({ inTalk: true });
+    expect(
+      after("bob", ...Array<string>(20).fill("carol")).talk?.counts,
+    ).toMatchObject({ newcomer: true });
+  });
+
+  it("takes the talk part from Kazusa's own rubric when a world's has none", () => {
+    const shipped = shippedPerception();
+    const { talk } = parsePerceptionSkill(shipped);
+    const { talk: _talk, ...older } = shipped.frontmatter?.rubric as Record<
+      string,
+      unknown
+    >;
+    const unreadable = vi.fn();
+    const parsed = (written: unknown) =>
+      parsePerceptionSkill(
+        { body: "", frontmatter: { rubric: { ...older, talk: written } } },
+        shipped,
+        unreadable,
+      ).talk;
+    expect(parsed(undefined)).toEqual(talk);
+    expect(parsed({ weights: { bar: 2 } })).toEqual({
+      ...talk,
+      weights: { ...talk.weights, bar: 2 },
+    });
+    expect(unreadable).not.toHaveBeenCalled();
+    expect(parsed("off")).toEqual(talk);
+    expect(unreadable).toHaveBeenCalledWith("talk");
   });
 
   it("keeps what an older world's own rubric says about texts, and takes the rest from Kazusa's", () => {

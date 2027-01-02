@@ -862,13 +862,35 @@ weighed like any other. No visitor's line closes a chat, and what a character
 was let through to answer there is not held back. A crude line is the rubric's
 to rate `NOTHING`.
 
+### 12.0.1 Scored talk in person (`talk-score.ts`)
+
+Lines of one conversation in person, heard by someone awake who isn't thinking,
+are scored by the rubric's `talk` part instead of asking `wake_decision` and
+`response_latency`. A world's own rubric fills in from Kazusa's as `reply` does.
+
+- Five short questions: how much they need to speak (`need`), who it is meant
+  for (`to`), what it adds (`news`), whether they keep saying the same thing
+  (`own`) and how much it gets to them (`pull`). None repeats the rubric's
+  instructions, which were most of what a decision cost.
+- `weighTalk` uses the chance of each level, not only the likeliest. They speak
+  when they want to enough (`weights.bar`) and the talk hasn't tired them
+  (`weights.tired`). Saying the same thing again tires them most; a newcomer or
+  an event makes the talk fresh again.
+- Someone in trouble that nobody is dealing with counts even when they say the
+  same thing again. Someone who spoke in the last three turns answers a little
+  more easily than a bystander. Nobody tires of a player.
+- How stale the talk is to each character is kept in memory for the conversation
+  they are in, and starts at 0 after a restart.
+- They speak at once or let it pass; there is no `DEFER`. Asleep, they are asked
+  `wake_decision` as before. `still_following` is still asked.
+
 ### 12.1 Decision questions
 
 One `DecisionBatch` carries every question; this adds no Jev latency.
 
 | Brain | Choice question                                                  | Extra question                        |
 | :---- | :--------------------------------------------------------------- | :------------------------------------ |
-| Idle  | `wake_decision`: `WAKE`, `DEFER`, `IGNORE`                       | `response_latency` (score, see below) |
+| Idle  | `wake_decision`: `WAKE`, `DEFER`, `IGNORE`, or the scores above  | `response_latency` (score, see below) |
 | Busy  | `attention_allocation`: `STEER`, `QUEUE_NEXT`, `DEFER`, `IGNORE` | —                                     |
 | Both  | —                                                                | `still_following` (see below)         |
 

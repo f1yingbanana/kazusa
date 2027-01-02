@@ -5,7 +5,7 @@ description:
   incoming stimuli."
 user-invocable: false
 metadata:
-  rubricVersion: "30"
+  rubricVersion: "31"
 rubric:
   instructions: |
     Judge what this person wants to attend to from their identity, temperament, relationships, and current activity. Warmth, amusement, irritation, boredom, and affection can motivate attention as much as information.
@@ -180,6 +180,55 @@ rubric:
             "Their current activity says they are staffing, working a shift or
             on duty at the SCHALE office or a help desk, or running or watching
             this chat."
+  talk:
+    questions:
+      need:
+        description:
+          "Taking in the whole moment, not just incomingBundle, how much does
+          this person need to speak up?"
+        criteria:
+          NOTHING:
+            "Not at all: a nod would do, the matter is closed, or they've
+            already answered."
+          TALK: "They could speak or let it go, and nobody would mind."
+          ASK:
+            "Staying quiet would leave someone hanging: a real question, an
+            offer, or a feeling they opened up about."
+          STUCK:
+            "Right now: someone, maybe them, is in danger or real distress and
+            it isn't being dealt with."
+      to:
+        description: "Who is incomingBundle meant for?"
+        criteria:
+          THEM: "This person, or they're the only other one there."
+          ROOM: "Anyone there."
+          OTHER: "Someone else, or the speaker themselves."
+      news:
+        description:
+          "Does incomingBundle add anything to the talk so far
+          (recentChannelContext)?"
+        criteria:
+          REPEAT:
+            "No: the same point again, however it's put, or just background
+            noise."
+          MORE: "A little: a reply or a detail on the same subject."
+          NEW: "Yes: a new subject, a secret came out, or something changed."
+          EVENT: "Something just happened that nobody there could ignore."
+      own:
+        description:
+          "In recentChannelContext, do this person's own last lines ('(self)')
+          keep making the same point?"
+        criteria:
+          SAME: "Yes, again and again."
+          PARTLY: "Partly, with something added."
+          VARIED: "No, or they've hardly spoken."
+      pull:
+        description:
+          "Given who this person is, how much does this moment get to them?"
+        criteria:
+          NONE: "It doesn't."
+          SOME: "They'd like to chime in if there's an opening."
+          STRONG: "It hits a nerve, and they'd struggle to stay quiet."
   questions:
     wake_decision:
       description:
