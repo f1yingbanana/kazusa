@@ -555,6 +555,9 @@ export class Perception {
   private readonly readinessTimers = new Map<string, NodeJS.Timeout>();
   private speech?: SpeechSource;
   private conversations?: ConversationSource;
+  /** Wall-clock time spent inside completed model calls, awaiting a send. */
+  private readonly modelCallStartedAt = new Map<string, number>();
+  private readonly generatedMs = new Map<string, number>();
   private readonly readListeners = new Set<
     (delivery: ReadLines) => void | Promise<void>
   >();
@@ -1089,6 +1092,33 @@ export class Perception {
     if (changed) {
       this.notifyBrainState(agentId, "idle", queued);
     }
+  }
+
+  /** Record the start of a model call synchronously at the provider boundary. */
+  modelCallStarted(agentId: string): void {
+    this.modelCallStartedAt.set(agentId, Date.now());
+  }
+
+  /** Accumulate a completed model call; tool execution is outside this interval. */
+  modelCallEnded(agentId: string): void {
+    const startedAt = this.modelCallStartedAt.get(agentId);
+    if (startedAt === undefined) return;
+    this.modelCallStartedAt.delete(agentId);
+    const elapsed = Math.max(0, Date.now() - startedAt);
+    this.generatedMs.set(agentId, (this.generatedMs.get(agentId) ?? 0) + elapsed);
+  }
+
+  /** Take this turn's generation-time credit once, shared by parallel sends. */
+  takeGenerationTimeMs(agentId: string): number {
+    const elapsed = this.generatedMs.get(agentId) ?? 0;
+    this.generatedMs.delete(agentId);
+    return elapsed;
+  }
+
+  /** Discard unused timing when a brain run ends without sending a message. */
+  clearGenerationTime(agentId: string): void {
+    this.modelCallStartedAt.delete(agentId);
+    this.generatedMs.delete(agentId);
   }
 
   /** Let attention see, and cut off, what the character is saying. */

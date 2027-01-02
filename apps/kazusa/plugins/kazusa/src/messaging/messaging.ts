@@ -470,6 +470,8 @@ export interface MessagingDeps {
   ) => Promise<SpeechJudgment>;
   /** What each writing system takes to type and say; default `COMPOSING_RATES`. */
   readonly rates?: ComposingRates;
+  /** Consume completed model-call time once, shared across parallel sends. */
+  readonly takeGenerationTimeMs?: (agentId: string) => number;
   /**
    * A character began a send, so whatever is waiting to stop them can now ride
    * on it. Must not block or throw.
@@ -2308,6 +2310,10 @@ export class Messaging {
     abortSignal?: AbortSignal,
   ): Promise<SpeechResult> {
     const { sender, senderName, params } = plan;
+    // Claim the turn's inference time before the first await. Parallel tool
+    // calls therefore cannot spend the same generation time more than once.
+    let generationCreditMs =
+      live && !unpaced ? (this.deps.takeGenerationTimeMs?.(sender) ?? 0) : 0;
     const { messages, requestId, ...target } = params;
     // Actions are seen only where the speaker is; in a text chat one is sent
     // as typed, asterisks and all, the way people text `*sighs*`.
@@ -2449,6 +2455,16 @@ export class Messaging {
                 configuredAgents,
               )
             : undefined;
+        let timing:
+          | {
+              medium: string;
+              intendedMs: number;
+              generationCreditMs: number;
+              appliedCreditMs: number;
+              waitMs: number;
+              calculatedAt: number;
+            }
+          | undefined;
         if (chat) {
           const sessionKey = chatSummary(chat, sender).sessionKey;
           address = { sessionKey };
@@ -2505,11 +2521,36 @@ export class Messaging {
             }
             turns.add(chat.id);
           }
-          const ms = composingMs(
+          const composingDurationMs = composingMs(
             sticker ? undefined : text,
             // Recording one takes as long as saying it.
             voice ? "speaking" : medium,
             this.rates,
+          );
+          // Generation time counts toward the typing or speaking interval,
+          // without changing the configured character/word composing rate.
+          // Floor waits remain separate and are never shortened by this credit.
+          const generationCreditBeforeMs = generationCreditMs;
+          const generationCreditAppliedMs =
+            Math.min(composingDurationMs, generationCreditMs);
+          const ms = Math.max(
+            0,
+            composingDurationMs - generationCreditAppliedMs,
+          );
+          generationCreditMs = Math.max(
+            0,
+            generationCreditMs - composingDurationMs,
+          );
+          timing = {
+            medium: voice ? "voice/speaking" : medium,
+            intendedMs: composingDurationMs,
+            generationCreditMs: generationCreditBeforeMs,
+            appliedCreditMs: generationCreditAppliedMs,
+            waitMs: ms,
+            calculatedAt: Date.now(),
+          };
+          this.deps.api.logger.info?.(
+            `[Kazusa timing] calculated agent=${sender} plan=${plan.id} bubble=${index} medium=${timing.medium} intended=${timing.intendedMs}ms generationCredit=${timing.generationCreditMs}ms appliedCredit=${timing.appliedCreditMs}ms difference=${timing.intendedMs - timing.appliedCreditMs}ms wait=${timing.waitMs}ms`,
           );
           saying = {
             chatId: chat.id,
@@ -2555,14 +2596,16 @@ export class Messaging {
           );
         }
         signal.throwIfAborted();
-        sent.push(
-          await this.send(
-            sender,
-            senderName,
-            bubble,
-            assertInvocationCurrent,
-            configuredAgents,
-          ),
+        const delivery = await this.send(
+          sender,
+          senderName,
+          bubble,
+          assertInvocationCurrent,
+          configuredAgents,
+        );
+        sent.push(delivery);
+        this.deps.api.logger.info?.(
+          `[Kazusa timing] sent agent=${sender} plan=${plan.id} bubble=${index} medium=${timing?.medium ?? (type === "speech" ? "speech" : "unpaced")} status=${delivery.status} wait=${timing?.waitMs ?? 0}ms wallElapsed=${timing ? Date.now() - timing.calculatedAt : 0}ms`,
         );
         speech.said.push(
           readAs({

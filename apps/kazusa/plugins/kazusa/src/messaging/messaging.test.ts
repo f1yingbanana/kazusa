@@ -1702,6 +1702,68 @@ describe("paced speech", () => {
     expect(h.messaging.currentSpeech("alice")).toBeUndefined();
   });
 
+  it("counts generation time across bubbles without changing typing rates", async () => {
+    const takeGenerationTimeMs = vi.fn(() => 3_000);
+    const h = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { takeGenerationTimeMs },
+    );
+    h.setSpeed(1_000);
+    const result = await h.messaging.speak(
+      "alice",
+      "ALICE",
+      speech(["Wait...", "Why?"]),
+    );
+    expect(result.status).toBe("delivered");
+    expect(takeGenerationTimeMs).toHaveBeenCalledTimes(1);
+    const deliveries = [...h.retained.values()];
+    // The first bubble's 2.333s is covered; the remaining 667ms carries
+    // into the second bubble's ordinary 1.333s typing interval.
+    expect(deliveries[0].timestamp - NOW).toBeLessThan(500);
+    expect(
+      deliveries[1].timestamp - deliveries[0].timestamp,
+    ).toBeGreaterThanOrEqual(500);
+    expect(deliveries[1].timestamp - deliveries[0].timestamp).toBeLessThan(1_000);
+  });
+
+  it("counts generation time toward face-to-face speaking duration", async () => {
+    let generationCreditMs = 0;
+    const takeGenerationTimeMs = vi.fn(() => generationCreditMs);
+    const h = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { takeGenerationTimeMs },
+    );
+    h.places.set("alice", "club").set("bob", "club");
+    const huddle = await turnTo(h.messaging, "alice", ["bob"]);
+    const sessionKey = huddle.sessionKey.replace("agent:alice:", "");
+    generationCreditMs = 30_000;
+    h.setSpeed(1_000);
+
+    const result = await h.messaging.speak("alice", "ALICE", {
+      ...speech(["Wait..."], "face-to-face-generation-credit"),
+      sessionKey,
+    });
+
+    expect(result.status).toBe("delivered");
+    expect(takeGenerationTimeMs).toHaveBeenCalledTimes(2);
+    const delivery = [...h.retained.values()].at(-1);
+    // The generation credit covers the whole speaking interval, so there is
+    // no additional post-generation speaking delay.
+    expect(delivery?.timestamp).toBeLessThan(NOW + 500);
+  });
+
   it("stops at an interrupt and never records the unsaid bubbles", async () => {
     const h = setup();
     h.setSpeed(0.000_001); // Each typing interval would take days of wall time.
