@@ -288,6 +288,11 @@ In order, from what never changes to what changes every turn:
    purpose: smaller models read that far above and still end some turns on
    speech typed as plain text, which nobody hears.
 
+   Then `voice-recall` says to `recall` what they only half remember before they
+   answer. With it and `mind-story-more` (memory.md), Gemma 4 31B looked up 24
+   of 36 details that the prompt left out, against 7 without, and nothing on ten
+   ordinary turns (2027-01-01).
+
    A world can pick the language its characters speak (`kazusa.language`). Then
    `language-header` follows the roleplay conventions, and `language-footer`
    ends this message and the nightly text. A model may still slip.

@@ -529,6 +529,13 @@ describe("stories and what was said", () => {
     expect(stories({ background })).toEqual(["kiln"]);
   });
 
+  it("finds a story by its ID in what was said, not in what they are doing", () => {
+    expect(stories({ stimulus: line("Please recall `fog`") })).toEqual(["fog"]);
+    expect(
+      stories({ stimulus: line("xyzzy"), background: "Writing `fog`" }),
+    ).toEqual([]);
+  });
+
   it("searches one line at a time, and one said to them counts for more", () => {
     index.world();
     index.personal("kazusa");
@@ -555,12 +562,14 @@ describe("stories and what was said", () => {
       "parade",
     ]);
     // With no vectors of their own, the lines go by the chat's.
-    expect(
-      stories({
-        stimulus: line("xyzzy"),
-        queryVectors: [Float32Array.from([0.8, 0, 0.6])],
-      }),
-    ).toEqual(["fog", "parade"]);
+    for (const lineVectors of [undefined, [undefined]])
+      expect(
+        stories({
+          stimulus: line("xyzzy"),
+          queryVectors: [Float32Array.from([0.8, 0, 0.6])],
+          lineVectors,
+        }),
+      ).toEqual(["fog", "parade"]);
     // As near as each other, but for who is asked.
     const fog = [0.7, 0.51, 0.5];
     const kiln = [0.5, 0.7, 0.51];

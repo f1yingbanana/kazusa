@@ -610,6 +610,10 @@ without semantic query vectors.
    left. A page read as one line looked whole: a duty student saw the office
    chat's address in a summary, never the rule in the page's text that the
    student on duty joins it, and neither came to mind nor asked (2026-12-02).
+
+   A story ends with `mind-story-more` instead: its one sentence reads as all of
+   it, and a count of words didn't say otherwise.
+
    **The matched passage:** each reached passage but a page's name-and-summary
    is scored by cosine to the turn's closest concern (`Entity.passages`, best
    first), since keyword and vector hits score on scales of their own; up to
@@ -625,6 +629,7 @@ without semantic query vectors.
    turn, or not embedded yet) scores at the floor: shown only if nothing nearer
    is. Someone known only from their own page shows by their `summary` there,
    who they are to them in a line.
+
 5. **Budget:** `memory.maxTokens` (inherited `onYourMindTokens`) defaults to
    **8000**. Explicit world/character overrides retain precedence. Ranked
    entries fit under this allowance, each kept or skipped whole (as focus shows

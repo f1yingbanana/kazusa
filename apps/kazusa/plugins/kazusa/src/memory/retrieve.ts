@@ -593,11 +593,10 @@ export function retrieve(
   );
 
   const searched = searchText(request);
-  const backticked = [
-    ...`${request.stimulus}\n${request.background ?? ""}`.matchAll(
-      /`((?:user:|guest:)?[a-z0-9][a-z0-9_-]*)`/g,
-    ),
-  ].map((match) => pageIdOf(match[1]));
+  const backticked = (text: string): string[] =>
+    [...text.matchAll(/`((?:user:|guest:)?[a-z0-9][a-z0-9_-]*)`/g)].map(
+      (match) => pageIdOf(match[1]),
+    );
   // Their stories are searched and ranked on their own (`STORY`), so that
   // hundreds of them never take the places of what else they know.
   const isStory = (id: string): boolean => personal.get(id)?.kind === "story";
@@ -609,12 +608,18 @@ export function retrieve(
   const named = [
     ...new Set([
       ...mentionsIn(searched, candidates.values()),
-      ...backticked.filter((id) => pageOf(id) && eligible(id)),
+      ...backticked(`${request.stimulus}\n${request.background ?? ""}`).filter(
+        (id) => pageOf(id) && eligible(id),
+      ),
       ...mentionsIn(request.background ?? "", candidates.values()),
     ]),
   ];
   const storiesNamed = named.filter(isStory).map((id) => personal.get(id)!);
-  const askedFor = new Set(mentionsIn(lines.join("\n"), storiesNamed));
+  const said = lines.join("\n");
+  const askedFor = new Set([
+    ...mentionsIn(said, storiesNamed),
+    ...backticked(said),
+  ]);
   lists.set(
     "mention",
     named.filter((id) => !lines.length || !isStory(id) || askedFor.has(id)),
@@ -728,7 +733,7 @@ export function retrieve(
     interleave(
       vectors.map((vector) => {
         const ids: string[] = [];
-        if (hasStories && !(lines.length && request.lineVectors))
+        if (hasStories && !(lines.length && request.lineVectors?.some(Boolean)))
           nearStories(vector);
         for (const hit of index.nearest(agentId, vector).filter(visible)) {
           if (hit.score < SEMANTIC_FLOOR) break;

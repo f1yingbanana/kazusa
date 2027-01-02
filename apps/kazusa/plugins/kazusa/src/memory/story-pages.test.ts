@@ -351,7 +351,10 @@ describe("recalling a story", () => {
       "[[hope-marrow|Hope Marrow]] had hidden the oil.\n\n",
     );
     const whole = /breakfast[^]*crane, twice[^]*gull/;
-    expect((await memory.prefetch(cue())).onYourMind).toMatch(whole);
+    const unsaid = '`recall` "The stolen lantern" to remember how it went.';
+    const full = (await memory.prefetch(cue())).onYourMind;
+    expect(full).toMatch(whole);
+    expect(full).not.toContain(unsaid);
     // Behind three bigger ones it is a sentence, and what it is linked with.
     for (const title of ["the storm", "the wedding", "the fire"])
       keep({
@@ -365,6 +368,7 @@ describe("recalling a story", () => {
     const { onYourMind } = await memory.prefetch(cue());
     expect(onYourMind).toContain("I won it back on the pier");
     expect(onYourMind).toContain("led to the fire");
+    expect(onYourMind.replace(/\s+/g, " ")).toContain(unsaid);
     expect(onYourMind).not.toMatch(/breakfast|crane|gull/);
     // Asked about by its name, or looked for, all of it is there again.
     expect(

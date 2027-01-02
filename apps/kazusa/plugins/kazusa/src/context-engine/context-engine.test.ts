@@ -511,16 +511,19 @@ describe("Context assembly", () => {
     ).toBe(true);
   });
 
-  it("says that they act only through tool calls, right after who they are, even where a world rewords that", async () => {
+  it("says that they act only through tool calls, and to recall what they half remember, right after who they are, even where a world rewords that", async () => {
     const page = {
       characterPage: "# Alice",
       voice: { name: "Alice", who: "Alice is calm and dry." },
     };
     const reminder = "only through tool calls";
+    const recall = "`recall` it before you";
     const plain = await assemble(page);
-    expect(
-      contentOf(plain.messages, "think and act as Alice").split("\n\n").at(-1),
-    ).toContain(reminder);
+    const [acts, recalls] = contentOf(plain.messages, "think and act as Alice")
+      .split("\n\n")
+      .slice(-2);
+    expect(acts).toContain(reminder);
+    expect(recalls).toContain(recall);
 
     const world = await mkdtemp(path.join(tmpdir(), "kazusa-skills-"));
     onTestFinished(() => rm(world, { recursive: true }));
@@ -539,11 +542,13 @@ describe("Context assembly", () => {
     const own = contentOf(reworded.messages, "You are Alice. Alice is calm");
     expect(own).not.toContain("think and act as Alice");
     expect(own).toContain(reminder);
+    expect(own).toContain(recall);
 
     const console = await assemble({ ...page, outsideWorld: true });
     const worn = contentOf(console.messages, "think and act as Alice");
     expect(worn).toContain("Alice is calm and dry.");
     expect(worn).not.toContain(reminder);
+    expect(worn).not.toContain(recall);
   });
 
   it("speaks of voice messages only on a turn offered one, and says whom it is for", async () => {

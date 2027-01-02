@@ -1000,7 +1000,10 @@ export function registerMemory(
         // How much more of each they know, and that `recall` brings it back.
         more: (entity, words) =>
           text.maybe(
-            "kazusa-deliveries#mind-entry-more",
+            // A story's sentence reads as all of it, so it says it isn't.
+            entity.personal?.kind === "story"
+              ? "kazusa-deliveries#mind-story-more"
+              : "kazusa-deliveries#mind-entry-more",
             { words, name: entityName(entity) },
             { agentId: request.agentId },
           ),
