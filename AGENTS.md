@@ -66,8 +66,13 @@ in a pull request or ask the owner.
 - The main folder stays on `main`. Work in a worktree in `.claude/worktrees/`,
   never in a new folder beside the repository.
 - Use one branch and one worktree for each open pull request.
-- When it merges, remove its worktree and its branch, here and on GitHub, before
-  you end your turn. Keep branches that hold a pull request's pictures.
+- Push branches to our fork, `kazusa-ai/kazusa-dev`, never to
+  `f1yingbanana/kazusa`: everyone who forks or clones that gets its branches.
+  Open the pull request from the fork with
+  `gh pr create --repo f1yingbanana/kazusa --head kazusa-ai:<branch>`.
+- When it merges, remove its worktree and its branch, here and on the fork,
+  before you end your turn. Keep branches that hold a pull request's pictures;
+  those live on the fork too.
 
 ## Review comments
 
