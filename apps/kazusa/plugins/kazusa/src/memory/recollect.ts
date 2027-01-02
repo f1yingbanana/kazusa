@@ -168,6 +168,8 @@ export interface CueVectors {
   readonly plain: readonly (Float32Array | undefined)[];
   /** The moment in its context, with no words of its own: chats only. */
   readonly extra?: readonly Float32Array[];
+  /** Each of `spokenLines`, in order: their stories only. */
+  readonly lines?: readonly (Float32Array | undefined)[];
 }
 
 /** What came to mind: wiki entities and chat episodes, best first. */
@@ -216,6 +218,7 @@ export function recollect(
     const ranked = retrieve(index, {
       ...request,
       ...(plain.length ? { queryVectors: plain } : {}),
+      ...(vectors?.lines ? { lineVectors: vectors.lines } : {}),
       ...(mode.associations === false ? { associations: false } : {}),
       ...(recalled.length && mode.episodePages !== false
         ? {

@@ -35,6 +35,8 @@ export interface RetrievalRequest {
   readonly queryVector?: Float32Array;
   /** One vector for each independently searched concern. */
   readonly queryVectors?: readonly Float32Array[];
+  /** One vector for each of `spokenLines`, for their stories. */
+  readonly lineVectors?: readonly (Float32Array | undefined)[];
   /** Sim time, for what counts as recent. */
   readonly now: number;
   /**
@@ -132,6 +134,8 @@ export const STORY = {
   activation: 0.03,
   /** Someone in it is in front of them, or named. */
   company: 0.03,
+  /** The line near it was said to them, by name. */
+  addressed: 0.05,
   /** Beside its cosine, for the words it shares with the moment. */
   words: 0.05,
   /** In place of a cosine, when there is none. */
@@ -229,6 +233,8 @@ export function mentionsIn(
   /** Acronyms like `HQ` must be written exactly so. */
   const verbatim = new Map<string, Set<string>>();
   const nonLatin: Array<[string, string]> = [];
+  /** Words in the longest name that starts with a word. */
+  const longest = new Map<string, number>();
   for (const page of candidates) {
     const names = namesOf(page, mode === "recall");
     for (const { name, capitalized: needsCapital } of names) {
@@ -256,6 +262,8 @@ export function mentionsIn(
       const owners = map.get(key) ?? new Set<string>();
       owners.add(page.id);
       map.set(key, owners);
+      const [first, ...more] = key.split(" ");
+      longest.set(first, Math.max(longest.get(first) ?? 1, more.length + 1));
     }
   }
   const counts = new Map<string, number>();
@@ -269,7 +277,7 @@ export function mentionsIn(
       match.index === 0 || /[.!?\n]\s*$/.test(text.slice(0, match.index)),
   }));
   for (let start = 0; start < words.length; start++) {
-    for (let size = 5; size >= 1; size--) {
+    for (let size = longest.get(words[start].lower) ?? 1; size >= 1; size--) {
       if (start + size > words.length) continue;
       const span = words.slice(start, start + size);
       const key = span.map(({ lower }) => lower).join(" ");
@@ -373,6 +381,19 @@ export function searchConcerns(
     seen.add(text);
     return true;
   });
+}
+
+/**
+ * Each line of a delivery without its envelope. Their stories are searched by
+ * one line at a time: a chat's lines as one text blurred what one person asked
+ * with what everyone else was saying (140 real mentions, 2026-12-31).
+ */
+export function spokenLines(stimulus: string): string[] {
+  return stimulus
+    .split(/\r?\n/)
+    .filter((line) => LINE.test(line))
+    .map((line) => line.replace(LINE, "").trim())
+    .filter(Boolean);
 }
 
 /** The concerns' texts, as words are searched (`searchConcerns`). */
@@ -572,18 +593,37 @@ export function retrieve(
   );
 
   const searched = searchText(request);
-  const backticked = [
-    ...`${request.stimulus}\n${request.background ?? ""}`.matchAll(
-      /`((?:user:|guest:)?[a-z0-9][a-z0-9_-]*)`/g,
-    ),
-  ].map((match) => pageIdOf(match[1]));
-  lists.set("mention", [
+  const backticked = (text: string): string[] =>
+    [...text.matchAll(/`((?:user:|guest:)?[a-z0-9][a-z0-9_-]*)`/g)].map(
+      (match) => pageIdOf(match[1]),
+    );
+  // Their stories are searched and ranked on their own (`STORY`), so that
+  // hundreds of them never take the places of what else they know.
+  const isStory = (id: string): boolean => personal.get(id)?.kind === "story";
+  const hasStories = [...personal.keys()].some(isStory);
+  // What was said brings their stories back. Only when nothing was does what
+  // they are doing: it is the same every turn, and took both places from
+  // whatever anyone asked about.
+  const lines = hasStories ? spokenLines(request.stimulus) : [];
+  const named = [
     ...new Set([
       ...mentionsIn(searched, candidates.values()),
-      ...backticked.filter((id) => pageOf(id) && eligible(id)),
+      ...backticked(`${request.stimulus}\n${request.background ?? ""}`).filter(
+        (id) => pageOf(id) && eligible(id),
+      ),
       ...mentionsIn(request.background ?? "", candidates.values()),
     ]),
+  ];
+  const storiesNamed = named.filter(isStory).map((id) => personal.get(id)!);
+  const said = lines.join("\n");
+  const askedFor = new Set([
+    ...mentionsIn(said, storiesNamed),
+    ...backticked(said),
   ]);
+  lists.set(
+    "mention",
+    named.filter((id) => !lines.length || !isStory(id) || askedFor.has(id)),
+  );
 
   // What the conversations that came to mind name, one hop: only pages
   // they can see, as for any mention.
@@ -607,19 +647,18 @@ export function retrieve(
       ).flat(),
     ),
   ];
-  // Their stories are searched and ranked on their own (`STORY`), so that
-  // hundreds of them never take the places of what else they know.
-  const isStory = (id: string): boolean => personal.get(id)?.kind === "story";
-  const hasStories = [...personal.keys()].some(isStory);
   /** The words each story shares with the moment, against its best match. */
   const storyWords = new Map<string, number>();
   const storyNear = new Map<string, number>();
   const raise = (to: Map<string, number>, id: string, value: number): void => {
     if (value > (to.get(id) ?? -Infinity)) to.set(id, value);
   };
+  const spoken = new Set(spokenByChat(request.stimulus).map((q) => q.trim()));
+  const bringsStories = (query: string): boolean =>
+    hasStories && (!lines.length || spoken.has(query));
   const keywordLists = searchTexts(request).map((query) => {
     const found = index.search(agentId, query).filter(visible);
-    const stories = hasStories
+    const stories = bringsStories(query)
       ? index.search(agentId, query, { stories: true }).filter(visible)
       : [];
     const top = Math.max(found[0]?.score ?? 0, stories[0]?.score ?? 0);
@@ -676,16 +715,26 @@ export function retrieve(
   lists.set("keyword", interleave(keywordLists));
   const vectors =
     request.queryVectors ?? (request.queryVector ? [request.queryVector] : []);
+  const nearStories = (vector: Float32Array, more = 0): void => {
+    for (const { pageId, score } of index
+      .nearest(agentId, vector, { stories: true })
+      .filter(visible))
+      raise(storyNear, pageId, score + more);
+  };
+  const themselves = world.pages.get(agentId);
+  lines.forEach((line, i) => {
+    const vector = request.lineVectors?.[i];
+    if (!vector) return;
+    const addressed = themselves && mentionsIn(line, [themselves]).length > 0;
+    nearStories(vector, addressed ? STORY.addressed : 0);
+  });
   lists.set(
     "semantic",
     interleave(
       vectors.map((vector) => {
         const ids: string[] = [];
-        if (hasStories)
-          for (const { pageId, score } of index
-            .nearest(agentId, vector, { stories: true })
-            .filter(visible))
-            raise(storyNear, pageId, score);
+        if (hasStories && !(lines.length && request.lineVectors?.some(Boolean)))
+          nearStories(vector);
         for (const hit of index.nearest(agentId, vector).filter(visible)) {
           if (hit.score < SEMANTIC_FLOOR) break;
           reach(hit.pageId, hit.text);

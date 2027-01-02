@@ -101,6 +101,7 @@ import {
   mentionsIn,
   retrieve,
   searchConcerns,
+  spokenLines,
   type RetrievalRequest,
 } from "./retrieve.ts";
 import {
@@ -154,7 +155,7 @@ const ON_PAGES_TTL_MS = 60_000;
 /** How long a started query embedding waits to be used. */
 const QUERY_VECTOR_TTL_MS = 120_000;
 /** At most this many recent query embeddings are kept. */
-const QUERY_VECTOR_LIMIT = 256;
+const QUERY_VECTOR_LIMIT = 1024;
 
 interface QueryVectorCache {
   readonly entries: Map<
@@ -933,11 +934,12 @@ export function registerMemory(
         ...request,
         plans: plansFor(request.agentId, request.now),
       };
-      void queryVectors(queryTexts(searchConcerns(planned)), true).catch(
-        (error: unknown) => {
-          warn(`Memory: could not start an embedding early: ${String(error)}`);
-        },
-      );
+      void queryVectors(
+        queryTexts(searchConcerns(planned), spokenLines(planned.stimulus)),
+        true,
+      ).catch((error: unknown) => {
+        warn(`Memory: could not start an embedding early: ${String(error)}`);
+      });
     },
     prefetch: async (request, options) => {
       const planned = {
@@ -945,20 +947,23 @@ export function registerMemory(
         plans: plansFor(request.agentId, request.now),
       };
       // What the turn searches by vector, in one request (none of it again
-      // if warm asked already): each concern (`queryTexts`), and for the
-      // chats the moment in its context: the lines before it, then what was
-      // said, with who said each line, as chunks embed.
+      // if warm asked already): each concern (`queryTexts`), each line for
+      // their stories, and for the chats the moment in its context: the lines
+      // before it, then what was said, with who said each line, as chunks
+      // embed.
       const concerns = searchConcerns(planned);
+      const lines = spokenLines(planned.stimulus);
       const spoken = concerns.map((concern) => concern.named);
       const context = options?.episodes?.context?.length
         ? [[...options.episodes.context, spoken[0] ?? ""].join("\n")]
         : [];
       const [embedded, familiar, stories] = await Promise.all([
-        queryVectors(queryTexts(concerns, context)),
+        queryVectors(queryTexts(concerns, [...lines, ...context])),
         familiarTo(request.agentId, request.now),
         storiesOf(request.agentId, request.now),
       ]);
       const count = concerns.length;
+      const contextAt = count + lines.length;
       // Earlier episodes, alongside the wiki and on the same concerns.
       const within = options?.episodes;
       const { entities, episodes } = recollect(
@@ -969,7 +974,8 @@ export function registerMemory(
           ? {
               model: embedded.model,
               plain: embedded.vectors.slice(0, count),
-              extra: present(embedded.vectors.slice(count)),
+              lines: embedded.vectors.slice(count, contextAt),
+              extra: present(embedded.vectors.slice(contextAt)),
             }
           : undefined,
         {
@@ -994,7 +1000,10 @@ export function registerMemory(
         // How much more of each they know, and that `recall` brings it back.
         more: (entity, words) =>
           text.maybe(
-            "kazusa-deliveries#mind-entry-more",
+            // A story's sentence reads as all of it, so it says it isn't.
+            entity.personal?.kind === "story"
+              ? "kazusa-deliveries#mind-story-more"
+              : "kazusa-deliveries#mind-entry-more",
             { words, name: entityName(entity) },
             { agentId: request.agentId },
           ),

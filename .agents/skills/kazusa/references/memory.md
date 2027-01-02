@@ -610,6 +610,10 @@ without semantic query vectors.
    left. A page read as one line looked whole: a duty student saw the office
    chat's address in a summary, never the rule in the page's text that the
    student on duty joins it, and neither came to mind nor asked (2026-12-02).
+
+   A story ends with `mind-story-more` instead: its one sentence reads as all of
+   it, and a count of words didn't say otherwise.
+
    **The matched passage:** each reached passage but a page's name-and-summary
    is scored by cosine to the turn's closest concern (`Entity.passages`, best
    first), since keyword and vector hits score on scales of their own; up to
@@ -625,6 +629,7 @@ without semantic query vectors.
    turn, or not embedded yet) scores at the floor: shown only if nothing nearer
    is. Someone known only from their own page shows by their `summary` there,
    who they are to them in a line.
+
 5. **Budget:** `memory.maxTokens` (inherited `onYourMindTokens`) defaults to
    **8000**. Explicit world/character overrides retain precedence. Ranked
    entries fit under this allowance, each kept or skipped whole (as focus shows
@@ -656,12 +661,13 @@ without semantic query vectors.
    where 3 episodes found half.
 7. **Cost and lifecycle:** a turn embeds each concern's words in one request
    when Perception hands the brain its messages (`warm`), for the wiki and the
-   chats alike. The prefetch asks in one more request only for what warming
-   couldn't know, the moment in its context (with who said each line, as chunks
-   embed). Query vectors are kept two minutes (`queryVectorsFor`); page chunks
-   embed in the background. Recall reads every chunk heard in the window, about
-   40 ms a turn on the pool's worlds. Track provider cost/latency and inspect
-   the exact captured prompt before attributing a behavioral miss to the model.
+   chats alike, and each line for their stories (§7.8, a few lines a turn). The
+   prefetch asks in one more request only for what warming couldn't know, the
+   moment in its context (with who said each line, as chunks embed). Query
+   vectors are kept two minutes (`queryVectorsFor`); page chunks embed in the
+   background. Recall reads every chunk heard in the window, about 40 ms a turn
+   on the pool's worlds. Track provider cost/latency and inspect the exact
+   captured prompt before attributing a behavioral miss to the model.
 
 **People you know** remains a separate familiarity-ranked roster, excluding
 people already recalled or in front of the character (`memory.rosterLimit`,
@@ -957,7 +963,14 @@ prompt counts for nothing.
 
 **Which comes to mind** (`STORY` in `retrieve.ts`, the one place to tune it):
 
-`cosine + 0.05·shared words + 0.03·activation + 0.03 if someone in it is there`
+`cosine + 0.05·shared words + 0.03·activation + 0.03 if someone in it is there + 0.05 if the line was said to them by name`
+
+What was said brings stories back, one line at a time (`spokenLines`): the
+nearest line counts, not the chat as one text, which blurred what one person
+asked with everyone else's talk. What they are doing and today's plans bring one
+back only when nothing was said, and only what was said can name one: the
+activity is the same every turn, and took both places. A name counts however
+many words it has.
 
 A story has to be about the moment (0.38 before the rest is added), however big
 it was. With no vectors, words stand in for the cosine: two at least and 40% of
@@ -965,7 +978,7 @@ those searched for, or the only one. At most `MAX_STORIES` (2) from 0.45 up are
 shown. Stories are ranked among themselves, out of the keyword, semantic and
 link signals, so hundreds of them never crowd out other pages.
 
-**How much of it comes back** (`wholeStories` in `familiarity.ts`). One of the
+**How much of it comes back** (`wholeStories` in `familiarity.ts`). Each of the
 two comes back in full if it is among the top third of their own stories (three
 at least), both by how much it stood out and by how easily it is recalled now;
 any other is its one sentence, its links, and that there is more. So a big story
@@ -974,7 +987,10 @@ again: how much it stood out rises with each day it is recalled, by
 `5·log₂(1 + times)` points, 20 at most. A story named by its title comes in
 full, and so does the one `recall` finds first. The line is drawn among their
 own stories because a fixed one doesn't work: at 60 it lets 21 of 25 through for
-the busiest and none for a quiet one.
+the busiest and none for a quiet one. Only one of the two could be in full until
+2027-01-02: on 13 of 82 real mentions the one asked about was strong enough, and
+the other had the place. With both, Gemma 4 31B got 14 of 14 details inside
+stories right, against 10, for about 100 words more on such a turn.
 
 **What recall showed**, with stories of an earlier version (no model asked): 63
 pages from the lab week, 22 questions about the big ones in other words, matched

@@ -242,6 +242,7 @@ export async function prepareContext(params: {
       "record-unknown",
       "voice-anchor",
       "voice-tools",
+      "voice-recall",
       "voice-message",
       "with-you",
       "noted",
@@ -461,11 +462,13 @@ export async function prepareContext(params: {
             name: params.voice.name,
             who: renderAuthoredPage(params.voice.who, nameOf),
           }),
-          // Its own section, so a world that rewords the reminder keeps it. Not
-          // for the console, which doesn't speak or act in the world.
-          !params.outsideWorld && templates.get("voice-tools")
-            ? deliveries("voice-tools")
-            : "",
+          // Their own sections, so a world that rewords the reminder keeps
+          // them. Not for the console, which doesn't speak or act in the world.
+          ...["voice-tools", "voice-recall"].map((section) =>
+            !params.outsideWorld && templates.get(section)
+              ? deliveries(section)
+              : "",
+          ),
           params.voiceFor && templates.get("voice-message")
             ? deliveries("voice-message", { who: params.voiceFor })
             : "",

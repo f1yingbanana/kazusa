@@ -420,9 +420,8 @@ export { PASSAGE_FLOOR };
  */
 export const MAX_PASSAGES = 3;
 
-/** Stories a turn shows at most, and in full: nobody tells two at once. */
+/** Stories a turn shows at most. */
 export const MAX_STORIES = 2;
-export const MAX_WHOLE_STORIES = 1;
 
 /** The name a page goes by, for `recall` on it. */
 export const entityName = (entity: Entity): string =>
@@ -456,7 +455,6 @@ export function renderOnYourMind(
   let recentDayLeft = 1;
   let olderDayLeft = 1;
   let storiesLeft = MAX_STORIES;
-  let wholeLeft = MAX_WHOLE_STORIES;
   for (const entity of entities) {
     if (options.focus && entity.personal?.kind === "day") {
       if (isRecentDay(entity, options.focus)) {
@@ -492,7 +490,6 @@ export function renderOnYourMind(
     if (
       shown &&
       isStory &&
-      wholeLeft > 0 &&
       (options.whole?.has(entity.id) || entity.signals.includes("mention"))
     ) {
       const whole = renderEntity(entity, options.nameOf);
@@ -503,7 +500,6 @@ export function renderOnYourMind(
         ids.push(entity.id);
         remaining -= tokens;
         storiesLeft -= 1;
-        wholeLeft -= 1;
         continue;
       }
     }
