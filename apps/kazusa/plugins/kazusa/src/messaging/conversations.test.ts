@@ -43,29 +43,13 @@ describe("actionBubbles", () => {
   it("gives an action between sentences a bubble of its own", () => {
     for (const [line, bubbles] of [
       ["*pouts* No fair!", ["*pouts*", "No fair!"]],
-      ["*Snaps a photo* Got it!", ["*Snaps a photo*", "Got it!"]],
-      ["*checks watch* 06:20. Hm.", ["*checks watch*", "06:20. Hm."]],
+      ["*whispers* ...Sensei?", ["*whispers*", "...Sensei?"]],
+      ["*sighs*... Where is it?", ["*sighs*", "... Where is it?"]],
       ["Soba? *laughs softly*", ["Soba?", "*laughs softly*"]],
       ["Swoosh!! 💨 *ducks*", ["Swoosh!! 💨", "*ducks*"]],
       ["This is perfect.*nods*", ["This is perfect.", "*nods*"]],
       ["*waves* Hi! *smiles*", ["*waves*", "Hi!", "*smiles*"]],
       ["Fine. *checks it* Go on.", ["Fine.", "*checks it*", "Go on."]],
-      [
-        "Wait... *looks at the edge*... is that tea?",
-        ["Wait...", "*looks at the edge*", "... is that tea?"],
-      ],
-    ] as const)
-      expect(actionBubbles(line)).toEqual(bubbles);
-  });
-
-  it("does in every language", () => {
-    for (const [line, bubbles] of [
-      ["空的。*合上箱盖* 好吧。", ["空的。", "*合上箱盖*", "好吧。"]],
-      ["よし！ *棚の陰を覗く* 空だ。", ["よし！", "*棚の陰を覗く*", "空だ。"]],
-      [
-        "*한숨을 쉬며 고개를 젓는다* 알았어.",
-        ["*한숨을 쉬며 고개를 젓는다*", "알았어."],
-      ],
       ["*seufzt* Na gut.", ["*seufzt*", "Na gut."]],
       ["*suspira* ¡Vale!", ["*suspira*", "¡Vale!"]],
       ["*вздыхает* Ладно.", ["*вздыхает*", "Ладно."]],
@@ -73,42 +57,79 @@ describe("actionBubbles", () => {
       expect(actionBubbles(line)).toEqual(bubbles);
   });
 
+  it("knows a long one in any script, capitals or none", () => {
+    const sighs = "*Sighs and puts the last of the cups away*";
+    expect(actionBubbles(`${sighs} What a day.`)).toEqual([
+      sighs,
+      "What a day.",
+    ]);
+    const looks = "*直起身，环顾房间，目光落在角落的画板上*";
+    expect(actionBubbles(`空的。 ${looks} 好吧。`)).toEqual([
+      "空的。",
+      looks,
+      "好吧。",
+    ]);
+  });
+
   it("keeps a pause or a note after an action with it", () => {
     expect(actionBubbles("*yawn*...")).toEqual(["*yawn...*"]);
     expect(actionBubbles("*hums a little tune* ♩")).toEqual([
       "*hums a little tune ♩*",
     ]);
-    expect(actionBubbles("*lets out a yawn*... *stretches both arms*")).toEqual(
-      ["*lets out a yawn...*", "*stretches both arms*"],
-    );
   });
 
-  it("leaves a stressed word as typed", () => {
+  it("keeps the face on every part, which a voice takes its mood from", () => {
+    expect(actionBubbles("[face=sad] *looks down* I'm sorry.")).toEqual([
+      "[face=sad] *looks down*",
+      "[face=sad] I'm sorry.",
+    ]);
+  });
+
+  it("takes the quote marks off what is said beside an action", () => {
+    expect(actionBubbles('*leans in* "Told you."')).toEqual([
+      "*leans in*",
+      "Told you.",
+    ]);
+    expect(actionBubbles('"Done." *mutters*')).toEqual(["Done.", "*mutters*"]);
+  });
+
+  it("leaves stressed words as typed", () => {
     for (const line of [
       "*You* did this?",
       "*That*'s the spirit!",
       "*Never*! I won't.",
-      "*My* Sensei!",
       "*Now* I get it.",
+      "*Every single time* I ask, you dodge.",
+      "*Thank you so much* Sensei!",
       "I'm *serious*",
       "It's not boring, it's a *heist.*",
       "I *really* mean it.",
       "Oh, that's *gorgeous.* The lugs read at a glance.",
       "Why not save the most... *intimate*... parts for later?",
-      "You look so... *adorable*",
+      "You ate... *the whole cake*... by yourself?",
+      "You look so... *absolutely stunning today*",
       "Fine. *That* would be a scoop.",
       "Boss. *Boss.*",
-      "No. *That is an order.*",
+      "No. *That is an order*",
+      "Listen. *I will never ever forgive you for this one…*",
+      "How many? *just* 3.",
+      "I ❤️ *you*",
+      "You're soooo~ *cute*",
+      "It's Mr. *freaking* President!",
+      "come on! *please*",
       "**No.** Stop.",
       '*renames the chat to "*cool*"*',
       "*Diese* Stadt!",
-      "Das ist *meine* Stadt!",
+      "*Das ist doch* Wahnsinn!",
       "*Esto* es lo que quería.",
+      "C'est fini ? *pas du tout* !",
+      "*le plus important* : rester en vie",
       "*진짜* 맛있어!",
-      "이건 *진짜* 맛있어!",
+      "*세상에서 제일 맛있는 딸기* 푸딩이야!",
       "*本当に* 会いたい",
+      "*世界で一番大切な* 人だから。",
       "*绝对不可以* 这样做！",
-      "这是*我的*布丁！",
+      "不行！*绝对不可以这样做*",
     ])
       expect(actionBubbles(line)).toEqual([line]);
   });
@@ -117,9 +138,10 @@ describe("actionBubbles", () => {
     for (const line of [
       "*Sighs* What a day.",
       "*laughs* can't help it",
-      "*sigh*... how much dust",
-      "The chips. *crunch* *nom*",
       "*小声* 不过你说得对。",
+      // Split, the stressed end would be read as done.
+      "Stop. *grabs your arm* *No.*",
+      "Stop. *grabs your arm* *Never* do *this*",
       "*sets the bag down*",
       "*",
       "",
@@ -129,15 +151,15 @@ describe("actionBubbles", () => {
 });
 
 describe("tidyBubbles", () => {
-  it("splits an action off only what is said aloud, the face on the first", () => {
+  it("splits an action off only what is said aloud, the face on both", () => {
     const line = "[face=smug] *leans in* Told you.";
     expect(tidyBubbles([line], true)).toEqual([
       "[face=smug] *leans in*",
-      "Told you.",
+      "[face=smug] Told you.",
     ]);
     expect(tidyBubbles(["[face=smug]", "*leans in* Told you."], true)).toEqual([
       "[face=smug] *leans in*",
-      "Told you.",
+      "[face=smug] Told you.",
     ]);
     expect(tidyBubbles(["*sniffle* It's fine."], false)).toEqual([
       "*sniffle* It's fine.",

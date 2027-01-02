@@ -329,11 +329,11 @@ const VOICE_ONLY = /^\[voice(?:=[^\][]*)?\]$/;
 /**
  * The bubbles as meant: each tidied (`tidyBubble`), a face starting a line
  * wherever it is written (`faceLines`), a sticker at a line's start or end in a
- * bubble of its own (`stickerBubbles`), said aloud an action too
- * (`actionBubbles`), and a face written as a bubble of its own put on the
- * bubble after it (`aloud`) or left out (a text shows no face). How a voice
- * message sounds, written on a line of its own, goes on the line after it the
- * same way in a text, over any face; said aloud it is left out.
+ * bubble of its own (`stickerBubbles`), and a face written as a bubble of its
+ * own put on the bubble after it (`aloud`) or left out (a text shows no face).
+ * How a voice message sounds, written on a line of its own, goes on the line
+ * after it the same way in a text, over any face; said aloud it is left out.
+ * Said aloud, an action beside words then gets its own (`actionBubbles`).
  */
 export function tidyBubbles(
   lines: readonly string[],
@@ -341,13 +341,10 @@ export function tidyBubbles(
 ): string[] {
   const out: string[] = [];
   let tag: string | undefined;
-  const typed = lines
+  for (const line of lines
     .map((line) => tidyBubble(aloud ? line.replace(VOICES, "") : line))
     .flatMap(faceLines)
-    .flatMap(stickerBubbles);
-  const split = aloud ? typed.flatMap(actionBubbles) : typed;
-  // More than one send can hold would be refused: better said as typed.
-  for (const line of split.length > MAX_BUBBLES ? typed : split) {
+    .flatMap(stickerBubbles)) {
     const whole = line.trim();
     if (FACE_ONLY.test(whole)) {
       if (aloud) tag = whole;
@@ -362,7 +359,10 @@ export function tidyBubbles(
     out.push(tag && !OWN_TAG.test(words) ? `${tag} ${words}` : line);
     tag = undefined;
   }
-  return out;
+  if (!aloud) return out;
+  const split = out.flatMap(actionBubbles);
+  // More than one send can hold would be refused: better said as typed.
+  return split.length > MAX_BUBBLES ? out : split;
 }
 
 /** A `[face=<mood>]` or `[voice=<sound>]` after the start of a line. */
@@ -398,80 +398,100 @@ export function stickerBubbles(line: string): string[] {
 
 /** Anything between two asterisks in a line; `**bold**` is not. */
 const MARKED = /(?<!\*)\*(?![\s*])([^*]+)(?<![\s*])\*(?!\*)/g;
-/** The end of a sentence before an action, an emoji or a ♪ among them. */
-const ENDS_THERE = new RegExp(
-  String.raw`(?:[.!?…。！？~～♪♫♩☆★♡♥]|${EMOJI})["'”’)」』]*\s*$`,
+/*
+ * Emoji, `♪` and the like, which stand after a sentence or inside one. One
+ * character each, so a long row can't be read in many ways (`EMOJI_ROW`).
+ */
+const NOTES = String.raw`\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\p{Variation_Selector}\p{Me}\p{Cf}♪♫♩☆★♡♥~～`;
+const CLOSERS = String.raw`["'”’»)）」』]*`;
+/** A sentence's end before an action: no pause, and no emoji alone. */
+const ENDED = new RegExp(
+  String.raw`(?:(?<!\.)\.|[!?。！？])${CLOSERS}[\s${NOTES}]*$`,
   "u",
 );
-/** A new sentence after an action: a space and no small letter, or a pause. */
-const STARTS_ANEW = /^(?:\s+[^\s\p{Ll}\p{Pd}]|\s*(?:\.{2}|…))/u;
-const PAUSE_BEFORE = /(?:\.{2}|…)\s*$/;
-/** A whole sentence, which can be stressed whole: `*That is an order.*`. */
-const SENTENCE = /^\P{L}*(?:\p{Lu}|\p{Lo}).*[.!?。！？]$/su;
+/** A full stop that may end only a short word: `Mr.`, `p.m.`. */
+const SHORTENED = /(?<![\p{L}\p{N}])\p{L}{1,2}\.\s*$/u;
+/** A sentence's first capital after an action, past a pause or a quote mark. */
+const STARTED = new RegExp(
+  String.raw`^(?:\s|\.\.|…)[\s.…"'“‘«(（「『[¡¿${NOTES}]*\p{Lu}`,
+  "u",
+);
+/** Nothing said after an action, only `...` or `♪`. */
+const SILENT = new RegExp(String.raw`^[\s.…${NOTES}]*$`, "u");
+/** Words start with a capital: who writes this uses them. */
+const CAPITALIZED = /^\P{L}*\p{Lu}/u;
+
+/** No phrase this long was stressed in nine worlds, only whole sentences. */
+const LONG = 8;
 /** Words, in scripts that write them without spaces too. */
 const WORDS = new Intl.Segmenter(undefined, { granularity: "word" });
+/** Where a long one may stand: after an end or a pause, before no small letter. */
+const MAY_END = new RegExp(String.raw`[.!?…。！？${NOTES}]${CLOSERS}\s*$`, "u");
+const MAY_START = /^(?:\s+[^\s\p{Ll}\p{Pd}?!:;,&/]|\s*(?:\.\.|…))/u;
+/** A whole sentence, which can be stressed whole: `*That is an order.*`. */
+const SENTENCE = new RegExp(
+  String.raw`^\P{L}*[\p{Lu}\p{Lo}].*[.!?…。！？${NOTES}]${CLOSERS}$`,
+  "su",
+);
 
 /**
  * Whether what is marked between `before` and `after` is surely done, not
- * stressed. A stressed word taken for an action breaks the sentence, and an
- * action left in its line is only untidy, so any doubt is a no.
+ * stressed. A stressed word taken for an action breaks the sentence and is
+ * never said, and an action left in its line is only untidy, so any doubt is a
+ * no. What proves it is a small letter where only a new sentence could start:
+ * after the end of one, or opening the line, with a capital or nothing after
+ * it. Who uses capitals starts a sentence with one. A phrase as long as `LONG`
+ * needs no small letter, which leaves it to scripts without capitals too.
  */
 function isDone(marked: string, before: string, after: string): boolean {
   const opens = !before.trim();
-  if (!opens && !ENDS_THERE.test(before)) return false;
-  if (after.trim() && !STARTS_ANEW.test(after)) return false;
-  if (SENTENCE.test(marked)) return false;
+  const ends = SILENT.test(after);
   const words = [...WORDS.segment(marked)].filter((one) => one.isWordLike);
-  // Without capitals there is less to tell by, and words come shorter.
-  if (words.length > (/^\P{L}*\p{Lo}/u.test(marked) ? 3 : 2)) return true;
-  // One or two words can be stressed where a sentence starts (`*Diese* Stadt`,
-  // `*진짜* 맛있어!`) or after a pause (`so... *refreshing*`). A small letter
-  // with a capital after it is neither: no sentence starts that way.
-  const next = /\p{L}/u.exec(after)?.[0];
+  if (words.length >= LONG && !SENTENCE.test(marked))
+    return (opens || MAY_END.test(before)) && (ends || MAY_START.test(after));
   return (
-    !PAUSE_BEFORE.test(before) &&
     /^\p{Ll}/u.test(marked) &&
-    (next === undefined || /\p{Lu}/u.test(next))
+    (opens ||
+      (ENDED.test(before) &&
+        !SHORTENED.test(before) &&
+        CAPITALIZED.test(before))) &&
+    (ends || STARTED.test(after))
   );
 }
 
 /**
  * A line said aloud with actions beside its words, as the bubbles it means: 2%
- * of spoken lines in the v8 run (`*leans in* Right.`).
- *
- * A stressed word is written the same way. Where it stands tells them apart: an
- * action stands between sentences, a stressed word inside one (`I *really* mean
- * it`). Length alone doesn't: a quarter of the actions that open v8's lines are
- * one word (`*pouts*`), so a short one needs more to go on (`isDone`). What is
- * unclear stays as typed. An action with only `...` or `♪` after it keeps it.
+ * of spoken lines in the v8 run (`*leans in* Right.`). Stressed words are
+ * written the same way (`I *really* mean it`) and stay as typed, as does
+ * whatever could be either (`isDone`). An action with only `...` or `♪` after
+ * it keeps it. Every part has the line's face, which its voice takes its mood
+ * from.
  */
 export function actionBubbles(line: string): string[] {
+  const face = FACE.exec(line.trimStart())?.[0] ?? "";
+  const whole = line.trimStart().slice(face.length);
   const out: string[] = [];
   let from = 0;
-  /** The words up to `to`, kept with the action before them if they say nothing. */
-  const words = (to: number): string => {
-    const between = line.slice(from, to);
-    const done = out.at(-1);
-    if (!done?.endsWith("*") || /[\p{L}\p{N}*]/u.test(between))
-      return between.trim();
-    out[out.length - 1] = `${done.slice(0, -1)}${between.trimEnd()}*`;
-    return "";
+  let mistaken = false;
+  const say = (piece: string): void => {
+    const said = tidyBubble(piece.trim());
+    // Alone in its bubble, a stressed word would be read as done (`written`).
+    if (ACTION.test(said)) mistaken = true;
+    if (said) out.push(said);
   };
-  for (const marked of line.matchAll(MARKED)) {
+  for (const marked of whole.matchAll(MARKED)) {
     const end = marked.index + marked[0].length;
-    const before = line.slice(from, marked.index);
-    const face = FACE.exec(before)?.[0] ?? "";
-    if (!isDone(marked[1], before.slice(face.length), line.slice(end)))
-      continue;
-    const said = words(marked.index);
-    // A face with nothing said before the action is the action's.
-    if (said && said !== face.trim()) out.push(said, marked[0]);
-    else out.push(`${face}${marked[0]}`);
-    from = end;
+    const before = whole.slice(from, marked.index);
+    const after = whole.slice(end);
+    if (!isDone(marked[1], before, after)) continue;
+    say(before);
+    const last = SILENT.test(after);
+    out.push(`*${marked[1]}${last ? after.trimEnd() : ""}*`);
+    from = last ? whole.length : end;
   }
-  if (!out.length) return [line];
-  const rest = words(line.length);
-  return rest ? [...out, rest] : out;
+  if (!from) return [line];
+  say(whole.slice(from));
+  return mistaken ? [line] : out.map((piece) => `${face}${piece}`);
 }
 
 /**
