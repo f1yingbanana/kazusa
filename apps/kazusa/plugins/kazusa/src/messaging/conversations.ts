@@ -329,10 +329,11 @@ const VOICE_ONLY = /^\[voice(?:=[^\][]*)?\]$/;
 /**
  * The bubbles as meant: each tidied (`tidyBubble`), a face starting a line
  * wherever it is written (`faceLines`), a sticker at a line's start or end in a
- * bubble of its own (`stickerBubbles`), and a face written as a bubble of its
- * own put on the bubble after it (`aloud`) or left out (a text shows no face).
- * How a voice message sounds, written on a line of its own, goes on the line
- * after it the same way in a text, over any face; said aloud it is left out.
+ * bubble of its own (`stickerBubbles`), said aloud an action too
+ * (`actionBubbles`), and a face written as a bubble of its own put on the
+ * bubble after it (`aloud`) or left out (a text shows no face). How a voice
+ * message sounds, written on a line of its own, goes on the line after it the
+ * same way in a text, over any face; said aloud it is left out.
  */
 export function tidyBubbles(
   lines: readonly string[],
@@ -340,10 +341,13 @@ export function tidyBubbles(
 ): string[] {
   const out: string[] = [];
   let tag: string | undefined;
-  for (const line of lines
+  const typed = lines
     .map((line) => tidyBubble(aloud ? line.replace(VOICES, "") : line))
     .flatMap(faceLines)
-    .flatMap(stickerBubbles)) {
+    .flatMap(stickerBubbles);
+  const split = aloud ? typed.flatMap(actionBubbles) : typed;
+  // More than one send can hold would be refused: better said as typed.
+  for (const line of split.length > MAX_BUBBLES ? typed : split) {
     const whole = line.trim();
     if (FACE_ONLY.test(whole)) {
       if (aloud) tag = whole;
@@ -392,6 +396,84 @@ export function stickerBubbles(line: string): string[] {
     : [...stickerBubbles(edge[3]), edge[4]];
 }
 
+/** Anything between two asterisks in a line; `**bold**` is not. */
+const MARKED = /(?<!\*)\*(?![\s*])([^*]+)(?<![\s*])\*(?!\*)/g;
+/** The end of a sentence before an action, an emoji or a ♪ among them. */
+const ENDS_THERE = new RegExp(
+  String.raw`(?:[.!?…。！？~～♪♫♩☆★♡♥]|${EMOJI})["'”’)」』]*\s*$`,
+  "u",
+);
+/** A new sentence after an action: a space and no small letter, or a pause. */
+const STARTS_ANEW = /^(?:\s+[^\s\p{Ll}\p{Pd}]|\s*(?:\.{2}|…))/u;
+const PAUSE_BEFORE = /(?:\.{2}|…)\s*$/;
+/** A whole sentence, which can be stressed whole: `*That is an order.*`. */
+const SENTENCE = /^\P{L}*(?:\p{Lu}|\p{Lo}).*[.!?。！？]$/su;
+/** Words, in scripts that write them without spaces too. */
+const WORDS = new Intl.Segmenter(undefined, { granularity: "word" });
+
+/**
+ * Whether what is marked between `before` and `after` is surely done, not
+ * stressed. A stressed word taken for an action breaks the sentence, and an
+ * action left in its line is only untidy, so any doubt is a no.
+ */
+function isDone(marked: string, before: string, after: string): boolean {
+  const opens = !before.trim();
+  if (!opens && !ENDS_THERE.test(before)) return false;
+  if (after.trim() && !STARTS_ANEW.test(after)) return false;
+  if (SENTENCE.test(marked)) return false;
+  const words = [...WORDS.segment(marked)].filter((one) => one.isWordLike);
+  // Without capitals there is less to tell by, and words come shorter.
+  if (words.length > (/^\P{L}*\p{Lo}/u.test(marked) ? 3 : 2)) return true;
+  // One or two words can be stressed where a sentence starts (`*Diese* Stadt`,
+  // `*진짜* 맛있어!`) or after a pause (`so... *refreshing*`). A small letter
+  // with a capital after it is neither: no sentence starts that way.
+  const next = /\p{L}/u.exec(after)?.[0];
+  return (
+    !PAUSE_BEFORE.test(before) &&
+    /^\p{Ll}/u.test(marked) &&
+    (next === undefined || /\p{Lu}/u.test(next))
+  );
+}
+
+/**
+ * A line said aloud with actions beside its words, as the bubbles it means: 2%
+ * of spoken lines in the v8 run (`*leans in* Right.`).
+ *
+ * A stressed word is written the same way. Where it stands tells them apart: an
+ * action stands between sentences, a stressed word inside one (`I *really* mean
+ * it`). Length alone doesn't: a quarter of the actions that open v8's lines are
+ * one word (`*pouts*`), so a short one needs more to go on (`isDone`). What is
+ * unclear stays as typed. An action with only `...` or `♪` after it keeps it.
+ */
+export function actionBubbles(line: string): string[] {
+  const out: string[] = [];
+  let from = 0;
+  /** The words up to `to`, kept with the action before them if they say nothing. */
+  const words = (to: number): string => {
+    const between = line.slice(from, to);
+    const done = out.at(-1);
+    if (!done?.endsWith("*") || /[\p{L}\p{N}*]/u.test(between))
+      return between.trim();
+    out[out.length - 1] = `${done.slice(0, -1)}${between.trimEnd()}*`;
+    return "";
+  };
+  for (const marked of line.matchAll(MARKED)) {
+    const end = marked.index + marked[0].length;
+    const before = line.slice(from, marked.index);
+    const face = FACE.exec(before)?.[0] ?? "";
+    if (!isDone(marked[1], before.slice(face.length), line.slice(end)))
+      continue;
+    const said = words(marked.index);
+    // A face with nothing said before the action is the action's.
+    if (said && said !== face.trim()) out.push(said, marked[0]);
+    else out.push(`${face}${marked[0]}`);
+    from = end;
+  }
+  if (!out.length) return [line];
+  const rest = words(line.length);
+  return rest ? [...out, rest] : out;
+}
+
 /**
  * A bubble as a character wrote it: something said or done, a voice message, or
  * a sticker.
@@ -421,8 +503,9 @@ export type Written =
  * - `aloud`, what then opens and closes with an asterisk is an action, whole.
  *
  * Only these exact forms, which the skills ask for. Anything else is speech as
- * typed: a bubble that mixes them is the writer's to get right, not ours to
- * guess at. A name may be written with spaces or `_` for `-`.
+ * typed: `tidyBubbles` has already given an action, or a sticker at a line's
+ * edge, a bubble of its own, and what is still mixed is not ours to guess at. A
+ * name may be written with spaces or `_` for `-`.
  */
 export function written(
   line: string,
