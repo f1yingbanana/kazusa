@@ -791,6 +791,8 @@ export function registerMessaging(
                   deps.clock,
                   signal ? AbortSignal.any([release, signal]) : release,
                 );
+              // Before a group is started for it: too long a text goes nowhere.
+              const lines = linesOf(params.text, agentId);
               // To a talk in person: said there while they're in it, else a text
               // to the people from it.
               const sessionKey = /(?:^|:)chat:huddle:/.test(params.sessionKey)
@@ -809,7 +811,7 @@ export function registerMessaging(
               // one of other clothes is not refused. Nothing else in a text is
               // read: `*sighs*` goes as typed.
               const own = stickersOf(agentId);
-              const messages = tidyBubbles(linesOf(params.text, agentId), false)
+              const messages = tidyBubbles(lines, false)
                 .map((line) => {
                   const bubble = written(line, [], false);
                   if (!("sticker" in bubble)) return bubble;

@@ -1152,8 +1152,8 @@ export class Messaging {
 
   /**
    * The chat a text to people from a talk in person goes to: with them, started
-   * if there is none. `undefined` while they are still in that talk, or were
-   * only talking to themselves: it is said there.
+   * if there is none. `undefined` while they are still in that talk: it is said
+   * there.
    */
   async chatAfterTalk(
     agentId: string,
@@ -1173,11 +1173,17 @@ export class Messaging {
     const people = (
       talk.members.length ? talk.members : Object.keys(talk.joinedAt ?? {})
     ).filter((member) => member !== agentId);
-    if (!people.length) return undefined;
+    // Only talking to themselves, and since done with it.
+    if (!people.length)
+      throw new Error(this.refusal("chat-unavailable", agentId));
     const everyone = JSON.stringify([agentId, ...people].sort());
+    // Never one with a name or open to others: they didn't pick it, and it may
+    // be read elsewhere, as a Discord channel's is.
     const group = [...this.chats.values()].find(
       (chat) =>
         chat.kind === "group" &&
+        !chat.title &&
+        !chat.joinable &&
         JSON.stringify([...chat.members].sort()) === everyone,
     );
     return group
@@ -1795,7 +1801,7 @@ export class Messaging {
     const joined: ChatConversation = {
       ...target,
       members,
-      joinedAt: this.joinedAt(target, members, joining),
+      joinedAt: this.joinedAt(target, joining),
       needsProjection: true,
     };
     await this.saveChat(joined, assertInvocationCurrent);
@@ -1854,19 +1860,16 @@ export class Messaging {
     return await this.notHere(sender, last);
   }
 
-  /** Members by when they joined, with `joining` joining now. */
+  /** When each came in, whoever has left included, with `joining` coming now. */
   private joinedAt(
     chat: ChatConversation,
-    members: readonly string[],
     joining: readonly string[],
   ): Record<string, number> {
     const now = this.deps.clock.time();
-    return Object.fromEntries([
-      ...Object.entries(chat.joinedAt ?? {}).filter(([id]) =>
-        members.includes(id),
-      ),
-      ...joining.map((id) => [id, now] as const),
-    ]);
+    return {
+      ...chat.joinedAt,
+      ...Object.fromEntries(joining.map((id) => [id, now])),
+    };
   }
 
   private newHuddle(
@@ -1911,7 +1914,7 @@ export class Messaging {
     const joined: ChatConversation = {
       ...chat,
       members,
-      joinedAt: this.joinedAt(chat, members, [sender]),
+      joinedAt: this.joinedAt(chat, [sender]),
       needsProjection: true,
     };
     await this.saveChat(joined);

@@ -321,6 +321,13 @@ describe("location registration", () => {
       "where",
     ]);
     expect(required("take_longer")).toEqual(["minutesLeft", "afterwards"]);
+    // Left out anyway, it is where they are, not a refusal.
+    const start = tools.find((tool) => tool.name === "start_task") as
+      { prepareArguments?: (args: unknown) => unknown } | undefined;
+    expect(start?.prepareArguments?.({ type: "eating" })).toEqual({
+      type: "eating",
+      where: "",
+    });
   });
 
   it("starts everyone at home, records the trip and settles the arrival", async () => {
@@ -457,6 +464,24 @@ describe("location registration", () => {
     expect(uses).toEqual([
       { agentId: "kazusa", ids: ["library"], at: expect.any(Number) },
     ]);
+  });
+
+  it("takes no place as where they are, but asks where a trip goes", async () => {
+    const { context, location } = setup();
+    await location.place("kazusa", "library");
+    const start = (type: "studying" | "traveling") =>
+      executeStartTask(
+        { type, description: "On it", duration: 30, afterwards: {}, where: "" },
+        context(),
+      );
+    expect((await start("studying")).message).toContain("You're at Library.");
+    expect(await start("traveling")).toMatchObject({
+      success: false,
+      message: "Where do you want to go? Put the place in `where`.",
+    });
+    expect(await location.record("kazusa")).toMatchObject({
+      placeId: "library",
+    });
   });
 
   it("asks which place when their words could be several", async () => {

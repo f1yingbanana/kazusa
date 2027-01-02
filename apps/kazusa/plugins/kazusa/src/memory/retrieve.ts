@@ -18,8 +18,6 @@ export interface RetrievalRequest {
   readonly background?: string;
   /** Ids in front of them: people here, senders, the current place. */
   readonly seeds?: readonly string[];
-  /** People they owe a reply: on their mind, but not who they face now. */
-  readonly unanswered?: readonly string[];
   /**
    * What is physically in front of them. Contact shows a stranger's lead and an
    * unknown place, whatever their depth.

@@ -837,6 +837,92 @@ describe("send_message SDK integration", () => {
     expect(second.details.recipients).toEqual(["bob", "carol"]);
   });
 
+  describe("texting a talk they have left", () => {
+    /** Alice has talked with Bob and Carol, and stepped out. */
+    async function left() {
+      const h = await setup(
+        {},
+        { placeOf: async () => ({ placeId: "club", title: "Club" }) },
+      );
+      const talkTo = async (to: string[] | undefined) => {
+        await h.executeTool("speak", { ...(to ? { to } : {}), text: "Hi." });
+        const [here] = await h.messaging.huddles("alice");
+        return here.replace("agent:alice:", "");
+      };
+      return { h, talkTo };
+    }
+
+    it("never lands in a group others may be reading", async () => {
+      const { h, talkTo } = await left();
+      const open = await h.messaging.createGroup(
+        "alice",
+        ["bob", "carol"],
+        null,
+      );
+      await h.messaging.setJoinable(
+        open.sessionKey.replace("agent:alice:chat:", ""),
+        true,
+      );
+      const named = await h.messaging.createGroup(
+        "alice",
+        ["bob", "carol"],
+        "Club room",
+      );
+      const sessionKey = await talkTo(["bob", "carol"]);
+      await h.messaging.tuneOut("alice", sessionKey);
+      const sent = await h.execute({ sessionKey, text: "just us" });
+      expect(sent.details.recipients).toEqual(["bob", "carol"]);
+      expect([open.sessionKey, named.sessionKey]).not.toContain(
+        sent.details.sessionKey,
+      );
+    });
+
+    it("still finds them once the others have gone on talking", async () => {
+      const { h, talkTo } = await left();
+      const sessionKey = await talkTo(["bob", "carol"]);
+      await h.messaging.tuneOut("alice", sessionKey);
+      await h.messaging.send("bob", "Bob", {
+        aloud: true,
+        text: "Anyway.",
+        requestId: "anyway",
+      });
+      const sent = await h.execute({ sessionKey, text: "forgot to say" });
+      expect(sent.details.recipients).toEqual(["bob", "carol"]);
+    });
+
+    it("doesn't say what they told themselves to whoever they are with now", async () => {
+      const { h, talkTo } = await left();
+      const alone = await talkTo(undefined);
+      await h.messaging.send("bob", "Bob", {
+        aloud: true,
+        members: ["carol"],
+        text: "Hi.",
+        requestId: "theirs",
+      });
+      expect(await talkTo(["bob"])).not.toBe(alone);
+      await expect(
+        h.execute({ sessionKey: alone, text: "note to self" }),
+      ).rejects.toThrow("You can't find that chat.");
+    });
+
+    it("starts no group for a text that doesn't go out", async () => {
+      const { h, talkTo } = await left();
+      const sessionKey = await talkTo(["bob", "carol"]);
+      await h.messaging.tuneOut("alice", sessionKey);
+      await expect(
+        h.execute({
+          sessionKey,
+          text: Array.from({ length: 60 }, (_, at) => `line ${at}`).join("\n"),
+        }),
+      ).rejects.toThrow("lines at once");
+      expect(
+        (await h.messaging.listChats("alice")).filter(
+          ({ kind }) => kind === "group",
+        ),
+      ).toEqual([]);
+    });
+  });
+
   it("finds no talk in person they were never in", async () => {
     const h = await setup(
       {},

@@ -200,6 +200,8 @@ export async function planStart(params: {
   const spot = params.where.trim();
   const target = spot ? resolvePlace(map, spot) : undefined;
   const here = params.record ? standing(params.record, at) : undefined;
+  if (!spot && travel)
+    throw new Error("Where do you want to go? Put the place in `where`.");
   // No place said: where they are.
   if (!spot)
     return here

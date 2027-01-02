@@ -202,14 +202,9 @@ export interface MessageStore {
   unsettled(): MessageDelivery[];
   /**
    * One participant's side of a chat: when they last spoke there and what they
-   * received after. With `from`, those received messages from that sim time on,
-   * for "unreplied".
+   * received after.
    */
-  conversation(
-    participant: string,
-    chatId: string,
-    from?: number,
-  ): Conversation;
+  conversation(participant: string, chatId: string): Conversation;
   /**
    * The chat's messages as `participant` received them, their own included,
    * back from the latest to the last silence longer than `gapMs`; none when

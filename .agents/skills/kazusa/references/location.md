@@ -160,11 +160,12 @@ in the world's own repository.
   against its minutes. An activity too short for the usual walk there is
   refused, naming the walk, before anything is judged: the character chose the
   duration, so they hear it doesn't fit. `where` left empty, or out, is where
-  they are. The schema still requires it, since an optional field is never
-  filled; `prepareArguments` fills the gap. Starting something mid-trip stops at
-  the near place; `take_longer` moves a trip's arrival. Whether they get in is
-  the character's to play out on arrival; a place's rules for that (hours,
-  locks) go in its `summary`, the part a known place shows.
+  they are; a trip without one asks where to. The schema still requires it,
+  since an optional field is never filled; `prepareArguments` fills the gap.
+  Starting something mid-trip stops at the near place; `take_longer` moves a
+  trip's arrival. Whether they get in is the character's to play out on arrival;
+  a place's rules for that (hours, locks) go in its `summary`, the part a known
+  place shows.
 - **Arrival**: the wake at the lease's end calls `onDeadline` → `settle`, which
   settles the record, raises arrival sightings, and returns the arrival line for
   the check-in.
