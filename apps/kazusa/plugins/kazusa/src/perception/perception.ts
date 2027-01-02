@@ -59,6 +59,7 @@ import {
 import { BrainSlots, headStartMs } from "./brain-slots.ts";
 import { slowedUntil, type Pace } from "./pace.ts";
 import { patience, weighReply, type ReplyFacts } from "./reply-score.ts";
+import { weighTalk, type TalkFacts } from "./talk-score.ts";
 import { openTaskStore } from "../taskman/store.ts";
 import {
   bundledSkillText,
@@ -553,6 +554,11 @@ export class Perception {
   private readonly debounceTimers = new Map<string, () => void>();
   private readonly debounceReadyAt = new Map<string, number>();
   private readonly readinessTimers = new Map<string, NodeJS.Timeout>();
+  /** How stale the talk each is in has become to them (`talk-score.ts`). */
+  private readonly talks = new Map<
+    string,
+    { readonly sessionKey: string; readonly stale: number }
+  >();
   private speech?: SpeechSource;
   private conversations?: ConversationSource;
   private readonly readListeners = new Set<
@@ -2216,9 +2222,10 @@ export class Perception {
       /** The conversation `still_following` asked about, if it was asked. */
       let quietIn: string | undefined;
       let reply: ReplyFacts | undefined;
+      let talk: TalkFacts | undefined;
       const work = async (): Promise<DecisionOutcome> => {
         const speech = busy ? this.speech?.current(agentId) : undefined;
-        const { reply: facts, ...batch } = await assemble(agentId, {
+        const scored = await assemble(agentId, {
           activeTask: task,
           brainStatus: busy ? "busy_thinking" : "idle",
           brainContext: state.brainContext,
@@ -2240,7 +2247,8 @@ export class Perception {
           signal,
         });
         signal.throwIfAborted();
-        reply = facts;
+        const { reply: _reply, talk: _talk, ...batch } = scored;
+        ({ reply, talk } = scored);
         quietIn = batch.questions.still_following
           ? quietConversationOf(batch)
           : undefined;
@@ -2277,6 +2285,11 @@ export class Perception {
             admit("unusable scores")
           );
         }
+        if (talk && outcome.status === "ok")
+          return (
+            this.speaksUp(agentId, talk, outcome.result.answers, about) ??
+            admit("unusable scores")
+          );
         const answer =
           outcome.status === "ok"
             ? outcome.result.answers[question]
@@ -2338,6 +2351,34 @@ export class Perception {
       clearTimeout(timer);
       if (onAbort) signal.removeEventListener("abort", onAbort);
     }
+  }
+
+  /** What the scores of lines said in person come to (`talk-score.ts`). */
+  private speaksUp(
+    agentId: string,
+    facts: TalkFacts,
+    answers: Readonly<Record<string, DecisionAnswer>>,
+    { sessionKey }: Stimulus,
+  ): (AttentionDecision & DecisionTrace) | undefined {
+    const last = this.talks.get(agentId);
+    const verdict = weighTalk(
+      answers,
+      facts,
+      last?.sessionKey === sessionKey ? last.stale : 0,
+    );
+    if (!verdict) return undefined;
+    this.talks.set(agentId, { sessionKey, stale: verdict.stale });
+    return {
+      action: verdict.speaks ? "STEER" : "IGNORE",
+      delayMs: 0,
+      source: "model",
+      choice: verdict.speaks ? "WAKE" : "IGNORE",
+      note: JSON.stringify({
+        chat: formatSessionHeader(sessionKey),
+        ...verdict.scores,
+        ...facts.counts,
+      }),
+    };
   }
 
   /** What a private text's scores come to (`reply-score.ts`). */
@@ -3079,6 +3120,7 @@ export class Perception {
     for (const cancel of this.debounceTimers.values()) cancel();
     this.debounceTimers.clear();
     this.debounceReadyAt.clear();
+    this.talks.clear();
     for (const timer of this.readinessTimers.values()) clearTimeout(timer);
     this.readinessTimers.clear();
   }

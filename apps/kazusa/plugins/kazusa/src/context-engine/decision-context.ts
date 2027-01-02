@@ -18,6 +18,11 @@ import {
   type ReplyFacts,
   type ReplyRubric,
 } from "../perception/reply-score.ts";
+import {
+  TALK_RUBRIC,
+  type TalkFacts,
+  type TalkRubric,
+} from "../perception/talk-score.ts";
 import type { CurrentSpeech } from "../perception/types.ts";
 import type { Stimulus } from "../stimulus.ts";
 import type { ActiveTask } from "../taskman/types.ts";
@@ -53,7 +58,10 @@ export type DecisionContextAssembler = (
 ) => Promise<PerceptionBatch>;
 
 /** A decision, and what Perception weighs its scores with. */
-export type PerceptionBatch = DecisionBatch & { readonly reply?: ReplyFacts };
+export type PerceptionBatch = DecisionBatch & {
+  readonly reply?: ReplyFacts;
+  readonly talk?: TalkFacts;
+};
 
 export interface CharacterFiles {
   readonly identity: string | null;
@@ -80,6 +88,25 @@ export function truncateText(text: string, budget: number): string {
   if (lo && /[\uD800-\uDBFF]/u.test(text[lo - 1])) lo--;
   return text.slice(0, lo).trimEnd() + suffix;
 }
+
+/** A conversation's records, without the lines being decided about. */
+const saidBefore = (
+  items: readonly SessionCatalogTranscriptItem[],
+  sessionKey: string,
+  evidence: readonly Stimulus[],
+) =>
+  items.filter(
+    (item) =>
+      !evidence.some(
+        (event) =>
+          event.sessionKey === sessionKey &&
+          // A burst holds several transcript items in one text.
+          Boolean(item.text?.trim()) &&
+          event.text.includes(item.text!.trim()) &&
+          event.timestamp <= Date.parse(item.timestamp ?? "") &&
+          event.sender === item.sender?.identity.id,
+      ),
+  );
 
 export function assembleDecisionContext(
   params: DecisionContextRequest & {
@@ -108,22 +135,10 @@ export function assembleDecisionContext(
   const budget = config.decisionMaxTokens - 512;
   const { activeTask: task, incomingBundle, pendingQueue } = params;
   const profile = params.characterFiles;
-  const evidence = [...incomingBundle, ...pendingQueue];
   const history = Object.fromEntries(
     Object.entries(params.sessionsContext).map(([key, items]) => [
       key,
-      items.filter(
-        (item) =>
-          !evidence.some(
-            (event) =>
-              event.sessionKey === key &&
-              // A burst holds several transcript items in one text.
-              Boolean(item.text?.trim()) &&
-              event.text.includes(item.text!.trim()) &&
-              event.timestamp <= Date.parse(item.timestamp ?? "") &&
-              event.sender === item.sender?.identity.id,
-          ),
-      ),
+      saidBefore(items, key, [...incomingBundle, ...pendingQueue]),
     ]),
   );
   const selected = packLedgerRecords({
@@ -378,6 +393,8 @@ export const PerceptionRubricSchema = z.object({
   instructions: z.string().min(1),
   /** A `REPLY_RUBRIC`, or the parts of one an override changes. */
   reply: z.unknown().optional(),
+  /** The same, of a `TALK_RUBRIC`. */
+  talk: z.unknown().optional(),
   questions: z.object({
     wake_decision: z.object({
       description: z.string().optional(),
@@ -442,6 +459,7 @@ export const PerceptionRubricSchema = z.object({
 
 export type PerceptionSkillRubric = z.infer<typeof PerceptionRubricSchema> & {
   readonly reply: ReplyRubric;
+  readonly talk: TalkRubric;
 };
 
 const isParts = (value: unknown): value is Record<string, unknown> =>
@@ -464,13 +482,13 @@ function filledIn(ours: unknown, written: unknown): unknown {
 /**
  * Validates and extracts the Perception rubric schema directly from SKILL.md
  * YAML frontmatter (shared/skills/perception/SKILL.md or workspace override).
- * What an override's `reply` leaves out is that of `shipped`, Kazusa's own, and
- * so is all of it when it can't be read (`unreadable`).
+ * What an override's `reply` or `talk` leaves out is that of `shipped`,
+ * Kazusa's own, and so is all of it when it can't be read (`unreadable`).
  */
 export function parsePerceptionSkill(
   input: string | ParsedSkillDocument,
   shipped?: ParsedSkillDocument,
-  unreadable?: () => void,
+  unreadable?: (part: "reply" | "talk") => void,
 ): PerceptionSkillRubric {
   const frontmatter =
     typeof input === "string"
@@ -478,12 +496,20 @@ export function parsePerceptionSkill(
       : input.frontmatter;
   const rawRubric = frontmatter?.rubric;
   const rubric = PerceptionRubricSchema.parse(rawRubric);
-  const ours = shipped && parsePerceptionSkill(shipped).reply;
-  const { data } = REPLY_RUBRIC.safeParse(filledIn(ours, rubric.reply ?? {}));
-  if (!data) unreadable?.();
-  const reply = data ?? ours;
-  if (!reply) throw new Error("The perception rubric has no usable reply part");
-  return { ...rubric, reply };
+  const ours = shipped && parsePerceptionSkill(shipped);
+  const scored = <T>(part: "reply" | "talk", schema: z.ZodType<T>, own?: T) => {
+    const { data } = schema.safeParse(filledIn(own, rubric[part] ?? {}));
+    if (!data) unreadable?.(part);
+    const usable = data ?? own;
+    if (!usable)
+      throw new Error(`The perception rubric has no usable ${part} part`);
+    return usable;
+  };
+  return {
+    ...rubric,
+    reply: scored("reply", REPLY_RUBRIC, ours?.reply),
+    talk: scored("talk", TALK_RUBRIC, ours?.talk),
+  };
 }
 
 export function buildDecisionQuestions(
@@ -611,6 +637,24 @@ export function scoresReply(request: DecisionContextRequest): boolean {
   );
 }
 
+/**
+ * Whether these lines are scored (`talk-score.ts`): all from one conversation
+ * in person, for someone awake who isn't thinking.
+ */
+export function scoresTalk(request: DecisionContextRequest): boolean {
+  const { incomingBundle: incoming, brainStatus, speech, activeTask } = request;
+  const sessionKey = incoming[0]?.sessionKey;
+  return (
+    brainStatus === "idle" &&
+    !speech &&
+    activeTask?.type !== "sleeping" &&
+    Boolean(sessionKey?.includes(":chat:huddle:")) &&
+    incoming.every(
+      (item) => item.sessionKey === sessionKey && !item.deadline && !item.idle,
+    )
+  );
+}
+
 interface ScoredQuestion {
   readonly description: string;
   readonly criteria: Readonly<Record<string, string>>;
@@ -629,10 +673,51 @@ function replyQuestions(
     : isGroupChat(incoming[0]?.sessionKey)
       ? { need: group.need, pull, free, spark, duty: group.duty }
       : { need, pull, free, spark };
-  const batch: Record<string, DecisionQuestion> = {};
-  for (const [name, { description, criteria }] of Object.entries(asked))
-    batch[name] = { type: "choice", instructions: description, criteria };
-  return batch;
+  return asChoices(asked);
+}
+
+const asChoices = (
+  asked: Readonly<Record<string, ScoredQuestion>>,
+): Record<string, DecisionQuestion> =>
+  Object.fromEntries(
+    Object.entries(asked).map(([name, { description, criteria }]) => [
+      name,
+      { type: "choice", instructions: description, criteria },
+    ]),
+  );
+
+/** Someone is new to the talk when none of its last lines are theirs. */
+const LATELY = 20;
+/** In the talk: one of this many turns before the new lines was theirs. */
+const TURNS = 3;
+
+function talkFacts(
+  params: Pick<
+    Parameters<typeof assembleDecisionContext>[0],
+    "agentId" | "incomingBundle" | "pendingQueue" | "sessionsContext"
+  >,
+  { weights }: TalkRubric,
+): TalkFacts {
+  const { incomingBundle: incoming, pendingQueue } = params;
+  const [{ sessionKey, sender }] = incoming;
+  const speakers = saidBefore(
+    params.sessionsContext[sessionKey] ?? [],
+    sessionKey,
+    [...incoming, ...pendingQueue],
+  ).map((item) => item.sender?.identity.id);
+  const turns = speakers.filter((who, at) => who !== speakers[at + 1]);
+  // Lines just before these from the same person belong to the same turn.
+  if (turns.at(-1) === sender) turns.pop();
+  return {
+    counts: {
+      newcomer: incoming.some(
+        (item) => !speakers.slice(-LATELY).includes(item.sender),
+      ),
+      inTalk: turns.slice(-TURNS).includes(params.agentId),
+      player: incoming.some((item) => item.byPlayer),
+    },
+    weights,
+  };
 }
 
 const isGroupChat = (sessionKey: string | undefined): boolean =>
@@ -705,6 +790,8 @@ function replyFacts(
 export function assembleDecisionBatch(
   params: Parameters<typeof assembleDecisionContext>[0] & {
     readonly rubric: PerceptionSkillRubric | ParsedSkillDocument | string;
+    /** These lines are scored (`scoresTalk`). */
+    readonly talk?: boolean;
   },
 ): PerceptionBatch {
   const rubric =
@@ -740,5 +827,16 @@ export function assembleDecisionBatch(
     params.speech,
     Boolean(quietIn),
   );
+  if (params.talk) {
+    const { still_following } = questions;
+    return {
+      state,
+      questions: {
+        ...asChoices(rubric.talk.questions),
+        ...(still_following ? { still_following } : {}),
+      },
+      talk: talkFacts(params, rubric.talk),
+    };
+  }
   return { state, questions };
 }

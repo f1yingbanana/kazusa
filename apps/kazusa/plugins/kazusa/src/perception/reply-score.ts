@@ -8,7 +8,8 @@ import { z } from "zod";
  * weight can be changed without rewording anything.
  */
 
-const question = <T extends string>(...choices: [T, ...T[]]) =>
+/** A scored question: what it asks, and a line for each level. */
+export const question = <T extends string>(...choices: [T, ...T[]]) =>
   z.object({
     description: z.string().min(1),
     criteria: z.record(z.enum(choices), z.string().min(1)),

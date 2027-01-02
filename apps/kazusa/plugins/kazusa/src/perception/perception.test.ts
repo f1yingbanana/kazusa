@@ -35,6 +35,7 @@ import {
 } from "./perception.ts";
 import { BrainSlots } from "./brain-slots.ts";
 import { REPLY_RUBRIC, type Habit } from "./reply-score.ts";
+import { TALK_RUBRIC } from "./talk-score.ts";
 import type { DecisionStore } from "./decision-database.ts";
 
 const NOW = Date.parse("2026-10-24T12:00:00Z");
@@ -1237,6 +1238,59 @@ describe("Tuning out", () => {
     ).toEqual([]);
   });
 
+  it("speaks up or lets it pass by its scores, more tired the longer it circles", async () => {
+    const h = setup({
+      assembleDecisionContext: async (id, params) => ({
+        ...(await asking(id, params)),
+        talk: {
+          weights: TALK_RUBRIC.omit({ questions: true }).parse({}).weights,
+          counts: { newcomer: false, inTalk: false, player: false },
+        },
+      }),
+    });
+    const scored = (chances: Record<string, Record<string, number>>) => ({
+      status: "ok",
+      result: {
+        answers: Object.fromEntries(
+          Object.entries(chances).map(([name, probabilities]) => [
+            name,
+            {
+              type: "choice",
+              choice: Object.entries(probabilities).sort(
+                (a, b) => b[1] - a[1],
+              )[0][0],
+              probabilities,
+            },
+          ]),
+        ),
+      },
+    });
+    // Worth answering each time, but the same subject over and over.
+    h.evaluateDecision.mockResolvedValue(
+      scored({
+        need: { TALK: 1 },
+        to: { THEM: 1 },
+        news: { MORE: 1 },
+        own: { SAME: 0.9, VARIED: 0.1 },
+        pull: { STRONG: 1 },
+      }),
+    );
+    for (let i = 0; i < 12; i++) {
+      await h.router.receive("alice", line(`lunch-${i}`));
+      await vi.waitFor(() => expect(h.judged).toHaveLength(i + 1));
+      if (h.judged[i].action === "STEER") {
+        await vi.waitUntil(() => h.deliveries.length === i + 1);
+        await h.router.ended("alice", h.deliveries[i].id, true);
+      }
+    }
+    expect(h.judged[0]).toMatchObject({ action: "STEER", choice: "WAKE" });
+    expect(h.judged.at(-1)).toMatchObject({
+      action: "IGNORE",
+      choice: "IGNORE",
+      note: expect.stringContaining('"own":"SAME"'),
+    });
+  });
+
   it("goes on as before while they still follow it", async () => {
     const h = setup({ assembleDecisionContext: asking });
     const tuneOut = vi.fn(async () => true);
@@ -1464,11 +1518,11 @@ describe("Attention regression cases", () => {
           },
           wiki: ["Beliefs ".repeat(4000)],
           rubric: {
-            reply: parsePerceptionSkill(
+            ...parsePerceptionSkill(
               readSkillFile(
                 path.join(kazusaSkillsDir(), "perception", "SKILL.md"),
               )!.document,
-            ).reply,
+            ),
             instructions:
               "Judge attention strictly from this character's identity, values, memories, and evidence.",
             questions: {
