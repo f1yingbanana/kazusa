@@ -653,10 +653,10 @@ export class Perception {
       (stimulus.byPlayer === true || isOutsider(stimulus.sender));
     const prompt =
       fromPlayer ||
-      stimulus.opening === true ||
       stimulus.resume === true ||
       (isChatLine(stimulus) &&
-        (await this.slowed(stimulus.sender)) === undefined);
+        ((await this.slowed(stimulus.sender)) === undefined ||
+          (await this.playerThere(agentId, stimulus))));
     let pendingCount = 0;
     let shouldDrain = false;
     await this.change(
@@ -1974,6 +1974,24 @@ export class Perception {
         });
       // Continue through all unevaluated batches, including after IGNORE.
     }
+  }
+
+  /** Whether they are slowed, with nobody playing them. */
+  async isMinor(agentId: string): Promise<boolean> {
+    return (
+      (await this.slowed(agentId)) !== undefined &&
+      !(await this.deps.played?.(agentId))
+    );
+  }
+
+  /** Whether this was said in person with a player there, silent or not. */
+  private async playerThere(agentId: string, line: Stimulus): Promise<boolean> {
+    if (!isHuddle(line)) return false;
+    const there =
+      (await this.conversations?.inTalk(agentId, line.sessionKey)) ?? [];
+    for (const id of there)
+      if (isOutsider(id) || (await this.deps.played?.(id))) return true;
+    return false;
   }
 
   /** The sim time of a slowed character's next turn; undefined at full pace. */

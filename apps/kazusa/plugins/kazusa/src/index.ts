@@ -105,6 +105,7 @@ import { createRouteRegistrar } from "./http/helpers.ts";
 import { usesOfMessage } from "./memory/familiarity.ts";
 import { registerRecorder } from "./recorder/register.ts";
 import { registerStories } from "./stories/register.ts";
+import { registerOffscreenTalks } from "./offscreen/offscreen.ts";
 
 /** How far back speech in person counts as what just happened to them. */
 const VOICE_LATELY_MS = 30 * 60_000;
@@ -585,6 +586,14 @@ export default definePluginEntry({
       modelsReady,
       memory,
       stats,
+    });
+    registerOffscreenTalks(api, {
+      messaging,
+      memory,
+      worldModel: models.worldModel,
+      perception,
+      placeOf: async (id) => (await location.placeOf(id))?.title,
+      activityOf: async (id) => (await taskman.store.lookup(id))?.description,
     });
     // Off unless KAZUSA_RECORD=1: keeps prompts, calls, replies and memory
     // versions for measuring a run (`recorder/register.ts`).

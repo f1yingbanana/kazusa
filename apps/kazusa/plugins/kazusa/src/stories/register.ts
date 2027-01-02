@@ -98,13 +98,14 @@ export async function askModel(
     readonly prompt: string;
     readonly maxTokens: number;
     readonly signal?: AbortSignal;
+    readonly purpose?: string;
   },
 ): Promise<string> {
-  const { prompt, ...rest } = request;
+  const { prompt, purpose = "A character looks back", ...rest } = request;
   const { text } = await complete({
     ...rest,
     messages: [{ role: "user", content: prompt }],
-    purpose: "A character looks back",
+    purpose,
     reasoning: "off",
     // Without this, OpenClaw may load every plugin again for one call.
     execution: { mode: "isolated-agent-runtime", timeoutMs: CALL_TIMEOUT_MS },

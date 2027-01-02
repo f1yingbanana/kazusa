@@ -167,6 +167,11 @@ export interface ConversationSource {
    * no longer in it).
    */
   readonly tuneOut: (agentId: string, conversation: string) => Promise<boolean>;
+  /** Who is in a conversation in person of theirs now. */
+  readonly inTalk: (
+    agentId: string,
+    conversation: string,
+  ) => Promise<readonly string[]>;
 }
 
 /**

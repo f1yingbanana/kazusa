@@ -53,6 +53,7 @@ import {
   CREATE_GROUP,
   LIST_CHATS,
   chatAddress,
+  conversationId,
   MANAGE_CHAT,
   MANAGE_FRIEND,
   heardAs,
@@ -495,6 +496,8 @@ export function registerMessaging(
   // Attention decides someone stopped following a conversation in person: out
   // of it, and a note in their own records so their next turn knows.
   deps.perception.attachConversations?.({
+    inTalk: (agentId, conversation) =>
+      messaging.inTalk(conversationId(agentId, conversation)),
     tuneOut: async (agentId, conversation) => {
       const left = await messaging.tuneOut(agentId, conversation);
       if (!left) return false;

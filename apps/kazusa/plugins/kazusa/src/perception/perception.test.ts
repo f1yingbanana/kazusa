@@ -1176,7 +1176,7 @@ describe("Tuning out", () => {
   it("leaves a conversation they stopped following, and never hears what was said there", async () => {
     const h = setup({ assembleDecisionContext: asking });
     const tuneOut = vi.fn(async () => true);
-    h.router.attachConversations({ tuneOut });
+    h.router.attachConversations({ tuneOut, inTalk: async () => [] });
     h.evaluateDecision.mockResolvedValue(answer("TUNED_OUT"));
     await h.router.receive("alice", line("lunch-1"));
     await vi.waitFor(() =>
@@ -1222,7 +1222,10 @@ describe("Tuning out", () => {
     // A line approved earlier, waiting for the next turn, would otherwise wake
     // them for a conversation they had already left.
     const h = setup({ assembleDecisionContext: asking });
-    h.router.attachConversations({ tuneOut: vi.fn(async () => true) });
+    h.router.attachConversations({
+      tuneOut: vi.fn(async () => true),
+      inTalk: async () => [],
+    });
     h.states.set("alice", {
       pending: [
         { ...line("lunch-0"), timestamp: NOW - 60_000, action: "QUEUE_NEXT" },
@@ -1294,7 +1297,7 @@ describe("Tuning out", () => {
   it("goes on as before while they still follow it", async () => {
     const h = setup({ assembleDecisionContext: asking });
     const tuneOut = vi.fn(async () => true);
-    h.router.attachConversations({ tuneOut });
+    h.router.attachConversations({ tuneOut, inTalk: async () => [] });
     h.evaluateDecision.mockResolvedValue(answer("FOLLOWING", "WAKE"));
     await h.router.receive("alice", line("lunch-1"));
     await vi.waitFor(() => expect(h.deliveries).toHaveLength(1));
@@ -1309,7 +1312,7 @@ describe("Tuning out", () => {
     // answer says otherwise.
     const h = setup({ assembleDecisionContext: asking });
     const tuneOut = vi.fn(async () => true);
-    h.router.attachConversations({ tuneOut });
+    h.router.attachConversations({ tuneOut, inTalk: async () => [] });
     h.evaluateDecision.mockResolvedValue(answer("TUNED_OUT", "WAKE"));
     await h.router.receive("alice", line("lunch-1"));
     await vi.waitFor(() => expect(h.deliveries).toHaveLength(1));
@@ -1320,7 +1323,7 @@ describe("Tuning out", () => {
   it("ignores a tuned-out answer to a question it never asked", async () => {
     const h = setup();
     const tuneOut = vi.fn(async () => true);
-    h.router.attachConversations({ tuneOut });
+    h.router.attachConversations({ tuneOut, inTalk: async () => [] });
     h.evaluateDecision.mockResolvedValue(answer("TUNED_OUT", "WAKE"));
     await h.router.receive("alice", line("lunch-1"));
     await vi.waitFor(() => expect(h.deliveries).toHaveLength(1));
@@ -1339,7 +1342,7 @@ describe("Tuning out", () => {
     "hears the conversation as before when they %s, and records no leave",
     async (_case, tuneOut) => {
       const h = setup({ assembleDecisionContext: asking });
-      h.router.attachConversations({ tuneOut });
+      h.router.attachConversations({ tuneOut, inTalk: async () => [] });
       h.evaluateDecision.mockResolvedValue(answer("TUNED_OUT"));
       await h.router.receive("alice", line("lunch-1"));
       await vi.waitFor(() => expect(h.judged).toHaveLength(1));
@@ -4904,15 +4907,6 @@ describe.each([
         return fromBob("now", h.at(5));
       },
     ],
-    [
-      "the first lines of a conversation in person",
-      (h) => ({
-        ...stimulus("now"),
-        sender: "bob",
-        opening: true,
-        timestamp: h.at(5),
-      }),
-    ],
   ] as [string, (h: ReturnType<typeof slowed>) => Stimulus][])(
     "hears %s at once",
     async (_who, line) => {
@@ -4923,6 +4917,25 @@ describe.each([
       expect(h.snapshot().playerAt).toBe(NOW - 24 * HOUR);
     },
   );
+
+  it.each([
+    ["a played character", "carol", true],
+    ["a visitor", "guest:discord-abc", true],
+    ["only another character", "dave", false],
+  ])("with %s there, hears talk in person: %s, %s", async (_who, id, heard) => {
+    const h = slowed(undefined, { played: async (who) => who === "carol" });
+    h.router.attachConversations({
+      tuneOut: async () => true,
+      inTalk: async () => ["alice", "bob", id],
+    });
+    await h.router.receive("alice", {
+      ...stimulus("line"),
+      sessionKey: "agent:alice:chat:huddle:club",
+      sender: "bob",
+      timestamp: h.at(5),
+    });
+    expect(h.deliveries).toHaveLength(heard ? 1 : 0);
+  });
 
   it("never slows anyone when the world says so, or who is new", async () => {
     const never = slowed({ ...SETTINGS, slowAfterHours: "never" });

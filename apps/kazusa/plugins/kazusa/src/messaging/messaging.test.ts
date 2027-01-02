@@ -2634,26 +2634,6 @@ describe("chats awaiting a reply", () => {
     expect(await h.messaging.huddles("carol")).toEqual([]);
   });
 
-  it("marks the first ten lines said face to face, both sides counted", async () => {
-    const h = setup();
-    h.places.set("alice", "club").set("bob", "club");
-    for (let line = 1; line <= 12; line++) {
-      const [from, to] = line % 2 ? ["alice", "bob"] : ["bob", "alice"];
-      await h.messaging.send(from, from.toUpperCase(), {
-        text: `Line ${line}`,
-        requestId: `aloud-${line}`,
-        members: [to],
-        aloud: true,
-      });
-      await vi.waitFor(() => expect(h.receive).toHaveBeenCalledTimes(line));
-    }
-    expect(h.receive.mock.calls.map(([, { opening }]) => opening)).toEqual([
-      ...Array.from({ length: 10 }, () => true),
-      undefined,
-      undefined,
-    ]);
-  });
-
   it("counts their own lines in a group however busy it is", async () => {
     const h = setup();
     const { sessionKey } = await h.send({ members: ["bob", "carol"] });

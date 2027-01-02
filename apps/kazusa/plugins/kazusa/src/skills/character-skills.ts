@@ -26,6 +26,7 @@ export function engineSkills(
     "voice-judgment",
     "story-memory",
     "story-judgment",
+    "offscreen-talk",
     "kazusa-tools",
     "kazusa-results",
     "kazusa-deliveries",
