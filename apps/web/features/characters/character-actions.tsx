@@ -4,6 +4,7 @@ import type { CharacterStatus, CharacterSummary } from "@kazusa/client";
 import {
   BookOpenIcon,
   BrainIcon,
+  CrownIcon,
   EllipsisIcon,
   EyeIcon,
   HistoryIcon,
@@ -30,6 +31,7 @@ import { useFriendship } from "@/hooks/use-friends";
 import { usePlace, usePlayer, usePosition } from "@/hooks/use-location";
 import { useObservedChat } from "@/hooks/use-observed-chats";
 import { usePlayedBy } from "@/hooks/use-play";
+import { useSimulationSettings } from "@/hooks/use-simulation-settings";
 import { useStage } from "@/hooks/use-stage";
 import { usePageName } from "@/hooks/use-wiki";
 import { shortName } from "@/lib/format";
@@ -43,6 +45,7 @@ import { toast } from "@/ui/toast";
 import { DetailActions, DetailActionsEnd } from "@/ui/detail";
 import {
   Menu,
+  MenuCheckItem,
   MenuContent,
   MenuItem,
   MenuSeparator,
@@ -166,6 +169,10 @@ export function CharacterActions({
     }
   }
   const canStage = isAgent && stageLive && !status?.playedBy;
+  // Nobody is minor while the world slows no one down.
+  const simulation = useSimulationSettings();
+  const pace = isAgent ? simulation.data?.effective : undefined;
+  const canMain = pace !== undefined && pace.slowAfterHours !== "never";
   const onProfile = params.view === "characters" && params.character === id;
 
   useEffect(() => {
@@ -370,7 +377,7 @@ export function CharacterActions({
               >
                 {t("timeline")}
               </MenuItem>
-              {(isFriend && canPlay) || canStage || canEndPlay ? (
+              {(isFriend && canPlay) || canMain || canStage || canEndPlay ? (
                 <MenuSeparator />
               ) : null}
               {canEndPlay ? (
@@ -388,6 +395,17 @@ export function CharacterActions({
                 >
                   {t("deleteFriend")}
                 </MenuItem>
+              ) : null}
+              {canMain ? (
+                <MenuCheckItem
+                  value="main"
+                  icon={<CrownIcon aria-hidden />}
+                  hint={t("mainCharacterHint")}
+                  checked={pace.mainCharacters.includes(id)}
+                  onCheckedChange={(main) => void simulation.setMain(id, main)}
+                >
+                  {t("mainCharacter")}
+                </MenuCheckItem>
               ) : null}
               {canStage ? (
                 <MenuItem

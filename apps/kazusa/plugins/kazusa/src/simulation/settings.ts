@@ -44,7 +44,11 @@ function baseOf(api: OpenClawPluginApi): SimulationSettings {
   let base = bases.get(api);
   if (!base) {
     const { simulation, taskman } = CONFIG.parse(api.pluginConfig ?? {});
-    base = { ...simulation, minActivityMinutes: taskman.minDuration };
+    base = {
+      ...simulation,
+      mainCharacters: [],
+      minActivityMinutes: taskman.minDuration,
+    };
     bases.set(api, base);
   }
   return base;

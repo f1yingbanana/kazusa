@@ -1587,6 +1587,8 @@
       "deleteFriend": "친구 삭제",
       "endPlay": "{name}의 플레이 종료",
       "endPlayError": "플레이를 종료하지 못했습니다",
+      "mainCharacter": "주연 캐릭터",
+      "mainCharacterHint": "항상 원래 속도로 생각",
       "makeActive": "활성화",
       "makeInactive": "비활성화",
       "latestTurnFailed": "최근 턴 실패"
@@ -2953,6 +2955,12 @@
         "slowTurnMinutes": {
           "label": "최소 생각 간격",
           "description": "그동안 다른 조연이 보낸 메시지는 기다립니다."
+        },
+        "mainCharacters": {
+          "label": "주연 캐릭터",
+          "description": "속도가 느려지지 않습니다.",
+          "add": "캐릭터 추가",
+          "remove": "{name} 제거"
         },
         "minActivityMinutes": {
           "label": "가장 짧은 활동",

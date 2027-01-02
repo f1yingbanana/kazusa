@@ -1983,7 +1983,8 @@ export class Perception {
     task?: ActiveTask,
   ): Promise<number | undefined> {
     const settings = this.deps.simulation?.();
-    if (!settings) return undefined;
+    if (!settings || settings.mainCharacters.includes(agentId))
+      return undefined;
     const pace = state ?? (await this.store.lookup(agentId));
     if (!pace) return undefined;
     return slowedUntil(
@@ -2008,12 +2009,15 @@ export class Perception {
   ): Promise<boolean> {
     state.playerAt ??= now;
     const notBefore = await this.slowed(agentId, state, task);
-    const never = this.deps.simulation?.().slowAfterHours === "never";
+    const settings = this.deps.simulation?.();
+    const never =
+      settings?.slowAfterHours === "never" ||
+      settings?.mainCharacters.includes(agentId);
     let changed = false;
     for (const item of available) {
       if (item.paced) {
         // Back at full pace, it comes with their next turn, at its old time at
-        // the latest.
+        // the latest; at once for those who never slow down.
         if (notBefore === undefined) {
           if (!never) continue;
           unpace(item);

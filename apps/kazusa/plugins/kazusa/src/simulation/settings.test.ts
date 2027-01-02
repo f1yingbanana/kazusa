@@ -15,6 +15,7 @@ type Handler = (req: unknown, res: unknown) => Promise<boolean>;
 const BUILT_IN = {
   slowAfterHours: 6,
   slowTurnMinutes: 90,
+  mainCharacters: [],
   minActivityMinutes: 10,
 };
 

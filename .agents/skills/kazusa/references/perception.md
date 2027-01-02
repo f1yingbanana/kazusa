@@ -985,6 +985,9 @@ nobody is looking.
 - **Two settings**, live from Settings → Simulation (`simulation/settings.ts`):
   `slowAfterHours` (6 by default, or `"never"`) and `slowTurnMinutes` (90), both
   in world time. A character met for the first time starts at full pace.
+- **Main characters** (`mainCharacters`, by id, set there too or in a
+  character's More menu) are never minor. Marking someone lets go of what they
+  were waiting for at once.
 - **What waits**: anything else that reaches them is queued as `QUEUE_NEXT`
   until that turn, without asking Jev, and read together then. Unread lines of a
   conversation in person still go stale after `staleChatterMs`, all but its

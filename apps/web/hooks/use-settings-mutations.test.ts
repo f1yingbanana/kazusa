@@ -8,6 +8,7 @@ import { messagesFor } from "@/lib/i18n/messages";
 import { useModels } from "./use-models";
 import { useDecisionModels, usePictureModels } from "./use-model-roles";
 import { useContextSettings } from "./use-context-settings";
+import { useSimulationSettings } from "./use-simulation-settings";
 import {
   fetchModels,
   fetchDecisionModels,
@@ -19,11 +20,17 @@ import {
   fetchContextSettings,
   saveContextSettings,
 } from "../lib/source/context/http";
+import {
+  fetchSimulationSettings,
+  saveSimulationSettings,
+} from "../lib/source/simulation/http";
 
 const access = vi.hoisted(() => ({ canManage: false }));
 vi.mock("./use-access", () => ({ useAccess: () => access }));
 vi.mock("../lib/source/provider", () => ({
-  useSources: () => ({ resolved: { models: "live", context: "live" } }),
+  useSources: () => ({
+    resolved: { models: "live", context: "live", simulation: "live" },
+  }),
 }));
 vi.mock("./use-characters", () => ({ useCharacter: () => undefined }));
 vi.mock("../lib/source/models/http", async (original) => ({
@@ -38,6 +45,11 @@ vi.mock("../lib/source/context/http", async (original) => ({
   ...(await original<typeof import("../lib/source/context/http")>()),
   fetchContextSettings: vi.fn(),
   saveContextSettings: vi.fn(),
+}));
+vi.mock("../lib/source/simulation/http", async (original) => ({
+  ...(await original<typeof import("../lib/source/simulation/http")>()),
+  fetchSimulationSettings: vi.fn(),
+  saveSimulationSettings: vi.fn(),
 }));
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -93,6 +105,66 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
+
+describe("setMain", () => {
+  it("changes one character, and nothing else saved since", async () => {
+    access.canManage = true;
+    const inherited = {
+      slowAfterHours: 6,
+      slowTurnMinutes: 90,
+      mainCharacters: [],
+      minActivityMinutes: 10,
+    };
+    const saved = (overrides: object) => ({
+      inherited,
+      overrides,
+      effective: { ...inherited, ...overrides },
+    });
+    vi.mocked(fetchSimulationSettings).mockResolvedValue(saved({}));
+    vi.mocked(saveSimulationSettings).mockImplementation(async (overrides) =>
+      saved(overrides),
+    );
+    const { result } = renderHook(() => useSimulationSettings(), { wrapper });
+    await waitFor(() => expect(result.current.data).toBeDefined());
+
+    vi.mocked(fetchSimulationSettings).mockResolvedValue(
+      saved({ slowTurnMinutes: 45, mainCharacters: ["bob"] }),
+    );
+    await act(() => result.current.setMain("alice", true));
+    expect(saveSimulationSettings).toHaveBeenLastCalledWith({
+      slowTurnMinutes: 45,
+      mainCharacters: ["bob", "alice"],
+    });
+    expect(result.current.data?.effective.mainCharacters).toContain("alice");
+
+    // Shown at once, and taken back when it can't be saved.
+    let refuse = (_error: Error): void => {};
+    vi.mocked(saveSimulationSettings).mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        refuse = reject;
+      }),
+    );
+    vi.mocked(fetchSimulationSettings).mockResolvedValue(
+      saved({ slowTurnMinutes: 45, mainCharacters: ["bob", "alice"] }),
+    );
+    let change: Promise<boolean> | undefined;
+    act(() => {
+      change = result.current.setMain("alice", false);
+    });
+    await waitFor(() =>
+      expect(result.current.data?.effective.mainCharacters).toEqual(["bob"]),
+    );
+    refuse(new Error("no"));
+    await act(async () => expect(await change).toBe(false));
+    expect(result.current.data?.effective.mainCharacters).toContain("alice");
+
+    await act(() => result.current.setMain("bob", false));
+    expect(saveSimulationSettings).toHaveBeenLastCalledWith({
+      slowTurnMinutes: 45,
+      mainCharacters: ["alice"],
+    });
+  });
+});
 
 describe("settings mutation access", () => {
   it("updates permission captured by actions when initial access resolves and is later revoked", async () => {

@@ -574,8 +574,8 @@ connect these modules in process.
   external-channel adapter.
 - **Simulation settings** (`simulation/settings.ts`,
   `SimulationSettingsSchema`): when characters slow down
-  ([minor characters](perception.md#123-minor-characters)) and the shortest
-  activity they can start. The whole world's, in the retained
+  ([minor characters](perception.md#123-minor-characters)), which never do, and
+  the shortest activity they can start. The whole world's, in the retained
   `"simulationSettings"` store (key `world`, sparse) over the plugin config's
   `simulation` and `taskman.minDuration`. Served by
   `GET /kazusa/simulation/settings` and `POST /kazusa/simulation/settings/save`;

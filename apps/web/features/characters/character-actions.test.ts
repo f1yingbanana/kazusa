@@ -3,13 +3,23 @@ import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import type { CharacterSummary } from "@kazusa/client";
 import { withNuqsTestingAdapter } from "nuqs/adapters/testing";
 import { createElement } from "react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { render } from "@/lib/i18n/testing";
 import { CharacterActions } from "./character-actions";
 
 let canManage = true;
 let friendship: string | undefined;
 let playing: string | undefined;
+let slowAfterHours: number | "never" = 6;
+const setMain = vi.fn(async (_id: string, _main: boolean) => true);
 const release = vi.fn(async (_id: string) => {});
 
 vi.mock("@/hooks/use-access", () => ({
@@ -34,6 +44,14 @@ vi.mock("@/hooks/use-observed-chats", () => ({
 vi.mock("@/hooks/use-play", () => ({ usePlayedBy: () => () => playing }));
 vi.mock("@/lib/source/player/http", () => ({
   releaseCharacter: (id: string) => release(id),
+}));
+vi.mock("@/hooks/use-simulation-settings", () => ({
+  useSimulationSettings: () => ({
+    data: canManage
+      ? { effective: { slowAfterHours, mainCharacters: ["someone"] } }
+      : undefined,
+    setMain,
+  }),
 }));
 vi.mock("@/hooks/use-stage", () => ({
   useStage: () => ({ apply: canManage ? async () => true : undefined }),
@@ -109,6 +127,35 @@ describe("CharacterActions staging", () => {
     const items = await more();
     expect(items).toContain("Wiki page");
     expect(items).not.toContain("Make inactive");
+  });
+});
+
+describe("CharacterActions main character", () => {
+  const mark = () =>
+    screen.queryByRole("menuitemcheckbox", { name: /^Main character/ });
+  beforeEach(() => {
+    canManage = true;
+    slowAfterHours = 6;
+  });
+
+  it("marks them as one", async () => {
+    await more();
+    expect(mark()?.getAttribute("aria-checked")).toBe("false");
+    await act(async () => {
+      fireEvent.click(mark()!);
+    });
+    expect(setMain).toHaveBeenCalledWith("arona", true);
+  });
+
+  it("is only for who manages a world that slows characters down", async () => {
+    canManage = false;
+    await more();
+    expect(mark()).toBeNull();
+    cleanup();
+    canManage = true;
+    slowAfterHours = "never";
+    await more();
+    expect(mark()).toBeNull();
   });
 });
 

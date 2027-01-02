@@ -2,10 +2,13 @@
 
 import {
   MenuContent as Content,
+  MenuCheckboxItem as CheckboxItem,
   MenuItem as Item,
   MenuItemIcon,
+  MenuItemIndicator,
   MenuSeparator as Separator,
 } from "@ui-sdk/react/menu";
+import { CheckIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cx } from "./cx";
 import { POPUP } from "./popup";
@@ -63,6 +66,44 @@ export function MenuItem({
       {icon ? <MenuItemIcon>{icon}</MenuItemIcon> : null}
       {children}
     </Item>
+  );
+}
+
+/** Something that is on or off, as its ring shows; the menu stays open. */
+export function MenuCheckItem({
+  icon,
+  hint,
+  children,
+  ...props
+}: Omit<ComponentProps<typeof CheckboxItem>, "className" | "children"> & {
+  icon?: ReactNode;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <CheckboxItem
+      {...props}
+      className="group/check flex min-h-8.5 cursor-default items-center gap-2.5 rounded-[0.625rem] px-2.5 py-1 text-sm font-semibold outline-none data-disabled:opacity-50 data-highlighted:bg-ui-tint [&_svg]:size-4 [&_svg]:text-ui-soft"
+    >
+      {icon ? <MenuItemIcon>{icon}</MenuItemIcon> : null}
+      <span className="flex min-w-0 flex-1 flex-col">
+        {children}
+        {hint ? (
+          <span className="text-xs leading-normal font-medium text-ui-soft">
+            {hint}
+          </span>
+        ) : null}
+      </span>
+      <span className="grid size-5 shrink-0 place-items-center rounded-full inset-ring-2 inset-ring-ui-soft/60 group-data-checked/check:bg-ui-primary group-data-checked/check:inset-ring-0">
+        <MenuItemIndicator className="grid place-items-center motion-safe:animate-ui-pop">
+          <CheckIcon
+            aria-hidden
+            className="size-3! text-ui-on-primary!"
+            strokeWidth={3}
+          />
+        </MenuItemIndicator>
+      </span>
+    </CheckboxItem>
   );
 }
 

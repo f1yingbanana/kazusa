@@ -174,7 +174,9 @@ Check these in order:
   still uses a model and can still cost tokens.
 - **Characters that seem slow:** someone no player has written to for a while
   thinks less often, to save tokens. Write to them and they're back at once. The
-  owner can change or turn it off in **Settings → Simulation**.
+  owner can keep someone from ever slowing down (their details panel → **More**
+  → **Main character**), and change or turn it all off in **Settings →
+  Simulation**.
 - **OpenRP key or Kazusa Cloud:** with an OpenRP key, characters' thinking is
   paid in the owner's OpenRP **Diamonds**, and a world hosted on Kazusa Cloud
   runs on the owner's compute credits. Both are on openrp.ai, not in this app.

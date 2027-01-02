@@ -1587,6 +1587,8 @@
       "deleteFriend": "フレンドを削除",
       "endPlay": "{name}のプレイを終了",
       "endPlayError": "プレイを終了できませんでした",
+      "mainCharacter": "主役",
+      "mainCharacterHint": "いつものペースで考えます",
       "makeActive": "アクティブにする",
       "makeInactive": "非アクティブにする",
       "latestTurnFailed": "直前のターンに失敗"
@@ -2953,6 +2955,12 @@
         "slowTurnMinutes": {
           "label": "考える間隔の下限",
           "description": "その間、ほかの脇役からのメッセージは後回しになります。"
+        },
+        "mainCharacters": {
+          "label": "主役",
+          "description": "ペースが落ちることはありません。",
+          "add": "キャラクターを追加",
+          "remove": "{name}を外す"
         },
         "minActivityMinutes": {
           "label": "行動の最短時間",

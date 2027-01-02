@@ -1760,6 +1760,8 @@ export const SimulationSettingsSchema = z.object({
    * The end of an activity never waits.
    */
   slowTurnMinutes: z.number().int().min(10).max(720),
+  /** Characters who never slow down, by id. */
+  mainCharacters: z.array(z.string()),
   /** The shortest activity anyone can start, in world minutes. */
   minActivityMinutes: z.number().min(1),
 });

@@ -920,6 +920,7 @@ describe("Scoring private texts", () => {
       simulation: () => ({
         slowAfterHours: 6,
         slowTurnMinutes: 90,
+        mainCharacters: [],
         minActivityMinutes: 10,
       }),
     });
@@ -4782,6 +4783,7 @@ describe.each([
   const SETTINGS = {
     slowAfterHours: 6 as number | "never",
     slowTurnMinutes: 90,
+    mainCharacters: [] as string[],
     minActivityMinutes: 10,
   };
   const fromBob = (id: string, timestamp: number): Stimulus => ({
@@ -4936,6 +4938,16 @@ describe.each([
     expect(h.snapshot().playerAt).toBe(NOW + 5 * MINUTE);
   });
 
+  it("never slows a main character, whose lines reach the others at once", async () => {
+    const h = slowed({ ...SETTINGS, mainCharacters: ["alice"] });
+    await h.router.receive("alice", fromBob("text", h.at(5)));
+    expect(h.deliveries).toHaveLength(1);
+
+    const other = slowed({ ...SETTINGS, mainCharacters: ["bob"] });
+    await other.router.receive("alice", fromBob("text", other.at(5)));
+    expect(other.deliveries).toHaveLength(1);
+  });
+
   it("follows a change of the settings while they wait", async () => {
     const settings = { ...SETTINGS };
     const h = slowed(settings);
@@ -5003,11 +5015,15 @@ describe.each([
     expect(h.deliveries.at(-1)?.ids).toContain("text");
   });
 
-  it("lets go of what waited once nobody is slowed", async () => {
+  it.each([
+    ["nobody is slowed", { slowAfterHours: "never" as const }],
+    ["they are a main character", { mainCharacters: ["alice"] }],
+  ])("lets go of what waited once %s", async (_, change) => {
     const settings = { ...SETTINGS };
     const h = slowed(settings);
     await h.router.receive("alice", fromBob("text", h.at(5)));
-    settings.slowAfterHours = "never";
+    expect(h.deliveries).toEqual([]);
+    Object.assign(settings, change);
     h.at(6);
     await h.drain();
     expect(h.deliveries).toHaveLength(1);

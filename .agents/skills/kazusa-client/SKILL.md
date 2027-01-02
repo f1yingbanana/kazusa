@@ -110,11 +110,12 @@ stories, lint, Markdown editing (`features/wiki/*`).
 OpenAI-compatible servers, and a model for each job), Access (whether the world
 is public, and people by name, each with a link and a role: play or view; the
 owner only), Context, Simulation (when characters nobody writes to slow down,
-and the shortest activity), States, General (the world's `package.json`: name,
-what characters speak, who the system agent appears as, new games), Publishing
-(the world as others will find it on a registry, and putting it there; the owner
-only), Chat apps (the Discord bot and linked channels; someone invited sees only
-their own account), Usage, Updates (Kazusa and the world).
+the main characters who never do, and the shortest activity), States, General
+(the world's `package.json`: name, what characters speak, who the system agent
+appears as, new games), Publishing (the world as others will find it on a
+registry, and putting it there; the owner only), Chat apps (the Discord bot and
+linked channels; someone invited sees only their own account), Usage, Updates
+(Kazusa and the world).
 
 **Private world** (`setup/access-gate.tsx`): what anyone the owner hasn't let in
 sees instead of the app: one box for an access code, which takes the owner's
