@@ -691,11 +691,14 @@ export function registerMessaging(
           ],
           details,
         });
-        /** Says something where they are, as `speak` does. */
+        /**
+         * Says something where they are, as `speak` does: in the talk at
+         * `sessionKey`, or to `members`.
+         */
         const sayAloud = async (
           agentId: string,
           said: string,
-          to: string[] | undefined,
+          to: { sessionKey: string } | { members?: string[] },
           signal: AbortSignal | undefined,
         ) => {
           const { agents, config } = caller(context);
@@ -734,8 +737,7 @@ export function registerMessaging(
               agentId,
               senderName,
               {
-                aloud: true,
-                ...(to?.length ? { members: to } : {}),
+                ...("sessionKey" in to ? to : { aloud: true, ...to }),
                 messages,
                 requestId: generateSecureUuid(),
               },
@@ -804,7 +806,12 @@ export function registerMessaging(
                   )
                 : params.sessionKey;
               if (sessionKey === undefined)
-                return await sayAloud(agentId, params.text, undefined, signal);
+                return await sayAloud(
+                  agentId,
+                  params.text,
+                  { sessionKey: params.sessionKey },
+                  signal,
+                );
               const senderName = await characterName(api, config, agentId);
               // A sticker is sent as its description, frozen now. Any of theirs
               // is taken: the tool lists those of what they are wearing, and
@@ -873,7 +880,12 @@ export function registerMessaging(
                 signal ? AbortSignal.any([release, signal]) : release,
               );
               const { text: said, to } = parseArguments(speakSchema, input);
-              return await sayAloud(agentId, said, to, signal);
+              return await sayAloud(
+                agentId,
+                said,
+                to?.length ? { members: to } : {},
+                signal,
+              );
             },
           },
           {

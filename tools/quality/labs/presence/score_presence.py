@@ -37,7 +37,8 @@ def row_of(run_id):
 
 def refused(call):
     t = call["result"] or ""
-    return "wasn't sent" in t or "can't hear you" in t or "did not run" in t or "on your way" in t
+    return "wasn't sent" in t or "can't hear you" in t or "did not run" in t or "on your way" in t \
+        or "You don't see" in t or "is already gone" in t
 
 
 def score(r):

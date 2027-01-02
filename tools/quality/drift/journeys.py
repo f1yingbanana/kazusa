@@ -51,7 +51,8 @@ def activities(world, cid):
         text = " ".join(p.get("text", "") for p in r.get("content", []) if isinstance(p, dict))
         if not task.get("startedAt"):
             continue
-        place = re.search(r"(?:\. At|^At) ([^.]+)\.", text) or re.search(r"Traveling from (.+?) to (.+?) \(", text)
+        place = (re.search(r"(?:\. At|^At|You're at) ([^.]+)\.", text) or re.search(r"Traveling from (.+?) to (.+?) \(", text)
+                 or re.search(r"only just leaving (.+?) for (.+?)(?::|, \d+ min away)", text))
         where = (f"{place.group(1)} → {place.group(2)}" if place and place.lastindex == 2
                  else place.group(1) if place else "")
         out.append({"sim": task["startedAt"], "kind": task.get("type"), "tool": d["name"],

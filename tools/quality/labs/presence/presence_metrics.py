@@ -191,7 +191,7 @@ def main():
                     n["send_nobody_around"] += 1
             elif name == "speak":
                 n["speak"] += 1
-                if "isn't here" in result or "just left, so they can't hear" in result:
+                if any(w in result for w in ("isn't here", "just left, so they can't hear", "You don't see", "is already gone")):
                     n["speak_absent"] += 1
                     examples["speak_absent"].append((run["agent"], run["sim"], result[:120]))
                 if "on your way" in result.lower():

@@ -612,6 +612,8 @@ export interface ChatConversation {
    * back.
    */
   readonly joinedAt?: Readonly<Record<string, number>>;
+  /** Who was still in a huddle with each person who left it, as they left. */
+  readonly leftWith?: Readonly<Record<string, readonly string[]>>;
   /**
    * A group anyone can join by its address (`manage_chat` `join`), like a
    * server channel; the owner sets it. Empty, it is still open.

@@ -83,7 +83,7 @@ async function setup(
   const outbox = new Map<string, unknown>();
   const config = {
     gateway: { auth: { token: "test-service-token" } },
-    agents: { entries: { alice: {}, bob: {}, carol: {} } },
+    agents: { entries: { alice: {}, bob: {}, carol: {}, dave: {} } },
   };
   const resolveAgentIdentity = vi.fn(() => undefined);
   const entries = new Map<
@@ -888,6 +888,46 @@ describe("send_message SDK integration", () => {
       });
       const sent = await h.execute({ sessionKey, text: "forgot to say" });
       expect(sent.details.recipients).toEqual(["bob", "carol"]);
+    });
+
+    it("reaches who they were with, not who came or went without them", async () => {
+      const { h, talkTo } = await left();
+      const sessionKey = await talkTo(["bob", "carol"]);
+      await h.messaging.tuneOut("alice", sessionKey);
+      const say = (who: string, to: string[] | undefined, id: string) =>
+        h.messaging.send(who, who, {
+          aloud: true,
+          ...(to ? { members: to } : {}),
+          text: "Hi.",
+          requestId: id,
+        });
+      await say("dave", ["bob"], "dave-joins");
+      const sent = await h.execute({ sessionKey, text: "between us" });
+      expect(sent.details.recipients).toEqual(["bob", "carol"]);
+      // Over now, and still only them.
+      for (const who of ["bob", "carol", "dave"])
+        await h.messaging.leavePlace(who, who, "club", { at: 123456 });
+      const later = await h.execute({ sessionKey, text: "still between us" });
+      expect(later.details.sessionKey).toBe(sent.details.sessionKey);
+    });
+
+    it("starts one group for two texts at once", async () => {
+      const { h, talkTo } = await left();
+      const sessionKey = await talkTo(["bob", "carol"]);
+      await h.messaging.tuneOut("alice", sessionKey);
+      const [one, two] = await Promise.all([
+        h.messaging.chatAfterTalk("alice", sessionKey),
+        h.messaging.chatAfterTalk("alice", sessionKey),
+      ]);
+      expect(one).toBe(two);
+    });
+
+    it("is said in the talk it names, whichever they are in by then", async () => {
+      const { h, talkTo } = await left();
+      const sessionKey = await talkTo(["bob"]);
+      const speak = vi.spyOn(h.messaging, "speak");
+      await h.execute({ sessionKey, text: "See?" });
+      expect(speak.mock.lastCall?.[2]).toMatchObject({ sessionKey });
     });
 
     it("doesn't say what they told themselves to whoever they are with now", async () => {
@@ -1981,7 +2021,7 @@ describe("send_message SDK integration", () => {
     const roster = await invoke("/kazusa/agents");
     // The console wears Alice: it is no one of its own.
     expect(roster.body).toMatchObject({
-      agents: [{ id: "alice" }, { id: "bob" }, { id: "carol" }],
+      agents: [{ id: "alice" }, { id: "bob" }, { id: "carol" }, { id: "dave" }],
     });
     const sent = await invoke("/kazusa/send", {
       requestId: "browser-submit",

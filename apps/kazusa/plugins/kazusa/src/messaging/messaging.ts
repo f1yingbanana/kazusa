@@ -802,16 +802,34 @@ export class Messaging {
 
   /** Commit routing metadata before exposing it to another send or discovery. */
   private async saveChat(
-    chat: ChatConversation,
+    saved: ChatConversation,
     assertInvocationCurrent?: () => void,
   ): Promise<void> {
+    const previous = this.chats.get(saved.id);
+    const left = (previous?.members ?? []).filter(
+      (member) => !saved.members.includes(member),
+    );
+    const chat: ChatConversation =
+      saved.kind === "huddle" && left.length
+        ? {
+            ...saved,
+            leftWith: {
+              ...saved.leftWith,
+              ...Object.fromEntries(
+                left.map((who) => [
+                  who,
+                  previous!.members.filter((member) => member !== who),
+                ]),
+              ),
+            },
+          }
+        : saved;
     await this.deps.conversations.register(chat.id, chat, {
       assertCurrent: () => {
         this.assertCurrent();
         assertInvocationCurrent?.();
       },
     });
-    const previous = this.chats.get(chat.id);
     this.chats.set(chat.id, chat);
     if (
       !previous ||
@@ -819,11 +837,10 @@ export class Messaging {
       previous.joinable !== chat.joinable ||
       JSON.stringify(previous.members) !== JSON.stringify(chat.members)
     ) {
-      for (const member of previous?.members ?? [])
-        if (!chat.members.includes(member)) {
-          this.clearTyping(member, chat.id);
-          this.shared.faces.delete(`${chat.id}:${member}`);
-        }
+      for (const member of left) {
+        this.clearTyping(member, chat.id);
+        this.shared.faces.delete(`${chat.id}:${member}`);
+      }
       this.emit({
         type: "chats",
         chatId: chat.id,
@@ -1165,38 +1182,36 @@ export class Messaging {
     await this.ready();
     let talk = this.chats.get(conversationId(agentId, sessionKey));
     while (talk?.mergedInto) talk = this.chats.get(talk.mergedInto);
-    // `joinedAt` keeps who left, and who was in it once it is over. A talk they
-    // only saw going on is nothing of theirs.
-    if (!talk?.joinedAt?.[agentId])
-      throw new Error(this.refusal("chat-unavailable", agentId));
-    if (talk.members.includes(agentId)) return undefined;
-    const people = (
-      talk.members.length ? talk.members : Object.keys(talk.joinedAt ?? {})
-    ).filter((member) => member !== agentId);
-    // Only talking to themselves, and since done with it.
-    if (!people.length)
+    if (talk?.members.includes(agentId)) return undefined;
+    // Nobody for a talk they only saw going on, or were alone in.
+    const people = talk?.leftWith?.[agentId];
+    if (!people?.length)
       throw new Error(this.refusal("chat-unavailable", agentId));
     const everyone = JSON.stringify([agentId, ...people].sort());
-    // Never one with a name or open to others: they didn't pick it, and it may
-    // be read elsewhere, as a Discord channel's is.
-    const group = [...this.chats.values()].find(
-      (chat) =>
-        chat.kind === "group" &&
-        !chat.title &&
-        !chat.joinable &&
-        JSON.stringify([...chat.members].sort()) === everyone,
+    const chat = await this.openChat(
+      agentId,
+      assertInvocationCurrent,
+      async () =>
+        // Never a group with a name or open to others: they didn't pick it, and
+        // it may be read elsewhere, as a Discord channel's is.
+        (people.length > 1
+          ? [...this.chats.values()].find(
+              (group) =>
+                group.kind === "group" &&
+                !group.title &&
+                !group.joinable &&
+                JSON.stringify([...group.members].sort()) === everyone,
+            )
+          : undefined) ??
+        (await this.textChat(
+          agentId,
+          people,
+          null,
+          assertInvocationCurrent,
+          configuredAgents,
+        )),
     );
-    return group
-      ? chatSummary(group, agentId).sessionKey
-      : (
-          await this.createGroup(
-            agentId,
-            people,
-            null,
-            assertInvocationCurrent,
-            configuredAgents,
-          )
-        ).sessionKey;
+    return chat.sessionKey;
   }
 
   private async openChat(
@@ -1801,7 +1816,7 @@ export class Messaging {
     const joined: ChatConversation = {
       ...target,
       members,
-      joinedAt: this.joinedAt(target, joining),
+      joinedAt: this.joinedAt(target, members, joining),
       needsProjection: true,
     };
     await this.saveChat(joined, assertInvocationCurrent);
@@ -1860,16 +1875,19 @@ export class Messaging {
     return await this.notHere(sender, last);
   }
 
-  /** When each came in, whoever has left included, with `joining` coming now. */
+  /** Members by when they joined, with `joining` joining now. */
   private joinedAt(
     chat: ChatConversation,
+    members: readonly string[],
     joining: readonly string[],
   ): Record<string, number> {
     const now = this.deps.clock.time();
-    return {
-      ...chat.joinedAt,
-      ...Object.fromEntries(joining.map((id) => [id, now])),
-    };
+    return Object.fromEntries([
+      ...Object.entries(chat.joinedAt ?? {}).filter(([id]) =>
+        members.includes(id),
+      ),
+      ...joining.map((id) => [id, now] as const),
+    ]);
   }
 
   private newHuddle(
@@ -1914,7 +1932,7 @@ export class Messaging {
     const joined: ChatConversation = {
       ...chat,
       members,
-      joinedAt: this.joinedAt(chat, [sender]),
+      joinedAt: this.joinedAt(chat, members, [sender]),
       needsProjection: true,
     };
     await this.saveChat(joined);

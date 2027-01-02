@@ -149,25 +149,26 @@ in the installed SDK is distinct from conformance to the latest rolling docs.
 
 `send_message` takes a required `sessionKey` and `text`: it writes into a chat.
 Given a huddle's address (`chatAfterTalk`), it says it there, as `speak` does,
-while they are still in that conversation; once they aren't, it texts the people
-from it, in their direct chat or an unnamed, closed group of exactly them,
-started if there is none. The caller supplies its own full key or the `chat:...`
-shorthand; the registry resolves the current members. Starting a chat is its own
-tool: `create_group({ members, title? })` for a text group (one other member is
-the canonical direct pair, and its title is ignored), which returns the address.
-What is said in person is `speak({ text, to? })`, with no address: one person
-talks in one conversation at a time. Talking and texting are separate tools
-because, sharing one, characters standing together ran in-person scenes in their
-group texts. A direct chat needs neither: `chat:direct:<id>` works on first
-contact. The address is required: an optional one was left out on 41% of
-follow-up sends. `text` is one plain string, a bubble per line: 1 to
-`messaging.maxBubbles` lines with words in them, each within the per-line limit
-in `SAID` (`conversations.ts`); blank lines are skipped, and more lines than the
-cap are refused (`kazusa-results#speech-lines`). (A list of strings broke in a
-new way each time it was repaired; see `SAID`.) Backticks or quotes around an ID
-in `to` or a `sessionKey` are stripped. **What a character reads is exactly what
-it writes**, and one function is the inverse of the other (`readAs`/`heardAs`
-and `written` in `conversations.ts`):
+while they are still in that conversation; once they aren't, it texts whoever
+was still in it as they left (`leftWith`), in their direct chat or an unnamed,
+closed group of exactly them, started if there is none. The caller supplies its
+own full key or the `chat:...` shorthand; the registry resolves the current
+members. Starting a chat is its own tool: `create_group({ members, title? })`
+for a text group (one other member is the canonical direct pair, and its title
+is ignored), which returns the address. What is said in person is
+`speak({ text, to? })`, with no address: one person talks in one conversation at
+a time. Talking and texting are separate tools because, sharing one, characters
+standing together ran in-person scenes in their group texts. A direct chat needs
+neither: `chat:direct:<id>` works on first contact. The address is required: an
+optional one was left out on 41% of follow-up sends. `text` is one plain string,
+a bubble per line: 1 to `messaging.maxBubbles` lines with words in them, each
+within the per-line limit in `SAID` (`conversations.ts`); blank lines are
+skipped, and more lines than the cap are refused
+(`kazusa-results#speech-lines`). (A list of strings broke in a new way each time
+it was repaired; see `SAID`.) Backticks or quotes around an ID in `to` or a
+`sessionKey` are stripped. **What a character reads is exactly what it writes**,
+and one function is the inverse of the other (`readAs`/`heardAs` and `written`
+in `conversations.ts`):
 
 | Written and read      | Is                                                    |
 | :-------------------- | :---------------------------------------------------- |

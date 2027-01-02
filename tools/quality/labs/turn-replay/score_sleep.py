@@ -16,7 +16,7 @@ MORNING = re.compile(r"\b(good morning|morning|woke|wakes? up|waking|alarm|sunri
 def ok(c):
     t = c["result"] or ""
     return not (t.startswith(("Validation failed", "Task not")) or "did not run" in t or "already chosen" in t
-                or "moments ago" in t)
+                or "moments ago" in t or t.startswith(("You just chose to do", "How many more minutes")))
 
 
 def text_of(args):

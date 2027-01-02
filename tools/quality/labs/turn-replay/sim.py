@@ -87,16 +87,16 @@ def _situation(row):
 
 def new_state(row, rule="gap", repo=None, walk_keeps=False):
     sit = _situation(row)
-    act = (re.search(r"### What you're doing\n\".*\" \(([^)]+)\), since", sit)
-           or re.search(r'### Current activity\n(?:Status: [^\n]*\n)?Activity: "([^"]+)"', sit))
+    act = (re.search(r"### What you're doing\n\"(?P<what>.*)\" \((?P<type>[^)]+)\), since", sit)
+           or re.search(r'### Current activity\n(?:Status: [^\n]*\n)?Activity: "(?P<what>(?P<type>[^"]+))"', sit))
     where = re.search(r"### Where you are\n([^`\n]+) `([^`]+)`", sit)
     known = {pid: (name.strip(" ;:"), int(mins))
              for name, pid, mins in re.findall(r"([^;:`]+) `([^`]+)` (\d+) min", sit)}
     return {
         "row": row, "rule": rule, "repo": repo, "now": row["simTime"], "walk_keeps": walk_keeps,
-        "task": act.group(1) if act else None,
+        "task": act["type"] if act else None,
         "place": (where.group(2), where.group(1).strip()) if where else None,
-        "known": known, "chosen": act.group(1) if act else "", "chosen_at": None, "chosen_call": 0, "walking_until": None,
+        "known": known, "chosen": act["what"] if act else "", "chosen_at": None, "chosen_call": 0, "walking_until": None,
         "asleep": False, "night": False, "choices": 0, "over": False, "log": [],
     }
 
@@ -140,27 +140,35 @@ def _activity(name, args, state):
     where = str(args.get("where") or "")
     notes = ""
     here_id, here_name = s["place"] or (None, "here")
+    # Wording since the walk is told first; older wording (`main-skills`) holds
+    # the notes in its placeholders.
+    apart = skill(s["repo"], "kazusa-results", "task-there") is not None
+    started_as = "task-started"
     if where and where != here_id and args.get("type") != "traveling":
         name_, mins = s["known"].get(where, (where, 5))
         arrive = now + mins * 60_000
         notes = (f" You walk over from {here_name} first (usually {mins} min), arriving {stamp(arrive)}."
                  " You'll check in when you get there.")
         s["walking_until"] = arrive
+        if apart:
+            notes = f" You're only just leaving {here_name} for {name_}: {mins} min."
+            started_as = "task-there"
         if not s.get("walk_keeps"):
             until = arrive  # main: the lease ends at the door (checkedIn)
     elif args.get("type") == "traveling" and where:
         name_, mins = s["known"].get(where, (where, 10))
         notes = f" Traveling from {here_name} to {name_} (usually {mins} min); arriving {stamp(until)}."
+        if apart:
+            notes = f" You're only just leaving {here_name} for {name_}: {mins} min."
         s["walking_until"] = until
     else:
-        notes = f" At {here_name}."
+        notes = f" You're at {here_name}." if apart else f" At {here_name}."
     s.update(chosen=args["description"], chosen_at=now, until=until)
     s["choices"] += 1
-    started = text(s, "kazusa-results", "task-started", type=args["type"], description=args["description"],
+    started = text(s, "kazusa-results", started_as, type=args["type"], description=args["description"],
                    notes=notes, until=hhmm(until, now), minutes=duration)
-    # Pieces side by side, as Kazusa puts them; older wording (`main-skills`)
-    # holds them in its placeholders.
-    apart = "{notes}" not in (skill(s["repo"], "kazusa-results", "task-started") or "")
+    if started_as == "task-there":
+        started = f"{text(s, 'kazusa-results', 'task-now')} {started}"
     if apart:
         started += notes
     prior, summary = s["task"], (args.get("summary") or "").strip()
