@@ -978,7 +978,7 @@ those searched for, or the only one. At most `MAX_STORIES` (2) from 0.45 up are
 shown. Stories are ranked among themselves, out of the keyword, semantic and
 link signals, so hundreds of them never crowd out other pages.
 
-**How much of it comes back** (`wholeStories` in `familiarity.ts`). One of the
+**How much of it comes back** (`wholeStories` in `familiarity.ts`). Each of the
 two comes back in full if it is among the top third of their own stories (three
 at least), both by how much it stood out and by how easily it is recalled now;
 any other is its one sentence, its links, and that there is more. So a big story
@@ -987,7 +987,10 @@ again: how much it stood out rises with each day it is recalled, by
 `5·log₂(1 + times)` points, 20 at most. A story named by its title comes in
 full, and so does the one `recall` finds first. The line is drawn among their
 own stories because a fixed one doesn't work: at 60 it lets 21 of 25 through for
-the busiest and none for a quiet one.
+the busiest and none for a quiet one. Only one of the two could be in full until
+2027-01-02: on 13 of 82 real mentions the one asked about was strong enough, and
+the other had the place. With both, Gemma 4 31B got 14 of 14 details inside
+stories right, against 10, for about 100 words more on such a turn.
 
 **What recall showed**, with stories of an earlier version (no model asked): 63
 pages from the lab week, 22 questions about the big ones in other words, matched

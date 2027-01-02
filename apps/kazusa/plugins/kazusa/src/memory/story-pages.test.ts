@@ -401,12 +401,12 @@ describe("recalling a story", () => {
     expect((await found("the thief"))?.join()).not.toContain("lantern");
   });
 
-  it("tells one in full at a time", async () => {
+  it("tells both that come to mind in full where both stand out", async () => {
     keep({ title: "the lantern thief", told: long });
     keep({ title: "the lantern thief again", told: long, strength: 70 });
     const { onYourMind, ids } = await memory.prefetch(cue());
     expect(ids.filter((id) => id.startsWith("2026-"))).toHaveLength(2);
-    expect(onYourMind.match(/breakfast/g)).toHaveLength(1);
+    expect(onYourMind.match(/breakfast/g)).toHaveLength(2);
   });
 
   it("keeps in full about a third, the strongest and least faded", () => {
